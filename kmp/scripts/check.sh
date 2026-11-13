@@ -262,82 +262,17 @@ trap 'rm -f "$GRADLE_LOG"' EXIT
 # --continue: с падающим :shared:jvmTest gradle иначе пропускает задачи после него, и гейт отчитывался бы только о
 # тех тестах, до которых дошёл (0.8.2, блокер: гонка скрывала :androidApp). --rerun у двух тестовых задач: иначе
 # повторный прогон печатает OK по кэшу, не выполнив ни одного теста.
-GATE_START=$(date +%s)
-export GATE_START GRADLE_LOG
-
+# Повторов нет: код выхода gradle (PIPESTATUS[0], не tee) один решает этот шаг, любой упавший таск роняет гейт.
 gradle_gate() {
   : > "$GRADLE_LOG"
   ./gradlew --console=plain --continue "${GRADLE_TASKS[@]}" 2>&1 | tee "$GRADLE_LOG"
-  local rc="${PIPESTATUS[0]}"
-  GATE_END=$(date +%s)
-  export GATE_END
-  return "$rc"
-}
-
-# Харнесс Compose собирает кадр в потоке AWT, а тест в это время читает семантику; кадр между двумя чтениями
-# роняет прогон на "Detected multithreaded access to SnapshotStateObserver". Это дефект харнесса, а не продукта.
-# Гонка воспроизводится только в PlantDetailScreenTest (живой ввод и фокус), поэтому повтор сужен до имен упавших
-# тестов этого класса и выполняется один раз. Повтор разрешён, только если в этом прогоне упал ровно один таск
-# :shared:jvmTest, файлы результатов моложе начала прогона, во всём каталоге результатов нет ни <error>, ни других
-# падений, число упавших совпадает с итогом gradle, и все падения — эта гонка.
-race_class_retry() {
-  grep -q "> Task :shared:jvmTest FAILED" "$GRADLE_LOG" || return 1
-  [ "$(grep -c "> Task .* FAILED" "$GRADLE_LOG")" = "1" ] || return 1
-  RETRY_TESTS="$(python3 - <<'RETRY_CHECK'
-import glob, html, io, os, re, sys
-
-race = "Detected multithreaded access to SnapshotStateObserver"
-class_name = "PlantDetailScreenTest"
-start = int(os.environ["GATE_START"]) - 1
-end = int(os.environ["GATE_END"]) + 1
-files = glob.glob("shared/build/test-results/jvmTest/TEST-*.xml")
-if not files:
-    sys.exit(1)
-failed = []
-for path in files:
-    # Файл должен быть записан внутри этого прогона: и старый, и «из будущего» — не наши улики.
-    if not start <= int(os.path.getmtime(path)) <= end:
-        sys.exit(1)
-    text = html.unescape(io.open(path, encoding="utf-8").read())
-    if "<error" in text:
-        sys.exit(1)
-    for match in re.finditer(r'<testcase name="([^"]+)" classname="([^"]+)"[^>]*>\s*<failure[^>]*>(.*?)</failure>', text, re.S):
-        name, owner, body = match.group(1), match.group(2), match.group(3)
-        if race not in body or not owner.endswith(class_name):
-            sys.exit(1)
-        failed.append(name.replace("[jvm]", ""))
-if not failed:
-    sys.exit(1)
-# Сверка с итогом gradle: сколько тестов он сам назвал упавшими.
-counts = re.findall(r"(\d+) tests? completed, (\d+) failed", io.open(os.environ["GRADLE_LOG"], encoding="utf-8", errors="replace").read())
-if not counts or int(counts[-1][1]) != len(failed):
-    sys.exit(1)
-print("\n".join(sorted(set(failed))))
-RETRY_CHECK
-)" || return 1
-  [ -n "$RETRY_TESTS" ] || return 1
+  return "${PIPESTATUS[0]}"
 }
 
 if ! gradle_gate; then
-  if race_class_retry; then
-    echo
-    echo "WARN: PlantDetailScreenTest упал только на гонке потоков desktop-харнесса Compose"
-    echo "      (Detected multithreaded access to SnapshotStateObserver). Повторяю упавшие тесты один раз:"
-    echo "$RETRY_TESTS" | sed 's/^/      /'
-    retry_filters=()
-    while IFS= read -r test_name; do
-      [ -n "$test_name" ] && retry_filters+=("--tests" "*PlantDetailScreenTest.$test_name")
-    done <<< "$RETRY_TESTS"
-    if ! ./gradlew --console=plain :shared:jvmTest "${retry_filters[@]}"; then
-      echo
-      echo "FAIL: gradle — повтор упавших тестов PlantDetailScreenTest упал тоже."
-      exit 1
-    fi
-  else
-    echo
-    echo "FAIL: gradle — ошибки компиляции/тестов выше (упавший task виден в выводе)."
-    exit 1
-  fi
+  echo
+  echo "FAIL: gradle — ошибки компиляции/тестов выше (упавший task виден в выводе)."
+  exit 1
 fi
 echo "OK: gradle"
 echo
