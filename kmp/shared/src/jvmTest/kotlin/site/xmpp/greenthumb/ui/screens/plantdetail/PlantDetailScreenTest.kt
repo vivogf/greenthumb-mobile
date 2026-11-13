@@ -81,11 +81,18 @@ import site.xmpp.greenthumb.data.PlantRepositoryOpener
  * Stage 7 п.6 (фича screen-plant-detail) — desktop-ветка VAL-DETAIL-001/004/006:
  * полная поверхность App() (механика AddPlantScreenTest). Ключевые утверждения:
  *
- * Прогон идёт через `runSkikoComposeUiTest` (offscreen-поверхность): окно перерисовывается на потоке AWT чаще,
- * и кадр между двумя чтениями семантики роняет прогон на `Detected multithreaded access to SnapshotStateObserver`.
- * Offscreen снижает частоту (по замерам: окно — 5 падений из 12, offscreen — 3 из 10, с вводом целым текстом —
- * 2 из 10), но не убирает гонку: кадр всё равно приходит с AWT-потока. Остаток закрывает повтор в
- * `kmp/scripts/check.sh` — только для упавших тестов этого класса.
+ * Прогон идёт через `androidx.compose.ui.test.v2.runSkikoComposeUiTest` (offscreen-поверхность).
+ * Причина гонки: устаревший v1 даёт композиции UnconfinedTestDispatcher, корутина rememberCoroutineScope после
+ * withContext (Room, Ktor) продолжается на воркере Dispatchers.IO, и её clearFocus() в PlantJournalSection.submit
+ * пересчитывает семантику через SnapshotStateObserver, пока тестовые часы рисуют кадр на потоке AWT, —
+ * `Detected multithreaded access to SnapshotStateObserver`. Фикс: v2 из того же ui-test 1.12.0
+ * (useStandardTestDispatcherForComposition = true) ставит продолжение в очередь StandardTestDispatcher, и тестовые
+ * часы выполняют его на потоке AWT вместе с кадрами.
+ * Замеры (`:shared:jvmTest --tests "*PlantDetailScreenTest" --rerun`, без повторов): до фикса, на offscreen v1, —
+ * 6 из 20 прогонов класса упали, 7 упавших тестов, все на этой гонке (plantNotes_andJournalEntry_… 3,
+ * note_offline_… 3, note_add_… 1); после, на v2, — 20 из 20 прогонов класса зелёные (29 тестов, 0 падений
+ * в каждом) и 5 из 5 полных `kmp/scripts/check.sh` с кодом 0 (1349 jvmTest + 15 androidApp, 0 упавших).
+ * Повтора упавших тестов в гейте нет: любое падение этого класса роняет гейт.
  *
  * - VAL-DETAIL-001: шапка рисует имя/локацию/метки назад-камера; тап по имени
  *   → окно «Name and place» → правка → ✓ → PATCH /api/plants/:id с телом
