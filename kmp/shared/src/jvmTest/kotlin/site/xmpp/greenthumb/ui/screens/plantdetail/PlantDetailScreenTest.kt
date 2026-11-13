@@ -26,7 +26,12 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.runSkikoComposeUiTest
+// v2, а не устаревший androidx.compose.ui.test.runSkikoComposeUiTest: v1 даёт композиции UnconfinedTestDispatcher, и
+// корутина rememberCoroutineScope после withContext (Room, Ktor) продолжается прямо на воркере Dispatchers.IO.
+// PlantJournalSection.submit зовёт там clearFocus(), тот пересчитывает семантику через SnapshotStateObserver.observeReads,
+// а кадр в это же время рисуется на потоке AWT — «Detected multithreaded access to SnapshotStateObserver». v2 ставит
+// продолжение в очередь StandardTestDispatcher, и тестовые часы выполняют его на потоке AWT вместе с кадрами.
+import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import io.ktor.client.engine.mock.MockEngine
