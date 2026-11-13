@@ -17,7 +17,7 @@ path).
 | KMP build (`kmp/androidApp`) | **8** | 0.8.1 | previous release |
 | KMP build (`kmp/androidApp`) | **9** | 0.8.2 | internal track, then staged rollout (server `e2972db` first) |
 
-`versionCode = 9` (`versionName = "0.8.2"`) is set in `kmp/androidApp/build.gradle.kts` and sits above
+`versionCode = 10` (`versionName = "0.8.2"`) is set in `kmp/androidApp/build.gradle.kts` and sits above
 all active Expo tracks (Stage 1 item 8 of the plan). Any fixed build after the
 rollout starts must have a `versionCode` greater than the previous one (see
 `incident-runbook.md`).
