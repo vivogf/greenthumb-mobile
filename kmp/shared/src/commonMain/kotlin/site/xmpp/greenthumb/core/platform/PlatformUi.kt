@@ -16,6 +16,7 @@ public expect val platformPadsTabBarForHomeIndicator: Boolean
 
 /**
  * Focusing a field scrolls only the field into view; with this flag the Save control right below it
- * scrolls into view too, so it is not left under the keyboard.
+ * scrolls into view too, so it is not left under the keyboard. The Dashboard "no plants found"
+ * message also moves above the search keyboard.
  */
 public expect val platformKeepsFormActionsAboveKeyboard: Boolean

@@ -1,5 +1,6 @@
 package site.xmpp.greenthumb.ui.components
 
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
@@ -34,3 +35,10 @@ internal fun Modifier.keepAboveKeyboard(active: Boolean): Modifier {
     }
     return bringIntoViewRequester(requester)
 }
+
+/**
+ * Pads by the keyboard height, so content centred in this area moves above the keyboard instead of
+ * under it. No-op unless [platformKeepsFormActionsAboveKeyboard] (Android resizes the window itself).
+ */
+internal fun Modifier.padAboveKeyboard(): Modifier =
+    if (platformKeepsFormActionsAboveKeyboard) imePadding() else this

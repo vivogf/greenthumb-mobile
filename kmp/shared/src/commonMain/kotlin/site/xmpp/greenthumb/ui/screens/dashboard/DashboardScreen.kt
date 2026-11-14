@@ -85,6 +85,7 @@ import site.xmpp.greenthumb.data.WateringStatus
 import site.xmpp.greenthumb.data.daysUntilWatering
 import site.xmpp.greenthumb.data.wateringStatus
 import site.xmpp.greenthumb.ui.components.GtAlertDialog
+import site.xmpp.greenthumb.ui.components.padAboveKeyboard
 import site.xmpp.greenthumb.ui.components.GtAlertButton
 import site.xmpp.greenthumb.ui.components.GtCheckMark
 import site.xmpp.greenthumb.ui.components.GtChip
@@ -790,7 +791,8 @@ public fun DashboardScreen(
                         RefreshableEmptyState(
                             isRefreshing = isManualRefreshing,
                             onRefresh = { refreshManual() },
-                            modifier = Modifier.weight(1f),
+                            // The search keyboard stays up while this shows.
+                            modifier = Modifier.weight(1f).padAboveKeyboard(),
                         ) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
