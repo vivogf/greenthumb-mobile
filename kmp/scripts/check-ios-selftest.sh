@@ -16,14 +16,17 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 IOS_PKG="shared/src/iosMain/kotlin/site/xmpp/greenthumb"
 PROBE_DIR="$IOS_PKG/greenthrubprobes"
 NET_DIR_PROBE="$IOS_PKG/core/network/IosNetworkLegalProbe.kt"
+# Swift-подставки: iosApp ещё нет — скрипт создаёт его и удаляет; существующий не трогает.
+SWIFT_DIR="iosApp"
 
 PASS=0
 FAIL=0
 CREATED=""
 
 cleanup() {
-  for f in ${CREATED}; do rm -f "$f"; done
-  rmdir "$PROBE_DIR" 2>/dev/null || true
+  local f
+  while IFS= read -r f; do [ -n "$f" ] && rm -f "$f"; done <<< "$CREATED"
+  rmdir "$PROBE_DIR" "$SWIFT_DIR/Preview Content" "$SWIFT_DIR/iosApp" "$SWIFT_DIR" 2>/dev/null || true
 }
 trap cleanup EXIT INT TERM
 
@@ -34,7 +37,8 @@ write_probe() {
   fi
   mkdir -p "$(dirname "$1")"
   cat > "$1"
-  CREATED="$CREATED $1"
+  CREATED="$CREATED
+$1"
 }
 
 drop_probes() { cleanup; CREATED=""; }
@@ -129,9 +133,50 @@ fun legal(count: Int) = println("plants: $count") // NSURLSession recoveryKey
 EOF
 expect_clean "println без ключа + запрещённые слова в // -комментарии"
 
+echo
+echo "== 5. Swift в iosApp и пути с пробелом =="
+# Папка с пробелом сортируется раньше нарушителя: движок не должен на ней споткнуться.
+write_probe "$SWIFT_DIR/Preview Content/PreviewHelper.swift" <<'EOF'
+import Foundation
+EOF
+write_probe "$SWIFT_DIR/iosApp/NetProbe.swift" <<'EOF'
+import Foundation
+
+func bypass(_ u: URL) { URLSession.shared.dataTask(with: u).resume() }
+EOF
+expect_hit K1i K6i "Swift URLSession.dataTask(with:) + папка 'Preview Content'"
+
+write_probe "$SWIFT_DIR/Preview Content/LeakProbe.swift" <<'EOF'
+import Foundation
+
+func leak(recoveryKey: String) { NSLog("%@", recoveryKey) }
+EOF
+expect_hit K6i K1i "Swift NSLog(recoveryKey) в папке с пробелом"
+
+write_probe "$PROBE_DIR/Key Probe.kt" <<'EOF'
+package site.xmpp.greenthumb.greenthrubprobes
+
+fun leak(apiKey: String) = println("//dbg $apiKey")
+EOF
+expect_hit K6i K1i "println с // внутри строки, файл с пробелом в имени"
+
+write_probe "$PROBE_DIR/KtorAliasProbe.kt" <<'EOF'
+package site.xmpp.greenthumb.greenthrubprobes
+
+import io.ktor.client.HttpClient as Client
+EOF
+expect_hit K1i K6i "import-алиас Ktor HttpClient"
+
+write_probe "$PROBE_DIR/LegalWordsProbe.kt" <<'EOF'
+package site.xmpp.greenthumb.greenthrubprobes
+
+fun legal(n: Int) = println("The monkey ate a turkey; Tokenizer done: $n entries")
+EOF
+expect_clean "monkey / turkey / Tokenizer — не ключи"
+
 drop_probes
 echo
-echo "== 5. чистый прогон после уборки =="
+echo "== 6. чистый прогон после уборки =="
 out=$(run_grep); rc=$?
 echo "$out" | sed 's/^/  | /'
 [ "$rc" -eq 0 ] && ok "после уборки: exit 0" || bad "после уборки: exit $rc"

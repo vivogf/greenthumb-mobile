@@ -10,7 +10,9 @@
 # Шаги (fail-fast: первый упавший шаг завершает прогон; в конце — сводка шагов):
 #   1. iOS grep rules
 #      K1i — сеть мимо core/network: K1 из check.sh, расширенный на нативные API
-#            NSURLSession / NSURLConnection / dataTaskWith (iosMain + Swift в iosApp).
+#            NSURLSession / URLSession / NSURLConnection / dataTaskWith / dataTask(with:)
+#            (iosMain + Swift в iosApp). Не ловится: Data(contentsOf:) / dataWithContentsOfURL
+#            (законны для локальных файлов).
 #            Единственный путь в сеть — ApiClient (Ktor Darwin внутри core/network).
 #      K6i — лог ключеподобных значений: NSLog / NSLogv / println / print / debugPrint /
 #            os_log / dump в одной строке со словом recovery / secret / passw / token / key
@@ -21,7 +23,7 @@
 # на GT_IOS_SIM_UDID — симулятор не загружается (уже загруженный тоже подходит). Скрипт
 # сам симуляторы не загружает; будущие Xcode-шаги загружают не больше одного.
 #
-# Движок грепов — как в check.sh: // -комментарии пропускаются (кроме `://` в URL),
+# Движок грепов — как в check.sh: // -комментарии пропускаются (кроме `//` внутри строк),
 # блочные /* … */ — нет; тестовые исходники (src/*Test/, *Tests/) не сканируются.
 # Ложное срабатывание — сузить regex здесь, не обходить правило в коде.
 # Самопроверка правил: scripts/check-ios-selftest.sh.
@@ -74,51 +76,64 @@ run_step() {
 
 ios_grep_rules() {
   echo "== iOS grep rules (K1i, K6i) =="
-  local files hits failed n i
-  files=$( { find shared/src -type f -name '*.kt' -path 'shared/src/ios*Main/*' 2>/dev/null
-             find shared/src -type f -name '*.kt' -path 'shared/src/apple*Main/*' 2>/dev/null
-             find shared/src -type f -name '*.kt' -path 'shared/src/native*Main/*' 2>/dev/null
-             [ -d iosApp ] && find iosApp -type f -name '*.swift' -not -path '*/build/*' -not -path '*Tests/*' 2>/dev/null
-           } | sort -u)
-  if [ -z "$files" ]; then
+  local hits failed n i path awk_rc
+  # NUL-separated list: Xcode folders such as "Preview Content" contain spaces.
+  local files=()
+  while IFS= read -r -d '' path; do
+    files+=("$path")
+  done < <( { find shared/src -type f -name '*.kt' \( -path 'shared/src/ios*Main/*' -o -path 'shared/src/apple*Main/*' -o -path 'shared/src/native*Main/*' \) -print0 2>/dev/null
+              [ -d iosApp ] && find iosApp -type f -name '*.swift' -not -path '*/build/*' -not -path '*Tests/*' -print0 2>/dev/null
+            } )
+  if [ "${#files[@]}" -eq 0 ]; then
     echo "OK: no iOS sources yet"
     return 0
   fi
 
   hits=$(awk '
-    # Строка без хвостового //-комментария (`://` в URL комментарием не считается).
-    function code(s,   i) {
+    # Строка без хвостового //-комментария. `//` внутри строкового литерала
+    # (в том числе `://` в URL) комментарием не считается.
+    function code(s,   i, c, inStr) {
+      inStr = 0
       for (i = 1; i < length(s); i++) {
-        if (substr(s, i, 1) == "/" && substr(s, i + 1, 1) == "/") {
-          if (i > 1 && substr(s, i - 1, 1) == ":") continue
-          return substr(s, 1, i - 1)
-        }
+        c = substr(s, i, 1)
+        if (c == "\\") { i++; continue }
+        if (c == "\"") { inStr = !inStr; continue }
+        if (!inStr && c == "/" && substr(s, i + 1, 1) == "/") return substr(s, 1, i - 1)
       }
       return s
     }
     {
       line = code($0)
 
-      # K1i — сеть мимо core/network. Как K1 в check.sh, плюс нативные API URL Loading System.
-      # Импорт NSURLSession вне core/network тоже нарушение: законного применения у него нет.
+      # K1i — сеть мимо core/network. Как K1 в check.sh, плюс нативные API URL Loading System
+      # (Kotlin видит их как NSURLSession…, Swift — как URLSession / dataTask(with:)).
+      # Импорт этих API и Ktor HttpClient вне core/network — тоже нарушение (ловит import-алиасы).
       if (FILENAME !~ /core\/network\//) {
         isImport = (line ~ /^[[:space:]]*import[[:space:]]/)
-        if (line ~ /NSURLSession|NSURLConnection|dataTaskWith/) print "K1i\t" FILENAME ":" FNR "\t" $0
-        else if (!isImport && line ~ /HttpClient\(|io\.ktor\.client\.request|io\.ktor\.client\.HttpClient|(^|[^[:alnum:]_])fetch\(|URLConnection/) print "K1i\t" FILENAME ":" FNR "\t" $0
+        if (line ~ /URLSession|NSURLConnection|dataTaskWith|(dataTask|uploadTask|downloadTask)[[:space:]]*\(|io\.ktor\.client\.HttpClient/) print "K1i\t" FILENAME ":" FNR "\t" $0
+        else if (!isImport && line ~ /HttpClient\(|io\.ktor\.client\.request|(^|[^[:alnum:]_])fetch\(|URLConnection/) print "K1i\t" FILENAME ":" FNR "\t" $0
       }
 
-      # K6i — лог-вызов и ключеподобное слово в одной строке.
+      # K6i — лог-вызов и ключеподобное слово в одной строке (вызов на нескольких строках
+      # не ловится). "key" считается ключом отдельным словом или хвостом идентификатора
+      # (recoveryKey, apiKey, API_KEY), но не внутри слова (monkey).
       if (match(line, /(^|[^[:alnum:]_])(NSLog|NSLogv|println|print|debugPrint|os_log|dump)[[:space:]]*\(/)) {
-        rest = tolower(substr(line, RSTART))
-        if (rest ~ /recovery|secret|passw|token|(^|[^[:alnum:]])key([^[:alnum:]]|$)|[a-z]key([^a-z]|$)/)
+        rest = substr(line, RSTART)
+        low = tolower(rest)
+        if (low ~ /recovery|secret|passw|token([^a-z]|$)|(^|[^[:alnum:]_])key([^[:alnum:]]|$)/ || rest ~ /[a-z0-9]Key([^a-z]|$)|_KEY([^A-Z]|$)/)
           print "K6i\t" FILENAME ":" FNR "\t" $0
       }
     }
-  ' $files)
+  ' "${files[@]}")
+  awk_rc=$?
+  if [ "$awk_rc" -ne 0 ]; then
+    echo "FAIL: grep engine (awk) exited ${awk_rc} — some iOS sources were not scanned."
+    return 1
+  fi
 
   local ids=(K1i K6i)
   local titles=(
-    "network outside core/network (K1 + NSURLSession|NSURLConnection|dataTaskWith)"
+    "network outside core/network (K1 + URLSession|NSURLConnection|dataTask(with:)|dataTaskWith)"
     "logging of key-like values (NSLog/println/print/os_log + recovery|secret|passw|token|key)"
   )
   failed=0
@@ -152,7 +167,7 @@ ios_grep_rules() {
 
 gradle_ios() {
   if [ -n "${GT_IOS_SIM_UDID:-}" ]; then
-    if ! xcrun simctl list devices | grep -q "(${GT_IOS_SIM_UDID})"; then
+    if ! xcrun simctl list devices | grep -qF "(${GT_IOS_SIM_UDID})"; then
       echo "FAIL: GT_IOS_SIM_UDID=${GT_IOS_SIM_UDID} is not a simulator on this Mac."
       return 1
     fi
@@ -166,7 +181,11 @@ gradle_ios() {
   ./gradlew --console=plain "${tasks[@]}"
   local rc=$?
   local results=shared/build/test-results/iosSimulatorArm64Test
-  if [ "$rc" -eq 0 ] && [ -d "$results" ]; then
+  if [ "$rc" -eq 0 ] && [ ! -d "$results" ]; then
+    echo "FAIL: no test results in ${results}."
+    return 1
+  fi
+  if [ "$rc" -eq 0 ]; then
     # Число тестов из JUnit-XML: зелёный шаг без единого теста — тоже провал.
     local total
     total=$(cat "$results"/*.xml 2>/dev/null | grep -o '<testsuite [^>]*tests="[0-9]*"' | sed 's/.*tests="\([0-9]*\)"/\1/' | awk '{s+=$1} END {print s+0}')
