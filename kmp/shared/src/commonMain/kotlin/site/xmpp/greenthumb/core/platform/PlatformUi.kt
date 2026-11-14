@@ -1,0 +1,21 @@
+package site.xmpp.greenthumb.core.platform
+
+/**
+ * iOS-only UI adaptations (architecture §6). Android and desktop keep today's layout: all three are
+ * false there, and jvmTest / androidApp tests pin those values.
+ */
+
+/**
+ * iOS has no system Back and no edge-swipe pop at these pins, so a sheet that today closes only by a
+ * scrim tap or system Back adds a visible Close/Cancel row.
+ */
+public expect val platformNeedsVisibleBack: Boolean
+
+/** The bottom tab bar sits above the home indicator instead of under it. */
+public expect val platformPadsTabBarForHomeIndicator: Boolean
+
+/**
+ * Focusing a field scrolls only the field into view; with this flag the Save control right below it
+ * scrolls into view too, so it is not left under the keyboard.
+ */
+public expect val platformKeepsFormActionsAboveKeyboard: Boolean

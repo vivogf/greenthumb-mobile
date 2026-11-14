@@ -60,6 +60,7 @@ import site.xmpp.greenthumb.core.platform.OpenUrl
 import site.xmpp.greenthumb.core.platform.PushOutcome
 import site.xmpp.greenthumb.core.platform.PushTokens
 import site.xmpp.greenthumb.core.platform.effectiveAppLanguage
+import site.xmpp.greenthumb.core.platform.platformNeedsVisibleBack
 import site.xmpp.greenthumb.core.storage.AppLanguage
 import site.xmpp.greenthumb.core.storage.AppPreferencesStore
 import site.xmpp.greenthumb.core.storage.KeyRotation
@@ -155,6 +156,7 @@ import site.xmpp.greenthumb.ui.res.profile_themeAuto
 import site.xmpp.greenthumb.ui.res.profile_themeDark
 import site.xmpp.greenthumb.ui.res.profile_themeLight
 import site.xmpp.greenthumb.ui.res.profile_title
+import site.xmpp.greenthumb.ui.res.profile_pickerCancel
 import site.xmpp.greenthumb.ui.res.progress_entry
 import site.xmpp.greenthumb.ui.res.session_keyNotFoundTitle
 import site.xmpp.greenthumb.ui.res.session_keyNotStored
@@ -917,6 +919,7 @@ public fun ProfileScreen(
                         }
                     }
                 }
+                PickerCancelRow(tag = ProfilePickerTags.TIME_CANCEL) { showTimePicker = false }
             }
         }
     }
@@ -951,6 +954,7 @@ public fun ProfileScreen(
                         },
                     )
                 }
+                PickerCancelRow(tag = ProfilePickerTags.LANGUAGE_CANCEL) { showLanguagePicker = false }
             }
         }
     }
@@ -1001,6 +1005,7 @@ public fun ProfileScreen(
                         },
                     )
                 }
+                PickerCancelRow(tag = ProfilePickerTags.THEME_CANCEL) { showThemePicker = false }
             }
         }
     }
@@ -1298,6 +1303,34 @@ private fun HorizontalHairline() {
 // ---------------------------------------------------------------------------
 // Пикеры-опции (общая строка опции с чекмарком — RN Pressable + checkmark-circle)
 // ---------------------------------------------------------------------------
+
+/** Test tags of the iOS-only Cancel rows of the Profile pickers. */
+internal object ProfilePickerTags {
+    const val TIME_CANCEL = "profile_timePicker_cancel"
+    const val LANGUAGE_CANCEL = "profile_languagePicker_cancel"
+    const val THEME_CANCEL = "profile_themePicker_cancel"
+}
+
+/**
+ * Cancel row of a picker, shown only where the platform has no system Back
+ * ([platformNeedsVisibleBack]): closes the picker and keeps the current value.
+ */
+@Composable
+private fun PickerCancelRow(tag: String, onClick: () -> Unit) {
+    if (!platformNeedsVisibleBack) return
+    Text(
+        text = stringResource(Res.string.profile_pickerCancel),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = Spacing.xxl * 2)
+            .clickable(role = Role.Button, onClick = onClick)
+            .wrapContentHeight()
+            .testTag(tag),
+    )
+}
 
 /** Строка опции пикера: лейбл (или иконка+лейбл) + чекмарк на выбранной. */
 @Composable

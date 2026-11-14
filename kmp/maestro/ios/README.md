@@ -57,3 +57,21 @@ the API (`create-anonymous`, key straight to a 600 file) with the plants "Fern A
 | 8 | `offline-care.yaml` | VAL-OFFLINE-006 (watering 6 → 8) |
 | 9 | open a plant, `offline-delete.yaml -e PLANT="<name>"` | VAL-OFFLINE-007 |
 | 10 | `offline-replay.yaml` twice, `GET /api/plants` after each | VAL-OFFLINE-008/009 (one "Offline M1", deleted plant gone) |
+
+## Shell UI flows (`shell-*.yaml`, m1-ios-ui-adaptation)
+
+Run them on the simulator with the **software keyboard** on: once per simulator,
+`xcrun simctl spawn <UDID> defaults write com.apple.keyboard.preferences HardwareKeyboardLastSeen -bool NO`
+(and `AutomaticMinimizationEnabled -bool NO`), then reboot the simulator. `axe type` turns the
+hardware keyboard back on, so type only with Maestro `inputText`. The keyboard flows end with the
+keyboard up: read the frames with `axe describe-ui --udid <UDID>`; on iPhone 17 the keyboard top
+(the "Typing Predictions" bar) is at y = 546.
+
+| Step | Flow / command | Covers |
+|---|---|---|
+| 1 | signed out: `shell-signed-out-back.yaml` (then `axe describe-ui` on Welcome and Login choose) | VAL-SHELL-005 Welcome / Login choose, VAL-SHELL-007 rows 1-2 |
+| 2 | signed out: `shell-keyboard-login-name.yaml`, `shell-keyboard-login-key.yaml` (key field stays empty) | VAL-SHELL-006 Login fields |
+| 3 | signed in, plant "Fern Alpha": `shell-close-controls.yaml` | VAL-SHELL-007 rows 3-5, VAL-SHELL-008 rows 1-3, VAL-SHELL-009 rows 1-2, VAL-SHELL-010 |
+| 4 | `shell-profile-pickers.yaml` | VAL-SHELL-008 rows 5-6 (iOS-only Cancel rows) |
+| 5 | `shell-keyboard-notes.yaml`, `shell-keyboard-nameplace.yaml` | VAL-SHELL-006 notes and name/place fields with their Save |
+| 6 | Dashboard, Plant detail, Add Plant, Profile, Delete Account: `axe describe-ui` | VAL-SHELL-005: every control and title in y ∈ [62, 840] |

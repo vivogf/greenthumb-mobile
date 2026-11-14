@@ -1,0 +1,22 @@
+# VAL-SHELL-006 (m1-ios-ui-adaptation): the Login sign-in key field stays above the software keyboard.
+# Start signed out, English UI. The field is only focused and stays EMPTY: no key is typed, shown or
+# captured. The flow ends with the keyboard up: read the frames with `axe describe-ui`.
+appId: com.greenthumbplantcare.debug
+name: iOS shell — Login key field above the keyboard (VAL-SHELL-006)
+---
+- launchApp
+- runFlow:
+    when:
+      visible: "Skip"
+    commands:
+      - tapOn: "Skip"
+- extendedWaitUntil:
+    visible: "I Have a Key"
+    timeout: 30000
+- tapOn: "I Have a Key"
+- extendedWaitUntil:
+    visible: "Welcome Back"
+    timeout: 10000
+- tapOn: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+- waitForAnimationToEnd
+- takeScreenshot: keyboard-login-key-empty

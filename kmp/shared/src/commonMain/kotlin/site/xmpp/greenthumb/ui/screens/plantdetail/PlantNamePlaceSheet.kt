@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
@@ -37,6 +38,7 @@ import site.xmpp.greenthumb.ui.components.GtChip
 import site.xmpp.greenthumb.ui.components.GtCloseMark
 import site.xmpp.greenthumb.ui.components.GtIconButton
 import site.xmpp.greenthumb.ui.components.GtInputField
+import site.xmpp.greenthumb.ui.components.keepAboveKeyboard
 import site.xmpp.greenthumb.ui.components.GtModal
 import site.xmpp.greenthumb.ui.components.GtPencilMark
 import site.xmpp.greenthumb.ui.components.PrimaryButton
@@ -138,9 +140,16 @@ internal fun PlantNamePlaceSheet(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 FieldLabel(stringResource(Res.string.plantDetails_nameLabel))
+                // The field shows its own copy of the text: the form round-trips through the screen
+                // behind the dialog, and on iOS that copy arrives a keystroke late, which moved the caret.
+                var nameText by remember { mutableStateOf(form.name) }
                 GtInputField(
-                    value = form.name,
-                    onValueChange = { onFormChange(form.withName(it)) },
+                    value = nameText,
+                    onValueChange = {
+                        val next = form.withName(it)
+                        nameText = next.name
+                        onFormChange(next)
+                    },
                     modifier = Modifier.testTag(NamePlaceTags.NAME),
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Sentences,
@@ -150,7 +159,13 @@ internal fun PlantNamePlaceSheet(
                 )
             }
 
-            PlaceChooser(form = form, onFormChange = onFormChange, onDone = { modalFocus.clearFocus() })
+            var customFocused by remember { mutableStateOf(false) }
+            PlaceChooser(
+                form = form,
+                onFormChange = onFormChange,
+                onDone = { modalFocus.clearFocus() },
+                onCustomFocusChanged = { customFocused = it },
+            )
 
             PrimaryButton(
                 text = saveText,
@@ -159,6 +174,7 @@ internal fun PlantNamePlaceSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = Sizes.sheetRow)
+                    .keepAboveKeyboard(customFocused && form.custom)
                     .testTag(NamePlaceTags.SAVE),
             )
         }
@@ -171,6 +187,7 @@ private fun PlaceChooser(
     form: NamePlaceForm,
     onFormChange: (NamePlaceForm) -> Unit,
     onDone: () -> Unit,
+    onCustomFocusChanged: (Boolean) -> Unit,
 ) {
     // Set only by a tap on «Своё…», so a sheet that opens with a custom place does not pop the keyboard.
     var focusCustom by remember { mutableStateOf(false) }
@@ -214,12 +231,19 @@ private fun PlaceChooser(
             )
         }
         if (form.custom) {
+            // Own copy of the text, as for the name field above.
+            var customText by remember { mutableStateOf(form.customText) }
             GtInputField(
-                value = form.customText,
-                onValueChange = { onFormChange(form.withCustomText(it)) },
+                value = customText,
+                onValueChange = {
+                    val next = form.withCustomText(it)
+                    customText = next.customText
+                    onFormChange(next)
+                },
                 modifier = Modifier
                     .padding(top = Spacing.xs)
                     .focusRequester(customRequester)
+                    .onFocusChanged { onCustomFocusChanged(it.hasFocus) }
                     .testTag(NamePlaceTags.CUSTOM_FIELD),
                 placeholder = stringResource(Res.string.plantDetails_placeCustomHint),
                 keyboardOptions = KeyboardOptions(

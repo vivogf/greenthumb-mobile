@@ -363,6 +363,7 @@
     <string name="profile_themeLight">Светлая</string>
     <string name="profile_themeDark">Тёмная</string>
     <string name="profile_chooseTheme">Выберите тему</string>
+    <string name="profile_pickerCancel">Отмена</string>
     <string name="profile_version">Версия</string>
     <string name="profile_pushPermissionDenied">Включите уведомления в настройках телефона.</string>
     <string name="profile_pushPermissionDeniedIOS">Включите уведомления: Настройки → GreenThumb → Уведомления.</string>

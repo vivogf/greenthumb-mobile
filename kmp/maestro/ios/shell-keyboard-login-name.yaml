@@ -1,0 +1,22 @@
+# VAL-SHELL-006 (m1-ios-ui-adaptation): the Login create name field stays above the software keyboard
+# and accepts typed text. Start signed out, English UI. The flow ends with the keyboard up: read the
+# frames with `axe describe-ui` (field bottom above the keyboard top, y ≈ 546 on iPhone 17).
+# Nothing is created.
+appId: com.greenthumbplantcare.debug
+name: iOS shell — Login name field above the keyboard (VAL-SHELL-006)
+---
+- launchApp
+- runFlow:
+    when:
+      visible: "Skip"
+    commands:
+      - tapOn: "Skip"
+- extendedWaitUntil:
+    visible: "Create New Account"
+    timeout: 30000
+- tapOn: "Create New Account"
+- tapOn: "How should we call you\\?"
+- inputText: "abc"
+- waitForAnimationToEnd
+- assertVisible: "abc"
+- takeScreenshot: keyboard-login-name

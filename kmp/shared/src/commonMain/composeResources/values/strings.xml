@@ -347,6 +347,7 @@
     <string name="profile_themeLight">Light</string>
     <string name="profile_themeDark">Dark</string>
     <string name="profile_chooseTheme">Choose Theme</string>
+    <string name="profile_pickerCancel">Cancel</string>
     <string name="profile_version">Version</string>
     <string name="profile_pushPermissionDenied">Please enable notifications in your phone settings.</string>
     <string name="profile_pushPermissionDeniedIOS">Please enable notifications in Settings → GreenThumb → Notifications.</string>

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
@@ -18,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import site.xmpp.greenthumb.core.platform.platformPadsTabBarForHomeIndicator
 import site.xmpp.greenthumb.ui.components.GtLeafMark
 import site.xmpp.greenthumb.ui.components.GtPersonMark
 import site.xmpp.greenthumb.ui.res.Res
@@ -71,7 +73,12 @@ public fun GtBottomTabs(
     onSelect: (GtTab) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Column(modifier = Modifier.fillMaxWidth().height(TabBarHeight)) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (platformPadsTabBarForHomeIndicator) Modifier.navigationBarsPadding() else Modifier)
+            .height(TabBarHeight),
+    ) {
         // borderTopColor: colors.border, borderTopWidth: 1 (hairline = Spacing.xxs/4).
         Box(
             modifier = Modifier

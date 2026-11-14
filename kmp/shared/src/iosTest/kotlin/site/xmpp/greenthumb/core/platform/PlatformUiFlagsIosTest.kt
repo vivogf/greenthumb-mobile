@@ -1,0 +1,13 @@
+package site.xmpp.greenthumb.core.platform
+
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+class PlatformUiFlagsIosTest {
+    @Test
+    fun iosTurnsOnTheAdaptations() {
+        assertTrue(platformNeedsVisibleBack)
+        assertTrue(platformPadsTabBarForHomeIndicator)
+        assertTrue(platformKeepsFormActionsAboveKeyboard)
+    }
+}

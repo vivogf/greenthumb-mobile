@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.Color
 import platform.Foundation.NSUserDefaults
 import platform.UIKit.UIColor
@@ -34,9 +35,18 @@ public actual fun SyncWindowColors(page: Color, dark: Boolean) {
  */
 @Composable
 public actual fun SyncAppNightMode(mode: AppNightMode) {
+    // The window may still be null on the first pass: wait for it frame by frame, and re-check on
+    // every recomposition in case the scene attaches a new window.
     LaunchedEffect(mode) {
-        appWindow()?.overrideUserInterfaceStyle = interfaceStyleOf(mode)
+        while (appWindow() == null) withFrameNanos { }
+        applyNightMode(appWindow(), mode)
     }
+    SideEffect { applyNightMode(appWindow(), mode) }
+}
+
+internal fun applyNightMode(window: UIWindow?, mode: AppNightMode) {
+    val style = interfaceStyleOf(mode)
+    if (window != null && window.overrideUserInterfaceStyle != style) window.overrideUserInterfaceStyle = style
 }
 
 internal fun savedWindowDark(defaults: NSUserDefaults): Boolean? =

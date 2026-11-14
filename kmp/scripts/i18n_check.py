@@ -402,6 +402,8 @@ KMP_ONLY_KEYS = {
     "addPlant.lastWateredShort",
     "addPlant.lastWateredToday",
     "addPlant.lastWateredChange",
+    # iOS-only Cancel row of the Profile pickers (no system Back on iOS, architecture §11).
+    "profile.pickerCancel",
 }
 
 # KMP-only <plurals> (no RN key). Each must exist in both locales with the full CLDR set of

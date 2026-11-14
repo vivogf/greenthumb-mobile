@@ -41,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -96,6 +97,7 @@ import site.xmpp.greenthumb.ui.components.GtFertilizeMark
 import site.xmpp.greenthumb.ui.components.GtGearMark
 import site.xmpp.greenthumb.ui.components.GtGalleryMark
 import site.xmpp.greenthumb.ui.components.GtInputField
+import site.xmpp.greenthumb.ui.components.keepAboveKeyboard
 import site.xmpp.greenthumb.ui.components.GtLocationMark
 import site.xmpp.greenthumb.ui.components.GtModal
 import site.xmpp.greenthumb.ui.components.GtPencilMark
@@ -860,15 +862,18 @@ public fun PlantDetailScreen(
                             }
                             Spacer(modifier = Modifier.height(Spacing.xs))
                             if (editingNotes) {
+                                var notesFocused by remember { mutableStateOf(false) }
                                 GtInputField(
                                     value = editedNotes,
                                     onValueChange = { editedNotes = it },
                                     placeholder = notesPlaceholder,
                                     singleLine = false,
-                                    modifier = Modifier.testTag("plantDetail_notesInput"),
+                                    modifier = Modifier
+                                        .onFocusChanged { notesFocused = it.hasFocus }
+                                        .testTag("plantDetail_notesInput"),
                                 )
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier.fillMaxWidth().keepAboveKeyboard(notesFocused),
                                     horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End),
                                 ) {
                                     Button(
