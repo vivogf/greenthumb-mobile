@@ -41,9 +41,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -97,7 +97,6 @@ import site.xmpp.greenthumb.ui.components.GtFertilizeMark
 import site.xmpp.greenthumb.ui.components.GtGearMark
 import site.xmpp.greenthumb.ui.components.GtGalleryMark
 import site.xmpp.greenthumb.ui.components.GtInputField
-import site.xmpp.greenthumb.ui.components.keepAboveKeyboard
 import site.xmpp.greenthumb.ui.components.GtLocationMark
 import site.xmpp.greenthumb.ui.components.GtModal
 import site.xmpp.greenthumb.ui.components.GtPencilMark
@@ -112,6 +111,7 @@ import site.xmpp.greenthumb.ui.components.GtWaterButton
 import site.xmpp.greenthumb.ui.components.GtWaterDueLine
 import site.xmpp.greenthumb.ui.components.PhotoPickerHost
 import site.xmpp.greenthumb.ui.components.borderHairline
+import site.xmpp.greenthumb.ui.components.keepAboveKeyboard
 import site.xmpp.greenthumb.ui.components.formatPickerDate
 import site.xmpp.greenthumb.ui.components.gtButtonWidth
 import site.xmpp.greenthumb.ui.components.pickerToday

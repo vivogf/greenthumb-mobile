@@ -61,6 +61,7 @@ import site.xmpp.greenthumb.core.platform.PushOutcome
 import site.xmpp.greenthumb.core.platform.PushTokens
 import site.xmpp.greenthumb.core.platform.effectiveAppLanguage
 import site.xmpp.greenthumb.core.platform.platformNeedsVisibleBack
+import site.xmpp.greenthumb.core.platform.platformPadsTabBarForHomeIndicator
 import site.xmpp.greenthumb.core.storage.AppLanguage
 import site.xmpp.greenthumb.core.storage.AppPreferencesStore
 import site.xmpp.greenthumb.core.storage.KeyRotation
@@ -127,6 +128,7 @@ import site.xmpp.greenthumb.ui.res.profile_notificationsDisabled
 import site.xmpp.greenthumb.ui.res.profile_notificationsDisabledHint
 import site.xmpp.greenthumb.ui.res.profile_notificationsEnabled
 import site.xmpp.greenthumb.ui.res.profile_notificationsEnabledHint
+import site.xmpp.greenthumb.ui.res.profile_pickerCancel
 import site.xmpp.greenthumb.ui.res.profile_pushPermissionDenied
 import site.xmpp.greenthumb.ui.res.profile_keyChangeNotStored
 import site.xmpp.greenthumb.ui.res.profile_keyChangeRetry
@@ -156,7 +158,6 @@ import site.xmpp.greenthumb.ui.res.profile_themeAuto
 import site.xmpp.greenthumb.ui.res.profile_themeDark
 import site.xmpp.greenthumb.ui.res.profile_themeLight
 import site.xmpp.greenthumb.ui.res.profile_title
-import site.xmpp.greenthumb.ui.res.profile_pickerCancel
 import site.xmpp.greenthumb.ui.res.progress_entry
 import site.xmpp.greenthumb.ui.res.session_keyNotFoundTitle
 import site.xmpp.greenthumb.ui.res.session_keyNotStored
@@ -354,7 +355,8 @@ public fun ProfileScreen(
             .fillMaxSize()
             .background(scheme.background)
             .statusBarsPadding()
-            .navigationBarsPadding()
+            // Where the tab bar already sits above the home indicator, a second inset would leave a gap.
+            .then(if (platformPadsTabBarForHomeIndicator) Modifier else Modifier.navigationBarsPadding())
             .verticalScroll(rememberScrollState())
             .padding(Spacing.xl),
     ) {

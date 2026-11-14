@@ -38,10 +38,10 @@ import site.xmpp.greenthumb.ui.components.GtChip
 import site.xmpp.greenthumb.ui.components.GtCloseMark
 import site.xmpp.greenthumb.ui.components.GtIconButton
 import site.xmpp.greenthumb.ui.components.GtInputField
-import site.xmpp.greenthumb.ui.components.keepAboveKeyboard
 import site.xmpp.greenthumb.ui.components.GtModal
 import site.xmpp.greenthumb.ui.components.GtPencilMark
 import site.xmpp.greenthumb.ui.components.PrimaryButton
+import site.xmpp.greenthumb.ui.components.keepAboveKeyboard
 import site.xmpp.greenthumb.ui.res.Res
 import site.xmpp.greenthumb.ui.res.plantDetails_cancel
 import site.xmpp.greenthumb.ui.res.plantDetails_nameLabel
@@ -131,6 +131,8 @@ internal fun PlantNamePlaceSheet(
             }
         }
 
+        var nameFocused by remember { mutableStateOf(false) }
+        var customFocused by remember { mutableStateOf(false) }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -142,6 +144,7 @@ internal fun PlantNamePlaceSheet(
                 FieldLabel(stringResource(Res.string.plantDetails_nameLabel))
                 // The field shows its own copy of the text: the form round-trips through the screen
                 // behind the dialog, and on iOS that copy arrives a keystroke late, which moved the caret.
+                // Not re-synced from form: while the sheet is open only this field writes form.name.
                 var nameText by remember { mutableStateOf(form.name) }
                 GtInputField(
                     value = nameText,
@@ -150,7 +153,9 @@ internal fun PlantNamePlaceSheet(
                         nameText = next.name
                         onFormChange(next)
                     },
-                    modifier = Modifier.testTag(NamePlaceTags.NAME),
+                    modifier = Modifier
+                        .onFocusChanged { nameFocused = it.hasFocus }
+                        .testTag(NamePlaceTags.NAME),
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Sentences,
                         imeAction = ImeAction.Done,
@@ -159,7 +164,6 @@ internal fun PlantNamePlaceSheet(
                 )
             }
 
-            var customFocused by remember { mutableStateOf(false) }
             PlaceChooser(
                 form = form,
                 onFormChange = onFormChange,
@@ -174,7 +178,7 @@ internal fun PlantNamePlaceSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = Sizes.sheetRow)
-                    .keepAboveKeyboard(customFocused && form.custom)
+                    .keepAboveKeyboard(nameFocused || (customFocused && form.custom))
                     .testTag(NamePlaceTags.SAVE),
             )
         }

@@ -73,5 +73,5 @@ keyboard up: read the frames with `axe describe-ui --udid <UDID>`; on iPhone 17 
 | 2 | signed out: `shell-keyboard-login-name.yaml`, `shell-keyboard-login-key.yaml` (key field stays empty) | VAL-SHELL-006 Login fields |
 | 3 | signed in, plant "Fern Alpha": `shell-close-controls.yaml` | VAL-SHELL-007 rows 3-5, VAL-SHELL-008 rows 1-3, VAL-SHELL-009 rows 1-2, VAL-SHELL-010 |
 | 4 | `shell-profile-pickers.yaml` | VAL-SHELL-008 rows 5-6 (iOS-only Cancel rows) |
-| 5 | `shell-keyboard-notes.yaml`, `shell-keyboard-nameplace.yaml` | VAL-SHELL-006 notes and name/place fields with their Save |
+| 5 | `shell-keyboard-notes.yaml`, `shell-keyboard-nameplace.yaml`, `shell-keyboard-nameplace-name.yaml` (then tap `namePlace_cancel`) | VAL-SHELL-006 notes and name/place fields with their Save |
 | 6 | Dashboard, Plant detail, Add Plant, Profile, Delete Account: `axe describe-ui` | VAL-SHELL-005: every control and title in y ∈ [62, 840] |

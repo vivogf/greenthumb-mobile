@@ -26,5 +26,8 @@ name: iOS shell — custom place field and Save above the keyboard (VAL-SHELL-00
 - inputText: "abc"
 - waitForAnimationToEnd
 - assertVisible:
+    id: "namePlace_custom"
+    text: "abc"
+- assertVisible:
     id: "namePlace_save"
 - takeScreenshot: nameplace-custom-keyboard

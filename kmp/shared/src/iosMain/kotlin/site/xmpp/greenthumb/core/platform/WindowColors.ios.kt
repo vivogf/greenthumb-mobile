@@ -35,8 +35,8 @@ public actual fun SyncWindowColors(page: Color, dark: Boolean) {
  */
 @Composable
 public actual fun SyncAppNightMode(mode: AppNightMode) {
-    // The window may still be null on the first pass: wait for it frame by frame, and re-check on
-    // every recomposition in case the scene attaches a new window.
+    // The window may still be null on the first pass: wait for it frame by frame. The SideEffect
+    // re-applies whenever this composable recomposes.
     LaunchedEffect(mode) {
         while (appWindow() == null) withFrameNanos { }
         applyNightMode(appWindow(), mode)

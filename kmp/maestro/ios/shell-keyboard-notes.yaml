@@ -26,5 +26,8 @@ name: iOS shell — notes field and Save above the keyboard (VAL-SHELL-006)
 - inputText: "abc"
 - waitForAnimationToEnd
 - assertVisible:
+    id: "plantDetail_notesInput"
+    text: "abc"
+- assertVisible:
     id: "plantDetail_notesSave"
 - takeScreenshot: notes-keyboard
