@@ -74,6 +74,11 @@ class PlantDatabasesIosTest {
     }
 
     @Test
+    fun actualKeepsDatabasesInApplicationSupport() {
+        assertTrue(PlantDatabases(Any()).absolutePath("1").endsWith("/Library/Application Support/databases/plants_1.db"))
+    }
+
+    @Test
     fun deleteOfMissingAccountIsANoOp() {
         IosPlantDatabases(dir).delete("303")
     }

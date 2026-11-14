@@ -35,6 +35,7 @@ import platform.Security.SecItemAdd
 import platform.Security.SecItemCopyMatching
 import platform.Security.SecItemDelete
 import platform.Security.SecItemUpdate
+import platform.Security.errSecParam
 import platform.Security.errSecSuccess
 import platform.Security.kSecAttrAccessible
 import platform.Security.kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
@@ -69,13 +70,19 @@ internal class KeychainGenericPasswords(private val service: String) {
         }
     }
 
-    fun add(account: String, value: String): Int = withRefs(account, value) { s, a, d ->
-        withCfDictionary(keychainItemQuery(s, a) + keychainNewValueAttributes(d)) { SecItemAdd(it, null) }
+    fun add(account: String, value: String): Int {
+        val data = utf8Data(value) ?: return errSecParam
+        return withRefs(account, data) { s, a, d ->
+            withCfDictionary(keychainItemQuery(s, a) + keychainNewValueAttributes(d)) { SecItemAdd(it, null) }
+        }
     }
 
-    fun update(account: String, value: String): Int = withRefs(account, value) { s, a, d ->
-        withCfDictionary(keychainItemQuery(s, a)) { query ->
-            withCfDictionary(keychainNewValueAttributes(d)) { attributes -> SecItemUpdate(query, attributes) }
+    fun update(account: String, value: String): Int {
+        val data = utf8Data(value) ?: return errSecParam
+        return withRefs(account, data) { s, a, d ->
+            withCfDictionary(keychainItemQuery(s, a)) { query ->
+                withCfDictionary(keychainNewValueAttributes(d)) { attributes -> SecItemUpdate(query, attributes) }
+            }
         }
     }
 
@@ -85,12 +92,12 @@ internal class KeychainGenericPasswords(private val service: String) {
 
     private inline fun <T> withRefs(
         account: String,
-        value: String?,
+        data: NSData?,
         block: (CfRef?, CfRef?, CfRef?) -> T,
     ): T {
         val s = CFBridgingRetain(service)
         val a = CFBridgingRetain(account)
-        val d = value?.let { CFBridgingRetain(utf8Data(it)) }
+        val d = data?.let { CFBridgingRetain(it) }
         try {
             return block(s, a, d)
         } finally {
@@ -126,7 +133,8 @@ internal fun keychainService(): String = NSBundle.mainBundle.bundleIdentifier ?:
 /** Only for a process without a bundle id (the console test runner). */
 internal const val FALLBACK_KEYCHAIN_SERVICE: String = "site.xmpp.greenthumb"
 
-internal fun utf8Data(value: String): NSData = NSString.create(string = value).dataUsingEncoding(NSUTF8StringEncoding)!!
+/** Null when [value] is not valid UTF-16 (a lone surrogate). */
+internal fun utf8Data(value: String): NSData? = NSString.create(string = value).dataUsingEncoding(NSUTF8StringEncoding)
 
 internal fun utf8String(data: NSData): String =
     data.bytes?.readBytes(data.length.toInt())?.decodeToString() ?: ""

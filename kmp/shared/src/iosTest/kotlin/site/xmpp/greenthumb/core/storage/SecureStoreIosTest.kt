@@ -94,6 +94,11 @@ class SecureStoreIosTest {
         store.remove(account) // idempotent
     }
 
+    @Test
+    fun setOfValueThatIsNotValidUtf16ReturnsFalse() = runBlocking {
+        assertFalse(IosSecureStoreStorage(service).set("bad", "a\uD800b"))
+    }
+
     private fun assertStoredThisDeviceOnly(account: String) {
         withRefs(account) { s, a, _ ->
             val query = keychainItemQuery(s, a) +
