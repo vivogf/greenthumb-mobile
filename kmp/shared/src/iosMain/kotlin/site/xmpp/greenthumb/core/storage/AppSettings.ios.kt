@@ -1,6 +1,8 @@
 package site.xmpp.greenthumb.core.storage
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import kotlinx.coroutines.CoroutineScope
@@ -8,17 +10,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import okio.Path.Companion.toPath
 import site.xmpp.greenthumb.core.network.UserDto
 
 /**
- * iOS placeholder until m1-ios-storage: the common [PreferencesAppSettingsCore] over an
- * in-memory store, so settings last only for the process.
+ * iOS-actual AppSettings (architecture §4.2): DataStore file
+ * `Application Support/settings/greenthumb_settings.preferences_pb`.
+ *
+ * The file and its directory are excluded from iCloud backup, like the Android file is
+ * excluded from Auto Backup: cached_user is account data, and old builds kept the key there.
+ * One instance per process (DataStore rule): IosAppGraph builds it once.
  */
 public actual class AppSettings actual constructor(appContext: Any) : AppPreferencesStore {
-    private val delegate = InMemoryAppSettings()
+    private val delegate = IosAppSettingsStorage("${applicationSupportDirectory()}/settings")
 
     actual override suspend fun getLanguage(): AppLanguage? = delegate.getLanguage()
 
@@ -60,20 +64,41 @@ public actual class AppSettings actual constructor(appContext: Any) : AppPrefere
     ) = delegate.applyLegacyHandoffValues(language, theme, layoutMode, introSeen)
 }
 
-private class InMemoryAppSettings : PreferencesAppSettingsCore() {
+/** iOS settings store in [directory] (tests pass a temporary directory). */
+public class IosAppSettingsStorage(
+    private val directory: String,
+) : PreferencesAppSettingsCore() {
+
     override val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    override fun createDataStore(): DataStore<Preferences> = InMemoryPreferencesStore()
+    override fun createDataStore(): DataStore<Preferences> {
+        createDirectory(directory)
+        excludeFromBackup(directory, isDirectory = true)
+        val file = "$directory/$DATA_FILE_NAME"
+        val store = PreferenceDataStoreFactory.createWithPath(
+            corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+            scope = scope,
+            produceFile = { file.toPath() },
+        )
+        return BackupExcludedDataStore(store, file)
+    }
+
+    private companion object {
+        const val DATA_FILE_NAME = "greenthumb_settings.preferences_pb"
+    }
 }
 
-private class InMemoryPreferencesStore : DataStore<Preferences> {
-    private val state = MutableStateFlow(emptyPreferences())
-    private val mutex = Mutex()
-
-    override val data: Flow<Preferences> = state
+/**
+ * DataStore writes a temp file and renames it over the old one, so a flag set on the file
+ * is lost on every write. The directory flag covers the contents; the file flag is set again
+ * after each write so the file itself also reports the exclusion.
+ */
+private class BackupExcludedDataStore(
+    private val delegate: DataStore<Preferences>,
+    private val file: String,
+) : DataStore<Preferences> {
+    override val data: Flow<Preferences> = delegate.data
 
     override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
-        mutex.withLock {
-            transform(state.value).toPreferences().also { state.value = it }
-        }
+        delegate.updateData(transform).also { excludeFromBackup(file, isDirectory = false) }
 }

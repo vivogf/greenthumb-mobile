@@ -62,7 +62,9 @@ import site.xmpp.greenthumb.core.network.UserDto
  * - androidMain: filesDir/greenthumb_settings.preferences_pb (domain "file").
  *   Файл исключён из Auto Backup, cloud-backup и device-transfer: старые
  *   сборки писали в cached_user plaintext recovery_key, а cached_user —
- *   данные аккаунта. На устройстве файл остаётся и переживает рестарт процесса.
+ *   данные аккаунта. На устройстве файл остаётся и переживает рестарт процесса;
+ * - iosMain: Application Support/settings/greenthumb_settings.preferences_pb,
+ *   файл и каталог исключены из iCloud-бэкапа (NSURLIsExcludedFromBackupKey).
  */
 public expect class AppSettings(appContext: Any) : AppPreferencesStore {
     /** Язык интерфейса или null (не задан). */

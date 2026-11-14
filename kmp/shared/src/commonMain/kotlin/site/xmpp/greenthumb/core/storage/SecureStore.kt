@@ -16,9 +16,9 @@ package site.xmpp.greenthumb.core.storage
  * - androidMain: ключ AES-256-GCM в AndroidKeyStore (KeyGenParameterSpec),
  *   шифротекст в DataStore-файле, исключённом из Auto Backup / Device Transfer
  *   (security-crypto deprecated — не используется);
- * - jvmMain: файл-контейнер AES-GCM в каталоге пользователя (desktop-харнесс).
- *
- * iOS Keychain — вне скоупа миссии (iOS-таргетов нет).
+ * - jvmMain: файл-контейнер AES-GCM в каталоге пользователя (desktop-харнесс);
+ * - iosMain: Keychain generic password, service = bundle id,
+ *   AfterFirstUnlockThisDeviceOnly (элемент переживает удаление приложения).
  */
 public expect class SecureStore(appContext: Any) : SecureKeyValueStore {
     override suspend fun get(key: String): String?

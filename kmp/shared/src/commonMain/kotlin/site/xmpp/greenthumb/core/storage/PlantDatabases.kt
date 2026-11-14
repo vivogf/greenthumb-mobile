@@ -6,6 +6,7 @@ package site.xmpp.greenthumb.core.storage
  * androidMain: `databases/` приложения (`Context.getDatabasePath`).
  * jvmMain: каталог харнесса `~/.greenthumb` (тесты — свой каталог через
  * `JvmPlantDatabases`).
+ * iosMain: `Application Support/databases/`.
  *
  * [delete] стирает файл вместе с `-wal` / `-shm` / `-journal`. Чужие
  * `plants_*.db` не трогает. Вызывающий закрывает инстанс сам, до [delete]:
