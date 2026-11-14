@@ -110,17 +110,19 @@ ios_grep_rules() {
       # Импорт этих API и Ktor HttpClient вне core/network — тоже нарушение (ловит import-алиасы).
       if (FILENAME !~ /core\/network\//) {
         isImport = (line ~ /^[[:space:]]*import[[:space:]]/)
-        if (line ~ /URLSession|NSURLConnection|dataTaskWith|(dataTask|uploadTask|downloadTask)[[:space:]]*\(|io\.ktor\.client\.HttpClient/) print "K1i\t" FILENAME ":" FNR "\t" $0
+        if (line ~ /URLSession|NSURLConnection|dataTaskWith|(dataTask|uploadTask|downloadTask)[[:space:]]*\(|io\.ktor\.client\.HttpClient([^[:alnum:]_]|$)/) print "K1i\t" FILENAME ":" FNR "\t" $0
         else if (!isImport && line ~ /HttpClient\(|io\.ktor\.client\.request|(^|[^[:alnum:]_])fetch\(|URLConnection/) print "K1i\t" FILENAME ":" FNR "\t" $0
       }
 
       # K6i — лог-вызов и ключеподобное слово в одной строке (вызов на нескольких строках
       # не ловится). "key" считается ключом отдельным словом или хвостом идентификатора
-      # (recoveryKey, apiKey, API_KEY), но не внутри слова (monkey).
+      # (recoveryKey, apiKey, API_KEY, keys), но не внутри слова (monkey); token — так же
+      # (pushToken, deviceTokenHex, но не Tokenizer). Символьный литерал с кавычкой движок
+      # строк не понимает: после них // может быть принят за комментарий.
       if (match(line, /(^|[^[:alnum:]_])(NSLog|NSLogv|println|print|debugPrint|os_log|dump)[[:space:]]*\(/)) {
         rest = substr(line, RSTART)
         low = tolower(rest)
-        if (low ~ /recovery|secret|passw|token([^a-z]|$)|(^|[^[:alnum:]_])key([^[:alnum:]]|$)/ || rest ~ /[a-z0-9]Key([^a-z]|$)|_KEY([^A-Z]|$)/)
+        if (low ~ /recovery|secret|passw/ || rest ~ /(^|[^[:alnum:]_])[KkTt](ey|oken)s?([^a-z]|$)|[a-z0-9](Key|Token)s?([^a-z]|$)|_(KEY|TOKEN)/)
           print "K6i\t" FILENAME ":" FNR "\t" $0
       }
     }

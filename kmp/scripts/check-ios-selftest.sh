@@ -117,6 +117,13 @@ fun leak(secret: String) = println("secret=$secret")
 EOF
 expect_hit K6i K1i "println(secret)"
 
+write_probe "$PROBE_DIR/TokenHexProbe.kt" <<'EOF'
+package site.xmpp.greenthumb.greenthrubprobes
+
+fun leak(deviceTokenHex: String, keys: List<String>) = println("apns $deviceTokenHex $keys")
+EOF
+expect_hit K6i K1i "println(deviceTokenHex, keys)"
+
 echo
 echo "== 4. легальный код =="
 write_probe "$NET_DIR_PROBE" <<'EOF'
@@ -170,9 +177,11 @@ expect_hit K1i K6i "import-алиас Ktor HttpClient"
 write_probe "$PROBE_DIR/LegalWordsProbe.kt" <<'EOF'
 package site.xmpp.greenthumb.greenthrubprobes
 
+import io.ktor.client.HttpClientConfig
+
 fun legal(n: Int) = println("The monkey ate a turkey; Tokenizer done: $n entries")
 EOF
-expect_clean "monkey / turkey / Tokenizer — не ключи"
+expect_clean "monkey / turkey / Tokenizer — не ключи; import HttpClientConfig — не клиент"
 
 drop_probes
 echo
