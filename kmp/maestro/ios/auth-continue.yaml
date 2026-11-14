@@ -1,0 +1,19 @@
+# VAL-AUTH-005: from the show-key surface through "Enable reminders?" to the Dashboard.
+# Continues after auth-create.yaml (no launchApp). KEY-SAFE: no screenshot until the Dashboard.
+appId: com.greenthumbplantcare.debug
+name: iOS auth — continue to the Dashboard
+---
+- scrollUntilVisible:
+    element:
+      text: "I've Saved My Key — Continue"
+    direction: DOWN
+- tapOn: "I've Saved My Key — Continue"
+- extendedWaitUntil:
+    visible: "Enable reminders?"
+    timeout: 20000
+- tapOn: "Maybe later"
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- assertNotVisible: "Account Created!"
+- takeScreenshot: dashboard-after-create

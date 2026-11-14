@@ -1,0 +1,12 @@
+# VAL-AUTH-006: after a relaunch the app opens on the Dashboard, not on the show-key surface.
+appId: com.greenthumbplantcare.debug
+name: iOS auth — relaunch stays signed in
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- assertNotVisible: "Account Created!"
+- assertNotVisible: "Your Recovery Key"
+- takeScreenshot: dashboard-after-relaunch

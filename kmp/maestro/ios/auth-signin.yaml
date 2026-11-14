@@ -1,0 +1,44 @@
+# VAL-AUTH-015: sign in by pasting the recovery key.
+# Before the flow: `xcrun simctl pbcopy <UDID> < <label>.key` (the key never goes to inputText).
+# The account has the plant "AuthFlowFern" (created through the API for the check).
+# KEY-SAFE: no screenshot until the Dashboard shows.
+appId: com.greenthumbplantcare.debug
+name: iOS auth — sign in with the key
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "I Have a Key"
+    timeout: 30000
+- tapOn: "I Have a Key"
+- extendedWaitUntil:
+    visible: "Welcome Back"
+    timeout: 10000
+# The edit menu sometimes opens while the keyboard is still sliding in, and the "Paste" tap
+# then misses. Retry until the placeholder is gone ("Sign In" stays disabled while it shows).
+- retry:
+    maxRetries: 3
+    commands:
+      - longPressOn: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+      - extendedWaitUntil:
+          visible: "Paste"
+          timeout: 5000
+      - waitForAnimationToEnd
+      - tapOn: "Paste"
+      # iOS may ask before an app reads the pasteboard; its presence is not asserted.
+      - runFlow:
+          when:
+            visible: "Allow Paste"
+          commands:
+            - tapOn: "Allow Paste"
+      - extendedWaitUntil:
+          notVisible: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+          timeout: 5000
+- tapOn: "Sign In"
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: ".*AuthFlowFern.*"
+    timeout: 30000
+- takeScreenshot: dashboard-after-signin

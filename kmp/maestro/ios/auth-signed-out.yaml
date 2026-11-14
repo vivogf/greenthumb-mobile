@@ -1,0 +1,20 @@
+# VAL-AUTH-021: after deletion a relaunch or a reinstall never signs in.
+# Run once after auth-delete.yaml, and once more after `simctl uninstall` + `install`.
+appId: com.greenthumbplantcare.debug
+name: iOS auth — no sign-in after deletion
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Your plants, organized|I Have a Key"
+    timeout: 30000
+- assertNotVisible: "My Plants"
+- runFlow:
+    when:
+      visible: "Your plants, organized"
+    commands:
+      - tapOn: "Skip"
+- extendedWaitUntil:
+    visible: "I Have a Key"
+    timeout: 10000
+- assertNotVisible: "My Plants"

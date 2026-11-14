@@ -1,0 +1,39 @@
+# VAL-AUTH-004, VAL-AUTH-007 (first half), VAL-AUTH-012 (show-key surface).
+# Starts on the Login choose screen (after auth-skip-relaunch.yaml) and ends on the show-key
+# surface right after "Copy key". Capture the key with `xcrun simctl pbpaste` within 60 s.
+# KEY-SAFE: no screenshot in this flow; the key is on screen from "Account Created!" on.
+appId: com.greenthumbplantcare.debug
+name: iOS auth — create account and copy the key
+---
+- extendedWaitUntil:
+    visible: "Create New Account"
+    timeout: 30000
+- tapOn: "Create New Account"
+- extendedWaitUntil:
+    visible: "Anonymous account for your privacy"
+    timeout: 10000
+- assertVisible: "Name \\(optional\\)"
+- assertVisible: "Important!"
+- tapOn: "How should we call you\\?"
+- inputText: "Auth Flow"
+# "Create Account" is the title (index 0) and the button (index 1). The keyboard stays up and
+# covers the button; the form scrolls above it.
+- scrollUntilVisible:
+    element:
+      text: "Create Account"
+      index: 1
+    direction: DOWN
+- tapOn:
+    text: "Create Account"
+    index: 1
+- extendedWaitUntil:
+    visible: "Account Created!"
+    timeout: 15000
+- assertVisible: "Your Recovery Key"
+# No password manager on iOS: the explanation replaces the save button.
+- assertNotVisible:
+    id: "vault_save"
+- assertVisible:
+    id: "vault_status"
+    text: "No password manager is available on this device. Copy the key and keep it in a safe place."
+- tapOn: "Copy key"

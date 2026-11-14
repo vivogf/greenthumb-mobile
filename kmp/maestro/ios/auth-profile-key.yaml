@@ -1,0 +1,40 @@
+# VAL-AUTH-010, VAL-AUTH-011, VAL-AUTH-012 (Profile), VAL-AUTH-007 (Profile copy).
+# Starts signed in (relaunches to the Dashboard). Ends on Profile with the key masked.
+# The copy feedback is a checkmark icon with no text (same as Android), so the copied value is
+# checked by the shell step: `xcrun simctl pbpaste <UDID> | cmp -s - <label>.key`.
+# KEY-SAFE: the only screenshot is taken before "Show".
+appId: com.greenthumbplantcare.debug
+name: iOS auth — Profile key card
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- tapOn: "Profile"
+- extendedWaitUntil:
+    visible: "My Profile"
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      text: "Show"
+    direction: DOWN
+    centerElement: true
+- assertVisible: "Recovery Key"
+- assertNotVisible: ".*[0-9a-f]{8}-[0-9a-f]{4}-.*"
+- takeScreenshot: profile-key-masked
+- tapOn: "Show"
+- extendedWaitUntil:
+    visible: "Hide"
+    timeout: 10000
+- assertVisible: "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+- assertNotVisible:
+    id: "vault_save"
+- assertNotVisible:
+    id: "vault_signIn"
+- tapOn: "Copy key"
+- tapOn: "Hide"
+- extendedWaitUntil:
+    visible: "Show"
+    timeout: 10000
+- assertNotVisible: ".*[0-9a-f]{8}-[0-9a-f]{4}-.*"

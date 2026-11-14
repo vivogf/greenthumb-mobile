@@ -1,0 +1,50 @@
+# VAL-AUTH-013, VAL-AUTH-014: sign out asks first; Cancel keeps the session; Sign Out returns to
+# the Login choose screen, and a relaunch does not sign in again.
+# Starts signed in (relaunches to the Dashboard).
+appId: com.greenthumbplantcare.debug
+name: iOS auth — sign out
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- tapOn: "Profile"
+- extendedWaitUntil:
+    visible: "My Profile"
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      text: "Sign Out"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Sign Out"
+- extendedWaitUntil:
+    visible: "Sign out\\?"
+    timeout: 10000
+- assertVisible: "Cancel"
+- takeScreenshot: signout-confirm
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    notVisible: "Sign out\\?"
+    timeout: 10000
+# Still signed in on the scrolled Profile tab.
+- assertVisible: "Delete Account"
+- assertNotVisible: "I Have a Key"
+- tapOn: "Sign Out"
+- extendedWaitUntil:
+    visible: "Sign out\\?"
+    timeout: 10000
+# The dialog hides the Profile row from the accessibility tree: this "Sign Out" is the dialog button.
+- tapOn: "Sign Out"
+- extendedWaitUntil:
+    visible: "I Have a Key"
+    timeout: 20000
+- assertVisible: "Create New Account"
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "I Have a Key"
+    timeout: 30000
+- assertNotVisible: "My Plants"
+- takeScreenshot: after-signout
