@@ -1,5 +1,6 @@
 # VAL-AUTH-016, VAL-AUTH-017: a malformed key and an unknown well-formed key both show
 # "Invalid recovery key". Neither value is a real key. Starts on the Login choose screen.
+# VAL-AUTH-012: the sign-in mode has no "save to" / "sign in with saved key" option on iOS.
 appId: com.greenthumbplantcare.debug
 name: iOS auth — invalid keys
 ---
@@ -7,6 +8,10 @@ name: iOS auth — invalid keys
 - extendedWaitUntil:
     visible: "Welcome Back"
     timeout: 10000
+- assertNotVisible:
+    id: "vault_save"
+- assertNotVisible:
+    id: "vault_signIn"
 - tapOn: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
 - inputText: "not-a-key"
 - tapOn: "Sign In"
