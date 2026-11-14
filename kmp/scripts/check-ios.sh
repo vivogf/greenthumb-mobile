@@ -210,6 +210,8 @@ gradle_ios() {
 }
 
 # The value of a sed -E expression that must match exactly one line of the file; empty otherwise.
+# The Gradle expressions are anchored at the line end, so an expression such as
+# `versionName = "0.8.2" + suffix` gives no value and the parity step fails.
 single_value() {
   local file="$1" expr="$2" values
   values=$(sed -n -E "$expr" "$file")
@@ -222,8 +224,8 @@ ANDROID_VERSION_CODE=""
 version_parity() {
   local gradle=androidApp/build.gradle.kts yml=iosApp/project.yml ios_name ios_code
   echo "== version parity: ${yml} vs ${gradle} =="
-  ANDROID_VERSION_NAME=$(single_value "$gradle" 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p')
-  ANDROID_VERSION_CODE=$(single_value "$gradle" 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*([0-9]+).*/\1/p')
+  ANDROID_VERSION_NAME=$(single_value "$gradle" 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)"[[:space:]]*(\/\/.*)?$/\1/p')
+  ANDROID_VERSION_CODE=$(single_value "$gradle" 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*([0-9]+)[[:space:]]*(\/\/.*)?$/\1/p')
   ios_name=$(single_value "$yml" 's/^[[:space:]]*MARKETING_VERSION:[[:space:]]*"?([^"[:space:]]+)"?.*/\1/p')
   ios_code=$(single_value "$yml" 's/^[[:space:]]*CURRENT_PROJECT_VERSION:[[:space:]]*"?([^"[:space:]]+)"?.*/\1/p')
   echo "  Android: versionName=${ANDROID_VERSION_NAME:-?} versionCode=${ANDROID_VERSION_CODE:-?}"
@@ -241,12 +243,19 @@ version_parity() {
 
 # xcode_build <Debug|Release>: build, then check the built Info.plist.
 xcode_build() {
-  local config="$1" plist expected_id actual check key want failed=0
+  local config="$1" plist xcent expected_id expected_name expected_scheme actual check key want failed=0
   bash scripts/ios-build.sh "$config" "${GT_IOS_SIM_UDID:-}" || return 1
   plist="iosApp/build/DerivedData/Build/Products/${config}-iphonesimulator/GreenThumb.app/Info.plist"
-  if [ "$config" = "Debug" ]; then expected_id=com.greenthumbplantcare.debug; else expected_id=com.greenthumbplantcare; fi
+  xcent="iosApp/build/DerivedData/Build/Intermediates.noindex/GreenThumb.build/${config}-iphonesimulator/GreenThumb.build/GreenThumb.app-Simulated.xcent"
+  if [ "$config" = "Debug" ]; then
+    expected_id=com.greenthumbplantcare.debug expected_name="GreenThumb Debug" expected_scheme=greenthumbdebug
+  else
+    expected_id=com.greenthumbplantcare expected_name=GreenThumb expected_scheme=greenthumb
+  fi
   local checks=(
     "CFBundleIdentifier=${expected_id}"
+    "CFBundleDisplayName=${expected_name}"
+    "CFBundleURLTypes.0.CFBundleURLSchemes.0=${expected_scheme}"
     "CFBundleShortVersionString=${ANDROID_VERSION_NAME}"
     "CFBundleVersion=${ANDROID_VERSION_CODE}"
   )
@@ -261,6 +270,14 @@ xcode_build() {
       failed=1
     fi
   done
+  # The key contains dots, which plutil -extract reads as a key path.
+  actual=$(/usr/libexec/PlistBuddy -c "Print :com.apple.security.application-groups:0" "$xcent" 2>/dev/null)
+  if [ "$actual" = "group.${expected_id}" ]; then
+    echo "  built entitlements App Group=${actual}"
+  else
+    echo "  FAIL: built entitlements App Group=${actual:-<missing>}, expected group.${expected_id}"
+    failed=1
+  fi
   return "$failed"
 }
 

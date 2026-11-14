@@ -63,7 +63,9 @@ targets:
     preBuildScripts:
       - name: "Gradle: embedAndSignAppleFrameworkForXcode"
         script: |
-          export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
+          if [ ! -x "${JAVA_HOME:-}/bin/java" ]; then
+            export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
+          fi
           if [ "YES" = "$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED" ]; then
             echo "Skipping Gradle build task invocation due to OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED"
             exit 0
