@@ -1,0 +1,11 @@
+# VAL-PLAT-001: "More about data →" on the sign-in choice opens the privacy page in Safari.
+# Signed out before the flow. After it: Safari is in the foreground (screenshot / AXe).
+appId: com.greenthumbplantcare.debug
+name: iOS platform — privacy link opens Safari
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "I Have a Key"
+    timeout: 30000
+- tapOn:
+    id: "login_privacy_link"

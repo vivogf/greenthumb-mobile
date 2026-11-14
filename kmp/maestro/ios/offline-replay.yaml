@@ -1,0 +1,17 @@
+# VAL-OFFLINE-008/009: back online, the queue reaches the server and no "not saved yet" mark remains.
+# Before the flow: offline-water, offline-add, offline-care and offline-delete ran. ONLINE-LAUNCH = this
+# flow's launchApp (no -GTBaseURL). The caller checks GET /api/plants afterwards.
+appId: com.greenthumbplantcare.debug
+name: iOS offline — replay after reconnect
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: ".*Offline M1.*"
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible: ".*not saved yet.*"
+    timeout: 30000
+- assertVisible: ".*Fern Alpha.*"
+- assertVisible: ".*Cactus Beta.*"
+- takeScreenshot: after-replay

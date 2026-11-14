@@ -1,0 +1,35 @@
+# Offline check setup: sign in by pasting the key of an account that has the plant "Fern Alpha".
+# Before the flow: `xcrun simctl pbcopy <UDID> < <label>.key` (the key never goes to inputText).
+# KEY-SAFE: no screenshot in this flow.
+appId: com.greenthumbplantcare.debug
+name: iOS offline — sign in online
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "I Have a Key"
+    timeout: 30000
+- tapOn: "I Have a Key"
+- extendedWaitUntil:
+    visible: "Welcome Back"
+    timeout: 10000
+- retry:
+    maxRetries: 3
+    commands:
+      - longPressOn: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+      - extendedWaitUntil:
+          visible: "Paste"
+          timeout: 5000
+      - waitForAnimationToEnd
+      - tapOn: "Paste"
+      - runFlow:
+          when:
+            visible: "Allow Paste"
+          commands:
+            - tapOn: "Allow Paste"
+      - extendedWaitUntil:
+          notVisible: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+          timeout: 5000
+- tapOn: "Sign In"
+- extendedWaitUntil:
+    visible: ".*Fern Alpha.*"
+    timeout: 30000

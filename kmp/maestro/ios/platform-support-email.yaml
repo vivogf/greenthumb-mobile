@@ -1,0 +1,12 @@
+# VAL-PLAT-002: the support address on the sign-in choice hands a mailto: URL to iOS.
+# Signed out before the flow. The simulator has no Mail app: evidence is the system dialog or a
+# `mailto` line in the simulator log; the app keeps running.
+appId: com.greenthumbplantcare.debug
+name: iOS platform — support email opens mailto
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "I Have a Key"
+    timeout: 30000
+- tapOn:
+    id: "login_support_email"

@@ -36,3 +36,24 @@ takes a screenshot while the key is on screen; `inputText` is never used for a r
 
 After step 14 the server answers `401` for the old key and the old session.
 `shell-profile-version.yaml` is the m1-xcode-shell version check.
+
+## Platform and offline flows (`platform-*.yaml`, `offline-*.yaml`)
+
+Offline = a launch with `-GTBaseURL http://127.0.0.1:9` (OFFLINE-LAUNCH below):
+`xcrun simctl launch --terminate-running-process <UDID> com.greenthumbplantcare.debug -GTBaseURL http://127.0.0.1:9`.
+Offline flows have no `launchApp`, which would drop the argument. The account is a throwaway made through
+the API (`create-anonymous`, key straight to a 600 file) with the plants "Fern Alpha" (due), "Cactus Beta"
+(every 6 days) and one more.
+
+| Step | Flow / command | Covers |
+|---|---|---|
+| 1 | signed out: `platform-privacy-link.yaml`, then AXe/screenshot | VAL-PLAT-001 Safari shows the privacy page |
+| 2 | signed out: `platform-support-email.yaml`, then `simctl spawn <UDID> log show --predicate 'eventMessage CONTAINS[c] "mailto"'` | VAL-PLAT-002 (no Mail app on the simulator: the log shows the `mailto` request, the app keeps running) |
+| 3 | `$ pbcopy < <label>.key`, `offline-signin.yaml` | online sign-in, saved list |
+| 4 | wait > 60 s, `axe button home`, rename a plant with curl, `simctl launch` | VAL-PLAT-003 the new name shows without pull-to-refresh |
+| 5 | OFFLINE-LAUNCH twice, `offline-dashboard.yaml -e SINCE_SYNC=60s` (or `5min`) | VAL-OFFLINE-001..003 |
+| 6 | `offline-water.yaml` | VAL-OFFLINE-004 |
+| 7 | `offline-add.yaml`, OFFLINE-LAUNCH, `offline-add-relaunch.yaml` | VAL-OFFLINE-005 |
+| 8 | `offline-care.yaml` | VAL-OFFLINE-006 (watering 6 → 8) |
+| 9 | open a plant, `offline-delete.yaml -e PLANT="<name>"` | VAL-OFFLINE-007 |
+| 10 | `offline-replay.yaml` twice, `GET /api/plants` after each | VAL-OFFLINE-008/009 (one "Offline M1", deleted plant gone) |

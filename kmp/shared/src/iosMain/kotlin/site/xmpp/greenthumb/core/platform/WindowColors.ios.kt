@@ -1,16 +1,59 @@
 package site.xmpp.greenthumb.core.platform
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import platform.Foundation.NSUserDefaults
+import platform.UIKit.UIColor
+import platform.UIKit.UIUserInterfaceStyle
+import platform.UIKit.UIWindow
+import site.xmpp.greenthumb.ios.IosViewControllerHolder
 
-/** iOS placeholder until m1-platform-actuals-offline: the window keeps its own style. */
-@Composable
-public actual fun SyncWindowColors(page: Color, dark: Boolean) = Unit
+/** NSUserDefaults key of the dark flag last applied to the window (Android: SharedPreferences `gt_window`). */
+private const val WINDOW_DARK_KEY = "gt_window_dark"
 
-/** iOS placeholder until m1-platform-actuals-offline: no stored window flag yet. */
+/** NSUserDefaults, unlike DataStore, reads synchronously before the first frame. */
 @Composable
-public actual fun lastWindowDark(): Boolean? = null
+public actual fun lastWindowDark(): Boolean? = remember { savedWindowDark(NSUserDefaults.standardUserDefaults) }
 
-/** iOS placeholder until m1-platform-actuals-offline: no-op. */
+/** Paints the window behind Compose in the page colour and remembers the dark flag for the next start. */
 @Composable
-public actual fun SyncAppNightMode(mode: AppNightMode) = Unit
+public actual fun SyncWindowColors(page: Color, dark: Boolean) {
+    SideEffect {
+        appWindow()?.backgroundColor = page.toUIColor()
+        saveWindowDark(NSUserDefaults.standardUserDefaults, dark)
+    }
+}
+
+/**
+ * The in-app Light/Dark choice becomes the window's `overrideUserInterfaceStyle`, so UIKit parts
+ * (status bar, keyboard, system sheets) follow it; FollowSystem clears the override. The launch
+ * screen cannot follow it: iOS draws it from the system appearance.
+ */
+@Composable
+public actual fun SyncAppNightMode(mode: AppNightMode) {
+    LaunchedEffect(mode) {
+        appWindow()?.overrideUserInterfaceStyle = interfaceStyleOf(mode)
+    }
+}
+
+internal fun savedWindowDark(defaults: NSUserDefaults): Boolean? =
+    if (defaults.objectForKey(WINDOW_DARK_KEY) == null) null else defaults.boolForKey(WINDOW_DARK_KEY)
+
+internal fun saveWindowDark(defaults: NSUserDefaults, dark: Boolean) {
+    if (savedWindowDark(defaults) != dark) defaults.setBool(dark, forKey = WINDOW_DARK_KEY)
+}
+
+internal fun interfaceStyleOf(mode: AppNightMode): UIUserInterfaceStyle = when (mode) {
+    AppNightMode.Light -> UIUserInterfaceStyle.UIUserInterfaceStyleLight
+    AppNightMode.Dark -> UIUserInterfaceStyle.UIUserInterfaceStyleDark
+    AppNightMode.FollowSystem -> UIUserInterfaceStyle.UIUserInterfaceStyleUnspecified
+}
+
+internal fun Color.toUIColor(): UIColor =
+    UIColor.colorWithRed(red.toDouble(), green = green.toDouble(), blue = blue.toDouble(), alpha = alpha.toDouble())
+
+/** The window that hosts the Compose root; null before the scene shows it. */
+private fun appWindow(): UIWindow? = IosViewControllerHolder.root?.viewIfLoaded?.window

@@ -1,0 +1,16 @@
+# VAL-OFFLINE-005 (second part): after another OFFLINE-LAUNCH the plant added offline is still there, marked.
+# No launchApp (it would drop -GTBaseURL).
+appId: com.greenthumbplantcare.debug
+name: iOS offline — added plant survives a relaunch
+---
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      text: ".*Offline M1.*"
+    direction: DOWN
+    speed: 80
+    timeout: 30000
+    waitToSettleTimeoutMs: 500
+- takeScreenshot: offline-add-relaunched

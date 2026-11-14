@@ -1,0 +1,28 @@
+# VAL-OFFLINE-007: an offline delete shows "Delete postponed" and removes the plant from the Dashboard.
+# Before the flow: OFFLINE-LAUNCH, the plant ${PLANT} open on its detail screen. No launchApp.
+appId: com.greenthumbplantcare.debug
+name: iOS offline — delete postponed
+---
+- scrollUntilVisible:
+    element:
+      text: "Delete plant, Delete|Delete"
+    direction: DOWN
+    speed: 80
+    timeout: 30000
+    waitToSettleTimeoutMs: 500
+- tapOn: "Delete plant, Delete"
+- extendedWaitUntil:
+    visible: "Delete this plant?"
+    timeout: 10000
+- tapOn: "Delete"
+- extendedWaitUntil:
+    visible: "Delete postponed"
+    timeout: 20000
+- assertVisible: ".*No connection. The deletion will run after you reconnect.*"
+- takeScreenshot: delete-postponed
+- tapOn: "OK"
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 10000
+- assertNotVisible: ".*${PLANT}.*"
+- takeScreenshot: delete-postponed-dashboard
