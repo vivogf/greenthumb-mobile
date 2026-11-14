@@ -51,7 +51,7 @@ the API (`create-anonymous`, key straight to a 600 file) with the plants "Fern A
 | 2 | signed out: `platform-support-email.yaml`, then `simctl spawn <UDID> log show --predicate 'eventMessage CONTAINS[c] "mailto"'` | VAL-PLAT-002 (no Mail app on the simulator: the log shows the `mailto` request, the app keeps running) |
 | 3 | `$ pbcopy < <label>.key`, `offline-signin.yaml` | online sign-in, saved list |
 | 4 | wait > 60 s, `axe button home`, rename a plant with curl, `simctl launch` | VAL-PLAT-003 the new name shows without pull-to-refresh |
-| 5 | OFFLINE-LAUNCH twice, `offline-dashboard.yaml -e SINCE_SYNC=60s` (or `5min`) | VAL-OFFLINE-001..003 |
+| 5 | OFFLINE-LAUNCH twice, `offline-dashboard.yaml -e SINCE_SYNC=60s` (or `5min`) | VAL-OFFLINE-001..003 (the offline icon at 5 min is checked on the screenshot) |
 | 6 | `offline-water.yaml` | VAL-OFFLINE-004 |
 | 7 | `offline-add.yaml`, OFFLINE-LAUNCH, `offline-add-relaunch.yaml` | VAL-OFFLINE-005 |
 | 8 | `offline-care.yaml` | VAL-OFFLINE-006 (watering 6 → 8) |

@@ -1,6 +1,6 @@
 # VAL-OFFLINE-005: a plant added offline shows with "not saved yet".
 # Before the flow: OFFLINE-LAUNCH, Dashboard on screen. No launchApp. The relaunch check (still there after
-# another OFFLINE-LAUNCH) runs offline-dashboard-added.yaml.
+# another OFFLINE-LAUNCH) runs offline-add-relaunch.yaml.
 appId: com.greenthumbplantcare.debug
 name: iOS offline — add a plant
 ---
