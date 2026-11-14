@@ -48,7 +48,12 @@ internal fun JournalEntryName.dialogName(): String =
  * fall inside a surrogate pair (an emoji such as 🌱) drops the whole pair, so no broken char is left.
  */
 internal fun journalNotePreview(text: String, max: Int = JOURNAL_NOTE_PREVIEW_MAX): String {
-    val oneLine = text.replace(Regex("\\s+"), " ").trim()
+    // Char.isWhitespace, not the regex \s: on the JVM \s misses U+2028, NBSP and other Unicode spaces.
+    val oneLine = buildString {
+        for (char in text) {
+            if (!char.isWhitespace()) append(char) else if (isNotEmpty() && last() != ' ') append(' ')
+        }
+    }.trimEnd()
     if (oneLine.length <= max) return oneLine
     val end = if (oneLine[max - 1].isHighSurrogate()) max - 1 else max
     return oneLine.substring(0, end) + "…"

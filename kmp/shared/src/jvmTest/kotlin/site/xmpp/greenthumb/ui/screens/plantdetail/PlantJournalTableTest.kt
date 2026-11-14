@@ -1014,6 +1014,7 @@ class PlantJournalTableTest {
     fun notePreview_rules() {
         assertEquals("", journalNotePreview(" \n\t "))
         assertEquals("a b", journalNotePreview("\na\r\n b\n"))
+        assertEquals("a b c d", journalNotePreview("a\u2028b\u00A0\u00A0c\u3000d"))
         assertEquals("y".repeat(60), journalNotePreview("y".repeat(60)))
         assertEquals("y".repeat(60) + "…", journalNotePreview("y".repeat(61)))
         assertEquals("🌱".repeat(30), journalNotePreview("🌱".repeat(30)))
