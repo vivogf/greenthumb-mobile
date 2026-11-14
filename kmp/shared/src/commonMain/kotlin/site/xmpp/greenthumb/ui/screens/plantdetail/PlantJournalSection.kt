@@ -407,10 +407,12 @@ internal fun PlantJournalSection(
         }
     }
 
+    // The name comes from the entry captured on the tap, not from the list: rows may shift while the dialog is open.
     pendingDelete?.let { entry ->
         val isNote = entry.type == CareEventType.NOTE
         GtAlertDialog(
             title = stringResource(if (isNote) Res.string.journal_deleteTitle else Res.string.journal_deleteEntryTitle),
+            subject = journalEntryName(entry, locale, today).dialogName(),
             message = stringResource(
                 when (entry.type) {
                     CareEventType.NOTE -> Res.string.journal_deleteMessage
@@ -481,7 +483,8 @@ private fun JournalRow(
     onDelete: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val date = journalDate(entry.occurredOn, locale, today)
+    val name = journalEntryName(entry, locale, today)
+    val date = name.date
     Row(
         modifier = Modifier.fillMaxWidth().testTag("journal_entry_${entry.id}"),
         verticalAlignment = Alignment.CenterVertically,
@@ -532,7 +535,7 @@ private fun JournalRow(
             verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
         ) {
             Text(
-                text = stringResource(journalTypeLabel(entry.type)),
+                text = stringResource(name.typeLabel),
                 style = MaterialTheme.typography.labelLarge,
                 color = scheme.onSurface,
             )

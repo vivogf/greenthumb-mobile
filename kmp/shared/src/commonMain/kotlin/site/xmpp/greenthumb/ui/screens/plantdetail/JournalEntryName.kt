@@ -1,0 +1,55 @@
+package site.xmpp.greenthumb.ui.screens.plantdetail
+
+import androidx.compose.runtime.Composable
+import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+import site.xmpp.greenthumb.core.network.CareEventDto
+import site.xmpp.greenthumb.core.network.CareEventType
+
+/** Longest note preview in the delete dialog, in UTF-16 chars, before «…». */
+internal const val JOURNAL_NOTE_PREVIEW_MAX = 60
+
+/**
+ * How the journal names one entry: the row shows [typeLabel] and [date] in its columns, and the delete dialog
+ * builds its line from the same parts ([dialogName]), so the two cannot drift apart. [notePreview] is set for
+ * a note with text.
+ */
+internal data class JournalEntryName(
+    val typeLabel: StringResource,
+    val date: JournalDate,
+    val notePreview: String?,
+)
+
+internal fun journalEntryName(entry: CareEventDto, locale: String, today: LocalDate): JournalEntryName =
+    JournalEntryName(
+        typeLabel = journalTypeLabel(entry.type),
+        date = journalDate(entry.occurredOn, locale, today),
+        notePreview = entry.note
+            ?.takeIf { entry.type == CareEventType.NOTE }
+            ?.let(::journalNotePreview)
+            ?.takeIf { it.isNotEmpty() },
+    )
+
+/** The row's date column on one line: «12 окт.», or «28 дек. 2025» when the row shows the year under it. */
+internal fun JournalDate.oneLine(): String = year?.let { "$dayMonth $it" } ?: dayMonth
+
+/** The care line «Подкормили · 1 авг.»: type label and date exactly as the row shows them. */
+internal fun careEntryLine(typeLabel: String, date: JournalDate): String = "$typeLabel · ${date.oneLine()}"
+
+/** The entry's line in the delete dialog: a note's preview, otherwise the care line. */
+@Composable
+internal fun JournalEntryName.dialogName(): String =
+    notePreview ?: careEntryLine(stringResource(typeLabel), date)
+
+/**
+ * A note on one line: every run of whitespace (line breaks included) becomes one space, the ends are trimmed.
+ * Up to [max] chars it is shown whole; a longer one keeps its first [max] chars plus «…». A cut that would
+ * fall inside a surrogate pair (an emoji such as 🌱) drops the whole pair, so no broken char is left.
+ */
+internal fun journalNotePreview(text: String, max: Int = JOURNAL_NOTE_PREVIEW_MAX): String {
+    val oneLine = text.replace(Regex("\\s+"), " ").trim()
+    if (oneLine.length <= max) return oneLine
+    val end = if (oneLine[max - 1].isHighSurrogate()) max - 1 else max
+    return oneLine.substring(0, end) + "…"
+}

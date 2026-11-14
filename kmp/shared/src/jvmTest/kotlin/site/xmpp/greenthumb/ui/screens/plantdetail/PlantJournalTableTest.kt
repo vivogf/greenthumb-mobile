@@ -50,6 +50,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.serialization.json.JsonPrimitive
 import site.xmpp.greenthumb.ui.components.GtInputField
 import java.io.File
 import kotlin.io.path.deleteRecursively
@@ -105,7 +106,7 @@ class PlantJournalTableTest {
     private val cover = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA="
 
     /** Newest first, one entry of each type plus an unknown type and an entry from an earlier year. */
-    private val events = listOf(
+    private val defaultEvents = listOf(
         Triple("e-note", "note", "2026-10-12"),
         Triple("e-photo", "photo", "2026-09-30"),
         Triple("e-water", "water", "2026-09-20"),
@@ -115,11 +116,20 @@ class PlantJournalTableTest {
         Triple("e-mist", "mist", "2026-02-28"),
         Triple("e-old", "water", "2025-12-28"),
     )
-    private val ids = events.map { it.first }
+
+    /** The server's journal; a test may replace it before [openRepo]. A deleted entry leaves it. */
+    private var events = defaultEvents
+    private val ids get() = events.map { it.first }
+
+    /** Text of a note entry by id; the default note says "Moved to the window". */
+    private var noteTexts: Map<String, String> = emptyMap()
+
+    /** Every DELETE the server got, as "DELETE <path>". */
+    private val deletes = mutableListOf<String>()
 
     private fun eventJson(id: String, type: String, date: String): String {
         val extra = when (type) {
-            "note" -> """"note":"Moved to the window","""
+            "note" -> """"note":${JsonPrimitive(noteTexts[id] ?: "Moved to the window")},"""
             "photo" -> """"photo_id":"ph-1","""
             else -> ""
         }
@@ -130,13 +140,15 @@ class PlantJournalTableTest {
     private val handler: MockRequestHandler = { request ->
         val path = request.url.encodedPath
         when {
-            path == "/api/plants" && request.method == HttpMethod.Get -> respond(
-                """[{"id":"p-1","user_id":"73","name":"Ficus","location":"","photo_url":"",""" +
-                    """"water_frequency_days":7,"last_watered_date":"2026-09-20","notes":"",""" +
-                    """"created_at":"2026-01-01T10:00:00.000Z"}]""",
-                HttpStatusCode.OK,
-                json,
-            )
+            path == "/api/plants" && request.method == HttpMethod.Get -> respond("[$plantJson]", HttpStatusCode.OK, json)
+            path.startsWith("/api/plants/p-1/events/") && request.method == HttpMethod.Delete -> {
+                deletes += "DELETE $path"
+                val id = path.substringAfterLast('/')
+                val type = events.firstOrNull { it.first == id }?.second
+                events = events.filterNot { it.first == id }
+                // A note answers 204; a care entry answers with the plant (0.8.2 server).
+                if (type == "note") respond("", HttpStatusCode.NoContent) else respond(plantJson, HttpStatusCode.OK, json)
+            }
             path == "/api/plants/p-1/photos" -> respond(
                 """{"photos":[{"id":"ph-1","url":"$cover","taken_on":"2026-09-30","caption":"New leaf",""" +
                     """"created_at":"2026-09-30T10:00:00.000Z"}]}""",
@@ -156,6 +168,11 @@ class PlantJournalTableTest {
             else -> respond("{}", HttpStatusCode.NotFound, json)
         }
     }
+
+    private val plantJson =
+        """{"id":"p-1","user_id":"73","name":"Ficus","location":"","photo_url":"",""" +
+            """"water_frequency_days":7,"last_watered_date":"2026-09-20","notes":"",""" +
+            """"created_at":"2026-01-01T10:00:00.000Z"}"""
 
     private fun openRepo(): PlantRepository {
         val dir = File.createTempFile("gt-journal-table", "").also { it.delete() }
@@ -240,7 +257,9 @@ class PlantJournalTableTest {
             }
         }
         waitUntil(timeoutMillis = TIMEOUT) { ids.all { nodes(hasTestTag("journal_entry_$it")).isNotEmpty() } }
-        waitUntil(timeoutMillis = TIMEOUT) { nodes(hasTestTag("journal_thumb_e-photo")).isNotEmpty() }
+        if ("e-photo" in ids) {
+            waitUntil(timeoutMillis = TIMEOUT) { nodes(hasTestTag("journal_thumb_e-photo")).isNotEmpty() }
+        }
     }
 
     private fun ComposeUiTest.nodes(matcher: SemanticsMatcher): List<SemanticsNode> =
@@ -809,6 +828,196 @@ class PlantJournalTableTest {
                 "the text typed during the request stays in the field",
             )
         }
+    }
+
+    /** The row's own words: its type label (first text of the text column) and its date column on one line. */
+    private fun ComposeUiTest.rowName(id: String): String {
+        val label = nodes(hasAnyAncestor(hasTestTag("journal_text_$id"))).flatMap(::texts).first()
+        val date = nodes(hasAnyAncestor(hasTestTag("journal_date_$id"))).flatMap(::texts).joinToString(" ")
+        return "$label · $date"
+    }
+
+    /** The entry line of the open delete dialog. */
+    private fun ComposeUiTest.dialogName(): String = texts(one("alert_subject")).single()
+
+    /**
+     * 0.8.3: the delete dialog names the care entry with the row's own type label and date, between the title and
+     * the 0.8.2 explanation, and the name is a text node screen readers get. Cancel sends nothing.
+     */
+    @Test
+    fun deleteDialog_namesCareEntries_likeTheirRows_andKeepsTheExplanation() {
+        val repo = openRepo()
+        for (locale in listOf("en", "ru")) {
+            val where = "[$locale]"
+            val ru = locale == "ru"
+            val calls = mutableListOf<String>()
+            runDesktopComposeUiTest {
+                show(repo, locale, 1f) { id ->
+                    calls += id
+                    SaveOutcome.Queued("p-1")
+                }
+                val expectedStart = mapOf(
+                    "e-fert" to if (ru) "Подкормили · 1 авг." else "Fertilized · Aug 1",
+                    "e-repot" to if (ru) "Пересадили · 3 мая" else "Repotted · May 3",
+                    "e-prune" to if (ru) "Обрезали · 15 мар." else "Pruned · Mar 15",
+                    "e-water" to if (ru) "Полили · 20 сент." else "Watered · Sep 20",
+                    "e-old" to if (ru) "Полили · 28 дек." else "Watered · Dec 28",
+                )
+                val careMessage =
+                    if (ru) "Запись удалится из журнала. Если на карточке ухода стоит эта дата, вернётся предыдущая."
+                    else "The entry will be removed from the journal. If the care card shows this date, it goes back to the previous one."
+                val waterMessage =
+                    if (ru) "Запись удалится из журнала. Дата полива не изменится."
+                    else "The entry will be removed from the journal. The watering date stays the same."
+                for ((id, start) in expectedStart) {
+                    val row = rowName(id)
+                    onNode(hasTestTag("journal_delete_$id"), useUnmergedTree = true).performClick()
+                    waitUntil(timeoutMillis = TIMEOUT) { nodes(hasTestTag("alert_subject")).isNotEmpty() }
+                    val name = dialogName()
+                    assertEquals(row, name, "$where $id: the dialog names the entry exactly as its row does")
+                    assertTrue(name.startsWith(start), "$where $id: '$name' starts with '$start'")
+                    onNodeWithText(if (ru) "Удалить запись?" else "Delete this entry?").assertExists()
+                    onNodeWithText(if (id == "e-water" || id == "e-old") waterMessage else careMessage).assertExists()
+                    // Screen readers: the name is a text node of its own in the merged tree, not merged away.
+                    assertEquals(
+                        1,
+                        onAllNodes(hasText(name)).fetchSemanticsNodes().size,
+                        "$where $id: the name is in the dialog semantics",
+                    )
+                    onNodeWithText(if (ru) "Отмена" else "Cancel").performClick()
+                    waitForIdle()
+                    assertTrue(nodes(hasTestTag("alert_subject")).isEmpty(), "$where $id: Cancel closes the dialog")
+                }
+                assertTrue(calls.isEmpty(), "$where Cancel sends nothing")
+                // The year the row shows under an old date is part of the name too.
+                val oldRow = nodes(hasAnyAncestor(hasTestTag("journal_date_e-old"))).flatMap(::texts)
+                assertEquals(2, oldRow.size, "$where the 2025 row shows its year")
+            }
+        }
+    }
+
+    /**
+     * 0.8.3: a note is named by its text on one line — whitespace runs become one space — whole up to 60 chars,
+     * otherwise cut to 60 chars plus «…», and the cut never splits an emoji.
+     */
+    @Test
+    fun deleteDialog_notes_areOneLine_cutAt60_withoutBreakingAnEmoji() {
+        val sixty = "0123456789".repeat(6)
+        noteTexts = mapOf(
+            "n-short" to "Moved to the window",
+            "n-sixty" to sixty,
+            "n-multi" to "First line\n\n  second   line\tend \n",
+            "n-long" to "0123456789".repeat(7),
+            "n-emoji-in" to "x".repeat(58) + "🌱" + " and more",
+            "n-emoji-cut" to "x".repeat(59) + "🌱" + " and more",
+        )
+        events = noteTexts.keys.mapIndexed { index, id -> Triple(id, "note", "2026-10-${10 + index}") }
+        val expected = mapOf(
+            "n-short" to "Moved to the window",
+            "n-sixty" to sixty,
+            "n-multi" to "First line second line end",
+            "n-long" to sixty + "…",
+            "n-emoji-in" to "x".repeat(58) + "🌱…",
+            "n-emoji-cut" to "x".repeat(59) + "…",
+        )
+        val repo = openRepo()
+        for (locale in listOf("en", "ru")) {
+            val ru = locale == "ru"
+            runDesktopComposeUiTest {
+                show(repo, locale, 1f)
+                for ((id, preview) in expected) {
+                    val where = "[$locale $id]"
+                    // Six long notes are taller than the test window: the lower trash buttons stand off screen.
+                    onNode(hasTestTag("journal_delete_$id"), useUnmergedTree = true)
+                        .performSemanticsAction(SemanticsActions.OnClick)
+                    waitUntil(timeoutMillis = TIMEOUT) { nodes(hasTestTag("alert_subject")).isNotEmpty() }
+                    val name = dialogName()
+                    assertEquals(preview, name, where)
+                    assertTrue(name.length <= 61, "$where at most 60 chars plus «…»")
+                    assertTrue(
+                        name.indices.none { i ->
+                            (name[i].isHighSurrogate() && (i + 1 >= name.length || !name[i + 1].isLowSurrogate())) ||
+                                (name[i].isLowSurrogate() && (i == 0 || !name[i - 1].isHighSurrogate()))
+                        },
+                        "$where no lone surrogate",
+                    )
+                    onNodeWithText(if (ru) "Удалить заметку?" else "Delete this note?").assertExists()
+                    onNodeWithText(
+                        if (ru) "Заметка будет удалена из журнала." else "The note will be removed from the journal.",
+                    ).assertExists()
+                    onNodeWithText(if (ru) "Отмена" else "Cancel").performClick()
+                    waitForIdle()
+                }
+                assertTrue(deletes.isEmpty(), "[$locale] Cancel sends nothing")
+            }
+        }
+    }
+
+    /**
+     * 0.8.3: with three entries of one type, the dialog names the one whose trash was tapped, and Delete removes
+     * exactly that one with one DELETE of its id (through the real repository). A note is named and deleted the
+     * same way.
+     */
+    @Test
+    fun deleteDialog_namesTheTappedMiddleEntry_andDeletesOnlyIt() {
+        events = listOf(
+            Triple("n-1", "note", "2026-10-01"),
+            Triple("f-1", "fertilize", "2026-08-20"),
+            Triple("f-2", "fertilize", "2026-07-10"),
+            Triple("f-3", "fertilize", "2026-06-01"),
+        )
+        val repo = openRepo()
+        runDesktopComposeUiTest {
+            show(repo, "en", 1f) { id -> repo.deleteCareEntry("p-1", id) }
+
+            onNode(hasTestTag("journal_delete_f-2"), useUnmergedTree = true).performClick()
+            waitUntil(timeoutMillis = TIMEOUT) { nodes(hasTestTag("alert_subject")).isNotEmpty() }
+            assertEquals(rowName("f-2"), dialogName(), "the middle row is named")
+            assertTrue(dialogName().startsWith("Fertilized · Jul 10"), "the middle entry's date: ${dialogName()}")
+            onNodeWithText("Cancel").performClick()
+            waitForIdle()
+            assertTrue(deletes.isEmpty(), "Cancel sends nothing")
+            listOf("n-1", "f-1", "f-2", "f-3").forEach { id ->
+                assertTrue(nodes(hasTestTag("journal_entry_$id")).isNotEmpty(), "Cancel keeps $id")
+            }
+
+            onNode(hasTestTag("journal_delete_f-2"), useUnmergedTree = true).performClick()
+            waitUntil(timeoutMillis = TIMEOUT) { nodes(hasTestTag("alert_subject")).isNotEmpty() }
+            assertTrue(dialogName().startsWith("Fertilized · Jul 10"), "the same entry is named again")
+            onNodeWithText("Delete").performClick()
+            waitUntil(timeoutMillis = TIMEOUT) { nodes(hasTestTag("journal_entry_f-2")).isEmpty() }
+            waitUntil(timeoutMillis = TIMEOUT) { deletes.isNotEmpty() }
+            waitForIdle()
+            assertEquals(listOf("DELETE /api/plants/p-1/events/f-2"), deletes.toList(), "one DELETE of the middle id")
+            listOf("n-1", "f-1", "f-3").forEach { id ->
+                assertTrue(nodes(hasTestTag("journal_entry_$id")).isNotEmpty(), "$id stays")
+            }
+
+            onNode(hasTestTag("journal_delete_n-1"), useUnmergedTree = true).performClick()
+            waitUntil(timeoutMillis = TIMEOUT) { nodes(hasTestTag("alert_subject")).isNotEmpty() }
+            assertEquals("Moved to the window", dialogName(), "the note is named by its text")
+            onNodeWithText("Delete").performClick()
+            waitUntil(timeoutMillis = TIMEOUT) { nodes(hasTestTag("journal_entry_n-1")).isEmpty() }
+            assertEquals(
+                listOf("DELETE /api/plants/p-1/events/f-2", "DELETE /api/plants/p-1/events/n-1"),
+                deletes.toList(),
+                "one more DELETE, of the note",
+            )
+            listOf("f-1", "f-3").forEach { id ->
+                assertTrue(nodes(hasTestTag("journal_entry_$id")).isNotEmpty(), "$id stays")
+            }
+        }
+    }
+
+    /** The note preview by itself: blank and whitespace-only notes give an empty preview, 60 chars stay whole. */
+    @Test
+    fun notePreview_rules() {
+        assertEquals("", journalNotePreview(" \n\t "))
+        assertEquals("a b", journalNotePreview("\na\r\n b\n"))
+        assertEquals("y".repeat(60), journalNotePreview("y".repeat(60)))
+        assertEquals("y".repeat(60) + "…", journalNotePreview("y".repeat(61)))
+        assertEquals("🌱".repeat(30), journalNotePreview("🌱".repeat(30)))
+        assertEquals("🌱".repeat(30) + "…", journalNotePreview("🌱".repeat(31)))
     }
 
     private companion object {
