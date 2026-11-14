@@ -16,7 +16,8 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 IOS_PKG="shared/src/iosMain/kotlin/site/xmpp/greenthumb"
 PROBE_DIR="$IOS_PKG/greenthrubprobes"
 NET_DIR_PROBE="$IOS_PKG/core/network/IosNetworkLegalProbe.kt"
-# Swift-подставки: iosApp ещё нет — скрипт создаёт его и удаляет; существующий не трогает.
+# Swift-подставки: папки iosApp/iosApp и "iosApp/Preview Content" создаются и удаляются;
+# остальной iosApp не трогается (rmdir непустой папки молча не срабатывает).
 SWIFT_DIR="iosApp"
 
 PASS=0

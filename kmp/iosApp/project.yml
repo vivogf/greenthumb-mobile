@@ -1,0 +1,108 @@
+# XcodeGen spec of the iOS app (architecture §2, §3). Source of truth: the generated
+# GreenThumb.xcodeproj is gitignored. Regenerate with `xcodegen generate` in this folder.
+name: GreenThumb
+options:
+  bundleIdPrefix: com.greenthumbplantcare
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    # The Gradle pre-build script writes outside the script sandbox.
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    # Ad-hoc signing for the simulator: without a signature Keychain calls fail with
+    # errSecMissingEntitlement (-34018).
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGNING_REQUIRED: NO
+    CODE_SIGNING_ALLOWED: YES
+    # The simulator SDK defaults to NO, which strips the App Group entitlement.
+    ENTITLEMENTS_ALLOWED: YES
+    # The Kotlin framework has no x86_64 simulator slice (only iosSimulatorArm64).
+    EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64
+targets:
+  GreenThumb:
+    type: application
+    platform: iOS
+    sources:
+      - path: GreenThumb
+        excludes:
+          - Info.plist
+          - GreenThumb.entitlements
+    info:
+      path: GreenThumb/Info.plist
+      properties:
+        CFBundleDisplayName: $(GT_DISPLAY_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations: [en, ru]
+        LSRequiresIPhoneOS: true
+        ITSAppUsesNonExemptEncryption: false
+        # Compose Multiplatform refuses to start without it (120 Hz frame pacing).
+        CADisableMinimumFrameDurationOnPhone: true
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        CFBundleURLTypes:
+          - CFBundleURLName: $(PRODUCT_BUNDLE_IDENTIFIER)
+            CFBundleURLSchemes: [$(GT_URL_SCHEME)]
+        # iOS 27 terminates apps that do not adopt the scene lifecycle.
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - UISceneConfigurationName: Default
+                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).SceneDelegate
+    entitlements:
+      # Without `properties:` XcodeGen rewrites the file as an empty dictionary.
+      path: GreenThumb/GreenThumb.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - $(GT_APP_GROUP)
+    preBuildScripts:
+      - name: "Gradle: embedAndSignAppleFrameworkForXcode"
+        script: |
+          export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
+          if [ "YES" = "$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED" ]; then
+            echo "Skipping Gradle build task invocation due to OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED"
+            exit 0
+          fi
+          cd "$SRCROOT/.."
+          ./gradlew :shared:embedAndSignAppleFrameworkForXcode
+        basedOnDependencyAnalysis: false
+    settings:
+      base:
+        # Equal to Android versionName / versionCode in androidApp/build.gradle.kts
+        # (scripts/check-ios.sh fails on a mismatch).
+        MARKETING_VERSION: "0.8.2"
+        CURRENT_PROJECT_VERSION: "10"
+        TARGETED_DEVICE_FAMILY: "1"
+        FRAMEWORK_SEARCH_PATHS:
+          - "$(inherited)"
+          - "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
+        OTHER_LDFLAGS:
+          - "$(inherited)"
+          - "-framework"
+          - "Shared"
+      configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: com.greenthumbplantcare.debug
+          GT_DISPLAY_NAME: "GreenThumb Debug"
+          GT_APP_GROUP: group.com.greenthumbplantcare.debug
+          GT_URL_SCHEME: greenthumbdebug
+        Release:
+          PRODUCT_BUNDLE_IDENTIFIER: com.greenthumbplantcare
+          GT_DISPLAY_NAME: GreenThumb
+          GT_APP_GROUP: group.com.greenthumbplantcare
+          GT_URL_SCHEME: greenthumb
+          DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
+schemes:
+  GreenThumb:
+    build:
+      targets:
+        GreenThumb: all
+    run:
+      config: Debug
+    archive:
+      config: Release

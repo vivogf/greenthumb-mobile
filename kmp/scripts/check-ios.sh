@@ -2,10 +2,12 @@
 # iOS-гейт kmp-кода (architecture §9). Android/JVM-гейт — отдельно: scripts/check.sh.
 #
 # Использование:
-#   bash scripts/check-ios.sh               полный гейт (грепы + Kotlin/Native компиляция + iosTest)
+#   bash scripts/check-ios.sh               полный гейт (грепы, версии, Kotlin/Native, iosTest, сборка Debug)
 #   bash scripts/check-ios.sh --grep-only   только iOS grep-правила (быстро, без gradle)
+#   bash scripts/check-ios.sh --release     полный гейт + сборка Release для симулятора
 #   GT_IOS_SIM_UDID=<udid> bash scripts/check-ios.sh
-#                                           iosTest на этом симуляторе (иначе — дефолт Kotlin-плагина)
+#                                           iosTest и сборки на этом симуляторе (иначе — дефолт
+#                                           Kotlin-плагина и generic iOS Simulator)
 #
 # Шаги (fail-fast: первый упавший шаг завершает прогон; в конце — сводка шагов):
 #   1. iOS grep rules
@@ -17,11 +19,16 @@
 #      K6i — лог ключеподобных значений: NSLog / NSLogv / println / print / debugPrint /
 #            os_log / dump в одной строке со словом recovery / secret / passw / token / key
 #            (iosMain + Swift). Ключ восстановления никогда не попадает в лог.
-#   2. gradle: :shared:compileKotlinIosArm64 :shared:iosSimulatorArm64Test
+#   2. version parity: MARKETING_VERSION / CURRENT_PROJECT_VERSION в iosApp/project.yml равны
+#      versionName / versionCode в androidApp/build.gradle.kts (общая шкала kill-switch).
+#   3. gradle: :shared:compileKotlinIosArm64 :shared:iosSimulatorArm64Test
+#   4. xcodegen generate + xcodebuild Debug (scripts/ios-build.sh); в собранном Info.plist —
+#      bundle id конфигурации и версии из шага 2.
+#   5. (--release) то же для Release.
 #
 # Симулятор: Kotlin-плагин запускает тестовый бинарник через `simctl spawn --standalone`
 # на GT_IOS_SIM_UDID — симулятор не загружается (уже загруженный тоже подходит). Скрипт
-# сам симуляторы не загружает; будущие Xcode-шаги загружают не больше одного.
+# сам симуляторы не загружает; xcodebuild build симулятор тоже не загружает.
 #
 # Движок грепов — как в check.sh: // -комментарии пропускаются (кроме `//` внутри строк),
 # блочные /* … */ — нет; тестовые исходники (src/*Test/, *Tests/) не сканируются.
@@ -37,11 +44,13 @@ fi
 export JAVA_HOME
 
 GREP_ONLY=0
+RELEASE=0
 for arg in "$@"; do
   case "$arg" in
     --grep-only) GREP_ONLY=1 ;;
-    -h|--help) sed -n '2,8p' "$0"; exit 0 ;;
-    *) echo "unknown option: $arg (supported: --grep-only)"; exit 2 ;;
+    --release) RELEASE=1 ;;
+    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+    *) echo "unknown option: $arg (supported: --grep-only, --release)"; exit 2 ;;
   esac
 done
 
@@ -200,11 +209,74 @@ gradle_ios() {
   return "$rc"
 }
 
+# The value of a sed -E expression that must match exactly one line of the file; empty otherwise.
+single_value() {
+  local file="$1" expr="$2" values
+  values=$(sed -n -E "$expr" "$file")
+  [ "$(printf '%s' "$values" | grep -c .)" = "1" ] && printf '%s' "$values"
+}
+
+ANDROID_VERSION_NAME=""
+ANDROID_VERSION_CODE=""
+
+version_parity() {
+  local gradle=androidApp/build.gradle.kts yml=iosApp/project.yml ios_name ios_code
+  echo "== version parity: ${yml} vs ${gradle} =="
+  ANDROID_VERSION_NAME=$(single_value "$gradle" 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p')
+  ANDROID_VERSION_CODE=$(single_value "$gradle" 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*([0-9]+).*/\1/p')
+  ios_name=$(single_value "$yml" 's/^[[:space:]]*MARKETING_VERSION:[[:space:]]*"?([^"[:space:]]+)"?.*/\1/p')
+  ios_code=$(single_value "$yml" 's/^[[:space:]]*CURRENT_PROJECT_VERSION:[[:space:]]*"?([^"[:space:]]+)"?.*/\1/p')
+  echo "  Android: versionName=${ANDROID_VERSION_NAME:-?} versionCode=${ANDROID_VERSION_CODE:-?}"
+  echo "  iOS:     MARKETING_VERSION=${ios_name:-?} CURRENT_PROJECT_VERSION=${ios_code:-?}"
+  if [ -z "$ANDROID_VERSION_NAME" ] || [ -z "$ANDROID_VERSION_CODE" ] || [ -z "$ios_name" ] || [ -z "$ios_code" ]; then
+    echo "FAIL: version parity — each value must appear exactly once in its file."
+    return 1
+  fi
+  if [ "$ANDROID_VERSION_NAME" != "$ios_name" ] || [ "$ANDROID_VERSION_CODE" != "$ios_code" ]; then
+    echo "FAIL: version parity — iOS and Android versions differ."
+    return 1
+  fi
+  echo "OK: version parity."
+}
+
+# xcode_build <Debug|Release>: build, then check the built Info.plist.
+xcode_build() {
+  local config="$1" plist expected_id actual check key want failed=0
+  bash scripts/ios-build.sh "$config" "${GT_IOS_SIM_UDID:-}" || return 1
+  plist="iosApp/build/DerivedData/Build/Products/${config}-iphonesimulator/GreenThumb.app/Info.plist"
+  if [ "$config" = "Debug" ]; then expected_id=com.greenthumbplantcare.debug; else expected_id=com.greenthumbplantcare; fi
+  local checks=(
+    "CFBundleIdentifier=${expected_id}"
+    "CFBundleShortVersionString=${ANDROID_VERSION_NAME}"
+    "CFBundleVersion=${ANDROID_VERSION_CODE}"
+  )
+  for check in "${checks[@]}"; do
+    key="${check%%=*}"
+    want="${check#*=}"
+    actual=$(plutil -extract "$key" raw "$plist" 2>/dev/null)
+    if [ "$actual" = "$want" ]; then
+      echo "  built Info.plist ${key}=${actual}"
+    else
+      echo "  FAIL: built Info.plist ${key}=${actual:-<missing>}, expected ${want}"
+      failed=1
+    fi
+  done
+  return "$failed"
+}
+
+xcode_debug() { xcode_build Debug; }
+xcode_release() { xcode_build Release; }
+
 run_step "iOS grep rules (K1i, K6i)" ios_grep_rules
 if [ "$GREP_ONLY" = "1" ]; then
   print_summary
   exit 0
 fi
+run_step "version parity (iosApp/project.yml = androidApp/build.gradle.kts)" version_parity
 run_step "gradle :shared:compileKotlinIosArm64 + :shared:iosSimulatorArm64Test" gradle_ios
+run_step "xcodegen + xcodebuild Debug (simulator)" xcode_debug
+if [ "$RELEASE" = "1" ]; then
+  run_step "xcodegen + xcodebuild Release (simulator)" xcode_release
+fi
 print_summary
 exit 0
