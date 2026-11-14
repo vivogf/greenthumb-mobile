@@ -1,0 +1,20 @@
+# VAL-PLANT-001: the empty Dashboard of a new account and its "Add Plant" button.
+# Start on the Dashboard of a new account with no plants (after auth-continue.yaml). No launchApp.
+# Ends on Add Plant; plant-add-form.yaml continues from there.
+appId: com.greenthumbplantcare.debug
+name: iOS plants — empty Dashboard
+---
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "No plants yet"
+    timeout: 15000
+- assertVisible: "Add Plant"
+- takeScreenshot: empty-dashboard
+- tapOn: "Add Plant"
+- extendedWaitUntil:
+    visible:
+      id: "addPlant_form"
+    timeout: 10000
+- assertVisible: "Add New Plant"

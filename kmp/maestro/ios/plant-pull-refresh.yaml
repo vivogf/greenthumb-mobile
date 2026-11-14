@@ -1,0 +1,14 @@
+# VAL-PLANT-006 (part 2): one pull-down on the plant list shows the server-side rename within 10 s.
+# Start on the Dashboard opened by plant-dashboard-open.yaml, after the server rename. No launchApp.
+appId: com.greenthumbplantcare.debug
+name: iOS plants — pull-to-refresh shows a server change
+---
+- assertNotVisible: ".*Renamed M1.*"
+- swipe:
+    start: "50%, 40%"
+    end: "50%, 80%"
+    duration: 600
+- extendedWaitUntil:
+    visible: ".*Renamed M1.*"
+    timeout: 10000
+- takeScreenshot: after-pull-refresh

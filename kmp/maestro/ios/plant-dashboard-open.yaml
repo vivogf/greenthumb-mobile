@@ -1,0 +1,14 @@
+# VAL-PLANT-006 (part 1): open the Dashboard and wait for ${PLANT}.
+# Then rename ${PLANT} on the server (curl PATCH /api/plants/<id> {"name":"Renamed M1"}) and run
+# plant-pull-refresh.yaml without relaunching the app.
+appId: com.greenthumbplantcare.debug
+name: iOS plants — Dashboard before the server change
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: ".*${PLANT}.*"
+    timeout: 15000

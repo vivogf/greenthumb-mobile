@@ -1,0 +1,44 @@
+# VAL-PLANT-015 and VAL-PLANT-016: delete ${PLANT} with confirmation. "Cancel" keeps the plant,
+# "Delete" removes it and returns to the Dashboard without the card. Check GET /api/plants afterwards.
+appId: com.greenthumbplantcare.debug
+name: iOS plants — delete a plant
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- tapOn: "Open plant card ${PLANT}.*"
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_name"
+    timeout: 20000
+# The button's accessibility label is "Delete plant, Delete".
+- scrollUntilVisible:
+    element: "Delete plant.*"
+    direction: DOWN
+- tapOn: "Delete plant.*"
+- extendedWaitUntil:
+    visible: "Delete this plant\\?"
+    timeout: 10000
+- assertVisible: ".*permanently delete ${PLANT} from your collection.*"
+- assertVisible: "Cancel"
+- assertVisible: "Delete"
+- takeScreenshot: delete-confirm
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    notVisible: "Delete this plant\\?"
+    timeout: 5000
+- assertVisible: "Delete plant.*"
+- tapOn: "Delete plant.*"
+- extendedWaitUntil:
+    visible: "Delete this plant\\?"
+    timeout: 10000
+- tapOn: "Delete"
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible: ".*${PLANT}.*"
+    timeout: 10000
+- takeScreenshot: dashboard-after-delete

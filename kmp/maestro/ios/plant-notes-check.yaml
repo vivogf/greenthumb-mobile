@@ -1,0 +1,24 @@
+# VAL-PLANT-009 (part 2): back to the Dashboard, reopen ${PLANT}: the notes show "edited note".
+# Continues after plant-notes.yaml. No launchApp.
+appId: com.greenthumbplantcare.debug
+name: iOS plants — notes after reopening
+---
+- scrollUntilVisible:
+    element: "Back"
+    direction: UP
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 10000
+- tapOn: "Open plant card ${PLANT}.*"
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_name"
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      id: "plantDetail_notesEdit"
+    direction: DOWN
+- assertVisible: "edited note"
+- assertNotVisible: "m1 note"
+- takeScreenshot: after-notes

@@ -1,0 +1,32 @@
+# VAL-PLANT-019: winter mode on plant detail. Start signed in with the plant ${PLANT} (every 6 days,
+# watered today). Set Seasonal watering first with plant-season.yaml.
+#   HINT  shown (season_north in November–December) | hidden (season_off)
+#   LINE  expected watering line: "Water in 9 days" (shown) or "Water in 6 days" (hidden)
+appId: com.greenthumbplantcare.debug
+name: iOS plants — winter mode hint (${HINT})
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- tapOn: "Open plant card ${PLANT}.*"
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_waterDue"
+      text: "${LINE}"
+    timeout: 20000
+- runFlow:
+    when:
+      true: ${HINT == 'shown'}
+    commands:
+      - assertVisible:
+          id: "detail_winterMode"
+          text: "Winter mode: interval ×1.5"
+- runFlow:
+    when:
+      true: ${HINT == 'hidden'}
+    commands:
+      - assertNotVisible:
+          id: "detail_winterMode"
+- takeScreenshot: winter-${HINT}

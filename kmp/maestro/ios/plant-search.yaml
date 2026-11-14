@@ -1,0 +1,35 @@
+# VAL-PLANT-005: Dashboard search and "No plants found".
+# Start signed in with at least the plants ${MATCH} and ${OTHER}; QUERY is part of ${MATCH} only.
+# Ends with the search "zzzz" typed; the "No plants found" message sits above the keyboard.
+appId: com.greenthumbplantcare.debug
+name: iOS plants — Dashboard search
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: ".*${MATCH}.*"
+    timeout: 15000
+- assertVisible: ".*${OTHER}.*"
+- tapOn: "Search plants..."
+- inputText: ${QUERY}
+- extendedWaitUntil:
+    notVisible: ".*${OTHER}.*"
+    timeout: 5000
+- assertVisible: ".*${MATCH}.*"
+- takeScreenshot: search-match
+- tapOn: "Clear search"
+- extendedWaitUntil:
+    visible: ".*${OTHER}.*"
+    timeout: 5000
+- tapOn: "Search plants..."
+- inputText: "zzzz"
+- extendedWaitUntil:
+    visible: "No plants found"
+    timeout: 5000
+- assertNotVisible: ".*${MATCH}.*"
+- assertNotVisible: ".*${OTHER}.*"
+- waitForAnimationToEnd
+- takeScreenshot: search-none

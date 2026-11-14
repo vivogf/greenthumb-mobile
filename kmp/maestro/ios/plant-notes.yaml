@@ -1,0 +1,36 @@
+# VAL-PLANT-009 (part 1): replace the notes of ${PLANT} with "edited note" and save.
+# Start signed in. Then run plant-notes-check.yaml (it reopens the plant).
+appId: com.greenthumbplantcare.debug
+name: iOS plants — edit notes
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- tapOn: "Open plant card ${PLANT}.*"
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_name"
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      id: "plantDetail_notesEdit"
+    direction: DOWN
+- tapOn:
+    id: "plantDetail_notesEdit"
+- waitForAnimationToEnd
+- tapOn:
+    id: "plantDetail_notesInput"
+    point: "95%,90%"
+- waitForAnimationToEnd
+- eraseText: 40
+- inputText: "edited note"
+- waitForAnimationToEnd
+- tapOn:
+    id: "plantDetail_notesSave"
+- extendedWaitUntil:
+    notVisible:
+      id: "plantDetail_notesInput"
+    timeout: 15000
+- assertVisible: "edited note"

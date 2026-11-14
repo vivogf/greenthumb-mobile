@@ -1,0 +1,29 @@
+# VAL-PLANT-010: water an overdue plant. Start signed in with Seasonal watering "Off" and the plant
+# ${PLANT} (every 5 days, last watered 10 days ago through the date picker of plant-add.yaml).
+appId: com.greenthumbplantcare.debug
+name: iOS plants — water an overdue plant
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- tapOn: "Open plant card ${PLANT}.*"
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_waterDue"
+    timeout: 20000
+- assertVisible:
+    id: "plantDetail_waterDue"
+    text: "Overdue by 5 days"
+- takeScreenshot: before-water
+- tapOn: "Water Plant"
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_waterDue"
+      text: "Water in 5 days"
+    timeout: 15000
+- assertVisible:
+    id: "plantDetail_lastWatered"
+    text: "Last watered: Today.*"
+- takeScreenshot: after-water

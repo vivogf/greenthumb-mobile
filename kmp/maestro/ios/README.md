@@ -75,3 +75,28 @@ keyboard up: read the frames with `axe describe-ui --udid <UDID>`; on iPhone 17 
 | 4 | `shell-profile-pickers.yaml` | VAL-SHELL-008 rows 5-6 (iOS-only Cancel rows) |
 | 5 | `shell-keyboard-notes.yaml`, `shell-keyboard-nameplace.yaml`, `shell-keyboard-nameplace-name.yaml` (then tap `namePlace_cancel`) | VAL-SHELL-006 notes and name/place fields with their Save |
 | 6 | Dashboard, Plant detail, Add Plant, Profile, Delete Account: `axe describe-ui` | VAL-SHELL-005: every control and title in y ∈ [62, 840] |
+
+## Plant flows (`plant-*.yaml`, m1-plant-flows)
+
+One throwaway account A made in the app (`auth-create.yaml`, `pbpaste`, `auth-continue.yaml`), English UI,
+software keyboard on. Server checks use `GET /api/plants` with A's session (curl reads the key from its 600 file).
+Dates for `plant-add.yaml`: `DAY="$(date -v-1d '+%A, %B %-d, %Y')"`, `SHORT="$(date -v-1d '+%m/%d/%Y')"`, `PREV=no`
+(use `-v-10d` for the overdue plant; `PREV=yes` when that day is in the previous month).
+
+| Step | Flow / command | Covers |
+|---|---|---|
+| 1 | `plant-empty.yaml`, then `plant-add-form.yaml` | VAL-PLANT-001, 002 |
+| 2 | `plant-add.yaml -e NAME="Ficus M1" -e LESS=2 -e WATER=5 -e DAY=<yesterday> -e SHORT=<yesterday> -e PREV=no -e LOCATION=Kitchen -e NOTES="m1 note"` | VAL-PLANT-003, 004 (server: water 5, last watered yesterday) |
+| 3 | `plant-add.yaml -e NAME="Overdue M1" … <10 days ago> -e LOCATION=none -e NOTES=none` | the overdue plant for step 9 |
+| 4 | `plant-search.yaml -e MATCH="Ficus M1" -e OTHER="Overdue M1" -e QUERY=Ficu` | VAL-PLANT-005 |
+| 5 | `plant-dashboard-open.yaml -e PLANT="Overdue M1"`, `$ curl PATCH {"name":"Renamed M1"}`, `plant-pull-refresh.yaml` | VAL-PLANT-006 |
+| 6 | `plant-season.yaml -e OPTION=off -e CHECK=no` | Seasonal watering "Off" for steps 7-11 |
+| 7 | `plant-detail.yaml -e LINE="Water in 4 days"`, then `plant-name-place.yaml` | VAL-PLANT-007, 008 |
+| 8 | `plant-notes.yaml -e PLANT="Ficus M1b"`, then `plant-notes-check.yaml -e PLANT="Ficus M1b"` | VAL-PLANT-009 |
+| 9 | `plant-water.yaml -e PLANT="Renamed M1"` | VAL-PLANT-010 (server: last watered today) |
+| 10 | `plant-care.yaml -e PLANT="Renamed M1"` | VAL-PLANT-011..014 (server: water 8, fertilize not null) |
+| 11 | `plant-delete.yaml -e PLANT="Renamed M1"` | VAL-PLANT-015, 016 (server: the id is gone) |
+| 12 | `$ curl PATCH` "Ficus M1b" to every 6 days, watered today; `plant-season.yaml -e OPTION=north -e CHECK=no`; `$ simctl terminate` + `launch`; `plant-season.yaml -e OPTION=north -e CHECK=yes` | VAL-PLANT-018 |
+| 13 | `plant-winter.yaml -e PLANT="Ficus M1b" -e HINT=shown -e LINE="Water in 9 days"`; `plant-season.yaml -e OPTION=off -e CHECK=no`; `plant-winter.yaml … -e HINT=hidden -e LINE="Water in 6 days"` | VAL-PLANT-019 |
+| 14 | rename a plant of A to "Only A"; `auth-signout.yaml`; `auth-create.yaml` + `pbpaste` (B) + `auth-continue.yaml`; `plant-accounts.yaml -e ACCOUNT=b`; `$ curl GET /api/plants` with B; `auth-signout.yaml`; `$ pbcopy < A.key`; `auth-signin-plain.yaml`; `plant-accounts.yaml -e ACCOUNT=a` | VAL-PLANT-017 |
+| 15 | `auth-delete.yaml` (A), `$ curl DELETE /api/auth/account` (B), login → 401 for both | cleanup |
