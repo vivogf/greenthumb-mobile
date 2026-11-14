@@ -29,7 +29,8 @@ public class CatalogRepository(public val entries: List<SpeciesEntry>) {
     private val byScientific: Map<String, SpeciesEntry> = buildMap {
         this@CatalogRepository.entries.forEach { entry ->
             (listOf(entry.scientificName) + entry.synonyms).forEach { name ->
-                putIfAbsent(foldForSearch(name), entry)
+                val key = foldForSearch(name)
+                if (key !in this) put(key, entry)
             }
         }
     }

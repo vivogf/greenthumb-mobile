@@ -9,6 +9,7 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 
 /** Версия схемы. Следующая — только через [GreenThumbMigrations], без удаления данных. */
 public const val GREEN_THUMB_DB_VERSION: Int = 4

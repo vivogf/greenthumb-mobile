@@ -1,5 +1,7 @@
 package site.xmpp.greenthumb.core.platform
 
+import kotlin.concurrent.Volatile
+
 /**
  * Семантические тактильные события — один к одному стилям expo-haptics в RN:
  * `impactAsync(Light/Medium)` → [Light]/[Medium], `selectionAsync()` → [Selection],

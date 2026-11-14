@@ -35,6 +35,7 @@ import site.xmpp.greenthumb.core.storage.SyncMetaEntity
 import site.xmpp.greenthumb.season.SeasonContext
 import site.xmpp.greenthumb.season.SeasonMode
 import site.xmpp.greenthumb.season.TzLatitudes
+import kotlin.concurrent.Volatile
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 

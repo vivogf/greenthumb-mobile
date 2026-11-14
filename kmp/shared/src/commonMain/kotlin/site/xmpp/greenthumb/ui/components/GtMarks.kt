@@ -638,7 +638,7 @@ fun GtGearMark(tint: Color, modifier: Modifier = Modifier) {
         )
         // 8 зубцов-спиц наружу.
         for (index in 0 until 8) {
-            val angle = Math.PI * index / 4.0
+            val angle = kotlin.math.PI * index / 4.0
             val cx = size.width * 0.5f
             val cy = size.height * 0.5f
             val innerR = size.minDimension * 0.3f

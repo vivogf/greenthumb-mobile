@@ -108,7 +108,7 @@ grep_rules() {
       return 0
     }
     {
-      if (FILENAME ~ /src\/(common|jvm|android)Test\//) next
+      if (FILENAME ~ /src\/(common|jvm|android|ios[[:alnum:]]*)Test\//) next
       # import-строки не нарушают контентных правил (аналог import-исключения R1 в check.mjs)
       if ($0 ~ /^[[:space:]]*import[[:space:]]/) next
 

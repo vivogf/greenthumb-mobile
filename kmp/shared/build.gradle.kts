@@ -28,6 +28,16 @@ kotlin {
 
     jvm()
 
+    // iOS (architecture §2): статический фреймворк Shared — Xcode-проект kmp/iosApp
+    // встраивает его через embedAndSignAppleFrameworkForXcode; Swift: `import Shared`.
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "Shared"
+            isStatic = true
+            binaryOption("bundleId", "site.xmpp.greenthumb.shared")
+        }
+    }
+
     sourceSets {
         commonMain.dependencies {
             api(libs.composeRuntime)
@@ -99,6 +109,13 @@ kotlin {
             // (та же логика, что и в androidMain).
             implementation(libs.datastorePreferencesCore)
         }
+        iosMain.dependencies {
+            // Ktor Darwin engine (NSURLSession) at the existing Ktor pin.
+            implementation(libs.ktorClientDarwin)
+        }
+        iosTest.dependencies {
+            implementation(libs.kotlinTest)
+        }
         jvmTest.dependencies {
             implementation(libs.ktorClientMock)
             implementation(libs.kotlinxCoroutinesTest)
@@ -122,10 +139,20 @@ kotlin {
 }
 
 // Компилятор Room — только KSP-конфигурации таргетов (не commonMain).
-// kspIos* нет: iOS вне миссии.
+// iOS-таргеты тоже: KSP генерирует их actual GreenThumbDbConstructor.
 dependencies {
     add("kspAndroid", libs.roomCompiler)
     add("kspJvm", libs.roomCompiler)
+    add("kspIosArm64", libs.roomCompiler)
+    add("kspIosSimulatorArm64", libs.roomCompiler)
+}
+
+// iOS unit tests run on the simulator named by GT_IOS_SIM_UDID (check-ios.sh sets it). Without
+// the variable the Kotlin plugin picks its own default simulator.
+tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest>().configureEach {
+    providers.environmentVariable("GT_IOS_SIM_UDID").orNull?.takeIf { it.isNotBlank() }?.let { udid ->
+        device.set(udid)
+    }
 }
 
 // Экспорт схемы для будущих миграций. Миграции только добавляют, никогда не удаляют данные.

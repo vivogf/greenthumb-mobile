@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# Самопроверка grep-правил scripts/check-ios.sh (VAL-GATE-002, VAL-GATE-003).
+#
+#   1. чистый прогон `check-ios.sh --grep-only` — exit 0;
+#   2. для каждого правила — одна подставка в iosMain, должно упасть ровно это правило;
+#   3. легальный код (NSURLSession внутри core/network, println без ключа,
+#      слово в //-комментарии) — правило не срабатывает;
+#   4. подставки удалены, гейт снова зелёный.
+#
+# Подставки живут в дереве только на время прогона (trap удаляет их) и не
+# компилируются: скрипт не запускает gradle.
+
+set -u
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
+
+IOS_PKG="shared/src/iosMain/kotlin/site/xmpp/greenthumb"
+PROBE_DIR="$IOS_PKG/greenthrubprobes"
+NET_DIR_PROBE="$IOS_PKG/core/network/IosNetworkLegalProbe.kt"
+
+PASS=0
+FAIL=0
+CREATED=""
+
+cleanup() {
+  for f in ${CREATED}; do rm -f "$f"; done
+  rmdir "$PROBE_DIR" 2>/dev/null || true
+}
+trap cleanup EXIT INT TERM
+
+write_probe() {
+  if [ -e "$1" ]; then
+    echo "ABORT: подставка $1 уже существует (прошлый прогон не убрался)."
+    exit 2
+  fi
+  mkdir -p "$(dirname "$1")"
+  cat > "$1"
+  CREATED="$CREATED $1"
+}
+
+drop_probes() { cleanup; CREATED=""; }
+run_grep() { bash scripts/check-ios.sh --grep-only 2>&1; }
+count_rule() { printf '%s\n' "$1" | grep -c "^     $2[[:space:]]"; }
+ok()  { PASS=$((PASS+1)); echo "  PASS: $1"; }
+bad() { FAIL=$((FAIL+1)); echo "  FAIL: $1"; }
+
+expect_hit() {
+  id="$1"; other="$2"; desc="$3"
+  out=$(run_grep); rc=$?
+  echo "$out" | sed 's/^/  | /'
+  drop_probes
+  if [ "$rc" -eq 0 ]; then
+    bad "$id ($desc): ожидался ненулевой exit, получен 0"
+  elif [ "$(count_rule "$out" "$id")" -lt 1 ]; then
+    bad "$id ($desc): exit $rc, но строк-попаданий $id нет"
+  elif [ "$(count_rule "$out" "$other")" -gt 0 ]; then
+    bad "$id ($desc): сработало и постороннее правило $other"
+  else
+    ok "$id ($desc): exit $rc"
+  fi
+}
+
+expect_clean() {
+  desc="$1"
+  out=$(run_grep); rc=$?
+  echo "$out" | sed 's/^/  | /'
+  drop_probes
+  if [ "$rc" -eq 0 ]; then ok "не сработало ($desc)"; else bad "ложное срабатывание ($desc): exit $rc"; fi
+}
+
+echo "== 1. чистый прогон =="
+out=$(run_grep); rc=$?
+echo "$out" | sed 's/^/  | /'
+[ "$rc" -eq 0 ] && ok "чистое дерево: exit 0" || bad "чистое дерево: exit $rc"
+
+echo
+echo "== 2. K1i — NSURLSession вне core/network (VAL-GATE-002) =="
+write_probe "$PROBE_DIR/NsUrlSessionProbe.kt" <<'EOF'
+package site.xmpp.greenthumb.greenthrubprobes
+
+import platform.Foundation.NSURL
+
+fun bypass(url: NSURL) = platform.Foundation.NSURLSession.sharedSession.dataTaskWithURL(url)
+EOF
+expect_hit K1i K6i "NSURLSession.dataTaskWithURL в iosMain"
+
+write_probe "$PROBE_DIR/NsUrlConnectionProbe.kt" <<'EOF'
+package site.xmpp.greenthumb.greenthrubprobes
+
+import platform.Foundation.NSURLConnection
+EOF
+expect_hit K1i K6i "import NSURLConnection в iosMain"
+
+write_probe "$PROBE_DIR/KtorBypassProbe.kt" <<'EOF'
+package site.xmpp.greenthumb.greenthrubprobes
+
+val client = io.ktor.client.HttpClient(io.ktor.client.engine.darwin.Darwin)
+EOF
+expect_hit K1i K6i "свой HttpClient(Darwin) в iosMain"
+
+echo
+echo "== 3. K6i — лог ключеподобного значения (VAL-GATE-003) =="
+write_probe "$PROBE_DIR/NsLogKeyProbe.kt" <<'EOF'
+package site.xmpp.greenthumb.greenthrubprobes
+
+fun leak(recoveryKey: String) = platform.Foundation.NSLog("key %@", recoveryKey)
+EOF
+expect_hit K6i K1i "NSLog(recoveryKey)"
+
+write_probe "$PROBE_DIR/PrintlnKeyProbe.kt" <<'EOF'
+package site.xmpp.greenthumb.greenthrubprobes
+
+fun leak(secret: String) = println("secret=$secret")
+EOF
+expect_hit K6i K1i "println(secret)"
+
+echo
+echo "== 4. легальный код =="
+write_probe "$NET_DIR_PROBE" <<'EOF'
+package site.xmpp.greenthumb.core.network
+
+fun legal() = platform.Foundation.NSURLSession.sharedSession
+EOF
+expect_clean "NSURLSession внутри core/network"
+
+write_probe "$PROBE_DIR/LegalLogProbe.kt" <<'EOF'
+package site.xmpp.greenthumb.greenthrubprobes
+
+fun legal(count: Int) = println("plants: $count") // NSURLSession recoveryKey
+EOF
+expect_clean "println без ключа + запрещённые слова в // -комментарии"
+
+drop_probes
+echo
+echo "== 5. чистый прогон после уборки =="
+out=$(run_grep); rc=$?
+echo "$out" | sed 's/^/  | /'
+[ "$rc" -eq 0 ] && ok "после уборки: exit 0" || bad "после уборки: exit $rc"
+
+echo
+echo "== ИТОГ: PASS=$PASS FAIL=$FAIL =="
+[ "$FAIL" -eq 0 ]
