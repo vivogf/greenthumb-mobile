@@ -172,6 +172,28 @@ UI language ("Swiss cheese plant" in English, «Монстера…» in Russian
 | 11 | `plutil -extract NSCameraUsageDescription raw -o - <app>/Info.plist` and `NSPhotoLibraryUsageDescription` for the Debug and Release builds: both exit 1 | VAL-PHOTO-004 |
 | 12 | `$ curl DELETE /api/auth/account`, `/me` and login → 401 | cleanup |
 
+### No camera wording on iOS (`smartcam-wording.yaml`, `smartcam-wording-ax.sh`, m3-ios-camera-wording)
+
+VAL-AI-013: on iOS ✕ reads "Close" / «Закрыть» and a failed plant cover download says "Could not load the photo.
+Choose another photo." / «Не удалось загрузить фото. Выберите другое фото.». Setup: a throwaway account through the
+API with plant `CwFern` whose cover the app cannot decode. The server accepts only image data URLs for `photo_url`
+(a plain URL gets 400), so `PATCH /api/plants/<id>` with `{"photo_url":"data:image/jpeg;base64,/9j/4AAA"}`: a
+6-byte JPEG header the server stores and serves (200 `image/jpeg`) and the app cannot decode. Sign in with
+`auth-signin-plain.yaml`. The flow has no `launchApp`; before each `start` and `failure` step run RELAUNCH with
+`-AppleLanguages '(en)' -AppleLocale en_US` or `-AppleLanguages '(ru)' -AppleLocale ru_RU`. Always pass
+`-e LANG=<en|ru> -e MODE=<plant|disease> -e NAME=CwFern`. After each screen run
+`smartcam-wording-ax.sh <UDID> <out dir> <name>`: it saves the `axe describe-ui` dump, prints the `smartcam_close`
+label, and exits 1 on "camera", "Take a new one", «камер» or «Сним» (the feature name "Smart camera" / «Умная
+камера» is exempt).
+
+| # | Steps, per language | Screen |
+|---|---|---|
+| 1 | RELAUNCH, `-e STEP=start -e MODE=plant`, ax | start, «Растение» |
+| 2 | RELAUNCH, `-e STEP=start -e MODE=disease`, ax | start, «Болезнь» |
+| 3 | RELAUNCH, `-e STEP=failure`, ax | cover-load failure (hint text asserted) |
+| 4 | `-e STEP=gallery`, `photo-pick.sh <UDID> pick <col> <row>` (a leaf photo; screenshot the picker first), `-e STEP=aftershot`, ax | after-shot |
+| 5 | `-e STEP=result`, ax; then `axe swipe` up and ax again for the lower part | diagnosis result |
+
 ## Theme and language flows (`theme-*.yaml`, `language-*.yaml`, m2-theme-locale)
 
 Setup: a throwaway account through the API with plant `DiaryFern` and one diary photo captioned

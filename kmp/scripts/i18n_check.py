@@ -157,6 +157,8 @@ KMP_ONLY_KEYS = {
     "diagnosis.journalCaptionPrefix",
     "diagnosis.photoLoading",
     "diagnosis.photoLoadFailed",
+    # Gallery-only smart camera (iOS): the cover-load-failure hint without "take a new one".
+    "diagnosis.photoLoadFailedGallery",
     "plantDetails.photoCheck",
     "plantDetails.photoCheckHint",
     # vault.* — recovery key in the device password manager (architecture §5.3);
@@ -390,6 +392,8 @@ KMP_ONLY_KEYS = {
     "smartcam.systemCamera",
     # Gallery-only smart camera (iOS): the after-shot and result "another photo" button.
     "smartcam.chooseAnother",
+    # Gallery-only smart camera (iOS): the ✕ label without "camera".
+    "smartcam.closeGallery",
     "a11y.smartCamera",
     # New plant: optional recognition, «по виду» marks, watering stepper (M10 D§1 item 9b).
     "addPlant.identifyByPhoto",

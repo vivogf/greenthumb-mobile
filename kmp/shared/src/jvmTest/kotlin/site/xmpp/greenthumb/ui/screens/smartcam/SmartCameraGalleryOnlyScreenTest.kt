@@ -15,6 +15,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import site.xmpp.greenthumb.core.network.ApiError
 import site.xmpp.greenthumb.core.network.DiagnosisCauseDto
 import site.xmpp.greenthumb.core.network.DiagnosisResponse
 import site.xmpp.greenthumb.core.network.SpeciesCandidateDto
@@ -54,6 +55,7 @@ class SmartCameraGalleryOnlyScreenTest {
         mode: SmartCameraMode = SmartCameraMode.Plant,
         plant: SmartCameraPlant? = null,
         galleryOnly: Boolean = true,
+        initialPhoto: (suspend () -> ByteArray)? = null,
     ) {
         setContent {
             AppEnvironment(customAppLocale = locale) {
@@ -70,6 +72,7 @@ class SmartCameraGalleryOnlyScreenTest {
                         openSettings = {},
                         plant = plant,
                         galleryOnly = galleryOnly,
+                        initialPhoto = initialPhoto,
                     )
                 }
             }
@@ -89,6 +92,10 @@ class SmartCameraGalleryOnlyScreenTest {
         val unmerged = onNode(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNode()
         return read(unmerged).ifEmpty { read(onNode(hasTestTag(tag)).fetchSemanticsNode()) }
     }
+
+    private fun ComposeUiTest.descriptionOf(tag: String): String =
+        onNode(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNode()
+            .config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString().orEmpty()
 
     private fun ComposeUiTest.tap(tag: String) {
         waitUntilAtLeastOneExists(hasTestTag(tag), TIMEOUT)
@@ -206,6 +213,64 @@ class SmartCameraGalleryOnlyScreenTest {
 
     @Test
     fun ru_withACameraTheRetakeLabelsStay() = anotherPhotoLabels(false, "ru", "Переснять", "Снять ещё раз")
+
+    private fun closeLabels(galleryOnly: Boolean, locale: String, close: String) = runDesktopComposeUiTest {
+        val h = Harness()
+        show(h, locale, galleryOnly = galleryOnly)
+        waitUntilAtLeastOneExists(hasTestTag("smartcam_close"), TIMEOUT)
+        assertEquals(close, descriptionOf("smartcam_close"), "start ✕ ($locale, galleryOnly=$galleryOnly)")
+        tap("smartcam_gallery")
+        waitUntilAtLeastOneExists(hasTestTag("smartcam_aftershot"), TIMEOUT)
+        assertEquals(close, descriptionOf("smartcam_close"), "after-shot ✕ ($locale, galleryOnly=$galleryOnly)")
+    }
+
+    @Test
+    fun en_galleryOnlyCloseSaysClose() = closeLabels(true, "en", "Close")
+
+    @Test
+    fun ru_galleryOnlyCloseSaysClose() = closeLabels(true, "ru", "Закрыть")
+
+    @Test
+    fun en_withACameraTheCloseLabelStays() = closeLabels(false, "en", "Close the camera")
+
+    @Test
+    fun ru_withACameraTheCloseLabelStays() = closeLabels(false, "ru", "Закрыть камеру")
+
+    private fun coverLoadFailure(galleryOnly: Boolean, locale: String, message: String, absent: String) =
+        runDesktopComposeUiTest {
+            val h = Harness()
+            show(
+                h, locale,
+                mode = SmartCameraMode.Disease,
+                plant = SmartCameraPlant("p1", "AiFern", "https://example.invalid/cover.jpg"),
+                galleryOnly = galleryOnly,
+                initialPhoto = { throw ApiError.Network },
+            )
+            waitUntilAtLeastOneExists(hasTestTag("smartcam_photoLoadError"), TIMEOUT)
+            assertEquals(message, textOf("smartcam_photoLoadError"), "hint ($locale, galleryOnly=$galleryOnly)")
+            assertFalse(textExists(absent), "\"$absent\" is not shown ($locale, galleryOnly=$galleryOnly)")
+            assertEquals(0, h.sends)
+        }
+
+    @Test
+    fun en_galleryOnlyCoverFailureAsksForAnotherPhoto() = coverLoadFailure(
+        true, "en", "Could not load the photo. Choose another photo.", absent = "Take a new one",
+    )
+
+    @Test
+    fun ru_galleryOnlyCoverFailureAsksForAnotherPhoto() = coverLoadFailure(
+        true, "ru", "Не удалось загрузить фото. Выберите другое фото.", absent = "Снимите новое",
+    )
+
+    @Test
+    fun en_withACameraTheCoverFailureHintStays() = coverLoadFailure(
+        false, "en", "Could not load the photo. Take a new one.", absent = "Choose another photo",
+    )
+
+    @Test
+    fun ru_withACameraTheCoverFailureHintStays() = coverLoadFailure(
+        false, "ru", "Не удалось загрузить фото. Снимите новое.", absent = "Выберите другое фото",
+    )
 
     private companion object {
         const val TIMEOUT = 10_000L

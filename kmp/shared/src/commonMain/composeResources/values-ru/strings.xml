@@ -548,6 +548,7 @@
     <string name="diagnosis_journalCaptionPrefix">Что с растением?</string>
     <string name="diagnosis_photoLoading">Загружаем фото растения…</string>
     <string name="diagnosis_photoLoadFailed">Не удалось загрузить фото. Снимите новое.</string>
+    <string name="diagnosis_photoLoadFailedGallery">Не удалось загрузить фото. Выберите другое фото.</string>
     <!-- progress.* + achievement.* — streaks and achievements (architecture §5.8). -->
     <string name="progress_entry">Прогресс и достижения</string>
     <string name="progress_title">Прогресс</string>
@@ -588,6 +589,7 @@
     <string name="smartcam_hintPlant">Растение целиком, при дневном свете</string>
     <string name="smartcam_hintDisease">Больное место крупно, в фокусе</string>
     <string name="smartcam_close">Закрыть камеру</string>
+    <string name="smartcam_closeGallery">Закрыть</string>
     <string name="smartcam_flashOn">Вспышка включена</string>
     <string name="smartcam_flashOff">Вспышка выключена</string>
     <string name="smartcam_shutterPlant">Снять растение</string>

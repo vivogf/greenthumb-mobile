@@ -538,6 +538,7 @@
     <string name="diagnosis_journalCaptionPrefix">Plant check</string>
     <string name="diagnosis_photoLoading">Loading the plant photo…</string>
     <string name="diagnosis_photoLoadFailed">Could not load the photo. Take a new one.</string>
+    <string name="diagnosis_photoLoadFailedGallery">Could not load the photo. Choose another photo.</string>
     <!-- progress.* + achievement.* — streaks and achievements (architecture §5.8). -->
     <string name="progress_entry">Progress and achievements</string>
     <string name="progress_title">Progress</string>
@@ -578,6 +579,7 @@
     <string name="smartcam_hintPlant">The whole plant, in daylight</string>
     <string name="smartcam_hintDisease">The sick spot close up, in focus</string>
     <string name="smartcam_close">Close the camera</string>
+    <string name="smartcam_closeGallery">Close</string>
     <string name="smartcam_flashOn">Flash on</string>
     <string name="smartcam_flashOff">Flash off</string>
     <string name="smartcam_shutterPlant">Photograph the plant</string>

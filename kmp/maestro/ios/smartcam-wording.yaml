@@ -1,0 +1,119 @@
+# VAL-AI-013: the iOS smart camera never mentions a camera. ✕ reads "Close" / «Закрыть» and a failed plant cover
+# download asks to choose another photo, in both languages. Start signed in with plant NAME whose cover the app
+# cannot load. No launchApp: launch first with `xcrun simctl launch <UDID> com.greenthumbplantcare.debug` (en) or
+# with `-AppleLanguages '(ru)' -AppleLocale ru_RU` (ru). After each step run `smartcam-wording-ax.sh` on the screen.
+#   LANG  en | ru
+#   STEP  start      Dashboard → Smart camera, ✕ shown; MODE=plant stops on «Растение», MODE=disease on «Болезнь»
+#         failure    plant NAME → cover → "Check for problems": the start screen with the new hint, no "Take a new one"
+#         gallery    taps "Choose from gallery" on that screen (then `photo-pick.sh <UDID> pick …`)
+#         aftershot  the after-shot screen of the picked photo
+#         result     sends the after-shot: the diagnosis result
+#   MODE  plant | disease (always pass it; only STEP=start reads it)
+#   NAME  the plant (always pass it; only STEP=failure reads it)
+appId: com.greenthumbplantcare.debug
+name: iOS smart camera — no camera wording (${LANG}, ${STEP})
+---
+- runFlow:
+    when:
+      true: ${STEP == 'start'}
+    commands:
+      - extendedWaitUntil:
+          visible: "My Plants|Мои растения"
+          timeout: 30000
+      - tapOn: "Smart camera|Умная камера"
+      - extendedWaitUntil:
+          visible:
+            id: "smartcam_screen"
+          timeout: 10000
+      - assertVisible:
+          id: "smartcam_close"
+      - runFlow: smartcam-no-camera-ids.yaml
+      - takeScreenshot: wording-start-plant-${LANG}
+      - runFlow:
+          when:
+            true: ${MODE != 'plant'}
+          commands:
+            - tapOn:
+                id: "smartcam_mode_disease"
+            - waitForAnimationToEnd
+            - assertVisible:
+                id: "smartcam_close"
+            - runFlow: smartcam-no-camera-ids.yaml
+            - takeScreenshot: wording-start-disease-${LANG}
+- runFlow:
+    when:
+      true: ${STEP == 'failure'}
+    commands:
+      - extendedWaitUntil:
+          visible: "My Plants|Мои растения"
+          timeout: 30000
+      - tapOn: ".*${NAME}.*"
+      - extendedWaitUntil:
+          visible:
+            id: "plantDetail_headerPhoto"
+          timeout: 15000
+      - tapOn:
+          id: "plantDetail_headerPhoto"
+      - extendedWaitUntil:
+          visible:
+            id: "plantDetail_photoCheck"
+          timeout: 5000
+      - tapOn:
+          id: "plantDetail_photoCheck"
+      - extendedWaitUntil:
+          visible:
+            id: "smartcam_photoLoadError"
+          timeout: 30000
+      - assertVisible:
+          id: "smartcam_close"
+      - runFlow:
+          when:
+            true: ${LANG == 'en'}
+          commands:
+            - assertVisible:
+                id: "smartcam_photoLoadError"
+                text: "Could not load the photo\\. Choose another photo\\."
+            - assertNotVisible: ".*Take a new one.*"
+      - runFlow:
+          when:
+            true: ${LANG == 'ru'}
+          commands:
+            - assertVisible:
+                id: "smartcam_photoLoadError"
+                text: "Не удалось загрузить фото\\. Выберите другое фото\\."
+            - assertNotVisible: ".*Снимите новое.*"
+      - runFlow: smartcam-no-camera-ids.yaml
+      - takeScreenshot: photoLoadError-ios-${LANG}
+- runFlow:
+    when:
+      true: ${STEP == 'gallery'}
+    commands:
+      - tapOn:
+          id: "smartcam_gallery"
+- runFlow:
+    when:
+      true: ${STEP == 'aftershot'}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "smartcam_aftershot"
+          timeout: 15000
+      - assertVisible:
+          id: "smartcam_close"
+      - assertVisible:
+          id: "smartcam_reshoot"
+          text: "Choose another photo|Выбрать другое фото"
+      - takeScreenshot: wording-aftershot-${LANG}
+- runFlow:
+    when:
+      true: ${STEP == 'result'}
+    commands:
+      - tapOn:
+          id: "smartcam_send"
+      - extendedWaitUntil:
+          visible:
+            id: "diagnosis_result"
+          timeout: 90000
+      - assertVisible:
+          id: "smartcam_back"
+      - takeScreenshot: wording-result-${LANG}

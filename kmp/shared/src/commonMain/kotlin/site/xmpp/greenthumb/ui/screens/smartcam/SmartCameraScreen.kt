@@ -102,6 +102,7 @@ import site.xmpp.greenthumb.ui.res.diagnosis_journalCaptionPrefix
 import site.xmpp.greenthumb.ui.res.diagnosis_loading
 import site.xmpp.greenthumb.ui.res.diagnosis_notePlaceholder
 import site.xmpp.greenthumb.ui.res.diagnosis_photoLoadFailed
+import site.xmpp.greenthumb.ui.res.diagnosis_photoLoadFailedGallery
 import site.xmpp.greenthumb.ui.res.diagnosis_photoLoading
 import site.xmpp.greenthumb.ui.res.diagnosis_photoPreview
 import site.xmpp.greenthumb.ui.res.smartcam_addToMine
@@ -112,6 +113,7 @@ import site.xmpp.greenthumb.ui.res.smartcam_chooseAnother
 import site.xmpp.greenthumb.ui.res.smartcam_choosePhoto
 import site.xmpp.greenthumb.ui.res.smartcam_chosenPlant
 import site.xmpp.greenthumb.ui.res.smartcam_close
+import site.xmpp.greenthumb.ui.res.smartcam_closeGallery
 import site.xmpp.greenthumb.ui.res.smartcam_flashOff
 import site.xmpp.greenthumb.ui.res.smartcam_flashOn
 import site.xmpp.greenthumb.ui.res.smartcam_hintDisease
@@ -194,7 +196,7 @@ public typealias SmartCameraView = @Composable (CameraShutter, (CameraStatus) ->
  *
  * [galleryOnly] (no in-app camera, iOS) replaces the viewfinder with [GalleryOnlyStart]: the same modes and chip with
  * a gallery button, and [camera] is never composed. The after-shot and result screens are the same, except that
- * «Переснять» and «Снять ещё раз» read «Выбрать другое фото».
+ * «Переснять» and «Снять ещё раз» read «Выбрать другое фото» and ✕ reads «Закрыть», not «Закрыть камеру».
  */
 @Composable
 public fun SmartCameraScreen(
@@ -544,12 +546,16 @@ private fun AimingFrame(mode: SmartCameraMode, photoLoadFailed: Boolean) {
     }
 }
 
-/** The hint of the mode on the dark camera screen, or the message after a failed plant cover download. */
+/**
+ * The hint of the mode on the dark camera screen, or the message after a failed plant cover download. Without a
+ * camera ([galleryOnly]) that message asks for another photo instead of a new shot.
+ */
 @Composable
-internal fun ModeHint(mode: SmartCameraMode, photoLoadFailed: Boolean) {
+internal fun ModeHint(mode: SmartCameraMode, photoLoadFailed: Boolean, galleryOnly: Boolean = false) {
     Text(
         text = stringResource(
             when {
+                photoLoadFailed && galleryOnly -> Res.string.diagnosis_photoLoadFailedGallery
                 photoLoadFailed -> Res.string.diagnosis_photoLoadFailed
                 mode == SmartCameraMode.Plant -> Res.string.smartcam_hintPlant
                 else -> Res.string.smartcam_hintDisease
@@ -776,7 +782,7 @@ private fun AfterShot(controller: SmartCameraController, onClose: () -> Unit, ga
             .testTag("smartcam_aftershot"),
         verticalArrangement = Arrangement.spacedBy(Spacing.lg),
     ) {
-        Header(onClose = onClose, closeTag = "smartcam_close")
+        Header(onClose = onClose, closeTag = "smartcam_close", galleryOnly = galleryOnly)
         if (checked != null) {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 PlantChip(checked, onClear = controller::clearPlant, onCamera = false)
@@ -835,10 +841,16 @@ private fun AfterShot(controller: SmartCameraController, onClose: () -> Unit, ga
 
 /** Back (or ✕ on the after-shot screen), the smart camera mark and the title. */
 @Composable
-private fun Header(onClose: () -> Unit, closeTag: String) {
+private fun Header(onClose: () -> Unit, closeTag: String, galleryOnly: Boolean) {
     val scheme = MaterialTheme.colorScheme
     val closing = closeTag == "smartcam_close"
-    val label = stringResource(if (closing) Res.string.smartcam_close else Res.string.a11y_back)
+    val label = stringResource(
+        when {
+            !closing -> Res.string.a11y_back
+            galleryOnly -> Res.string.smartcam_closeGallery
+            else -> Res.string.smartcam_close
+        },
+    )
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Box(
             modifier = Modifier
@@ -896,7 +908,7 @@ private fun ResultContent(
             .testTag("smartcam_screen"),
         verticalArrangement = Arrangement.spacedBy(Spacing.lg),
     ) {
-        Header(onClose = onClose, closeTag = "smartcam_back")
+        Header(onClose = onClose, closeTag = "smartcam_back", galleryOnly = galleryOnly)
 
         when (phase) {
             SmartCameraPhase.Viewfinder, SmartCameraPhase.Captured, SmartCameraPhase.PhotoLoading -> Unit

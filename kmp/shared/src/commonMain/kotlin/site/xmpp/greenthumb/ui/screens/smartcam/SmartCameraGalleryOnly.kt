@@ -24,7 +24,7 @@ import site.xmpp.greenthumb.ui.components.PrimaryButton
 import site.xmpp.greenthumb.ui.components.gtButtonWidth
 import site.xmpp.greenthumb.ui.res.Res
 import site.xmpp.greenthumb.ui.res.smartcam_choosePhoto
-import site.xmpp.greenthumb.ui.res.smartcam_close
+import site.xmpp.greenthumb.ui.res.smartcam_closeGallery
 import site.xmpp.greenthumb.ui.theme.CameraChrome
 import site.xmpp.greenthumb.ui.theme.Sizes
 import site.xmpp.greenthumb.ui.theme.Spacing
@@ -32,7 +32,8 @@ import site.xmpp.greenthumb.ui.theme.Spacing
 /**
  * The smart camera start screen where the app has no camera of its own (iOS): ✕ and the plant chip on top, the hint
  * of the mode, «Растение · Болезнь» and one «Выбрать из галереи». There is no preview, shutter, flash or "camera
- * unavailable" card. The picked photo goes to the same after-shot screen, and only its send button sends it.
+ * unavailable" card, and ✕ and the cover-load-failure hint do not mention a camera. The picked photo goes to the
+ * same after-shot screen, and only its send button sends it.
  */
 @Composable
 internal fun GalleryOnlyStart(controller: SmartCameraController, onClose: () -> Unit) {
@@ -56,7 +57,7 @@ internal fun GalleryOnlyStart(controller: SmartCameraController, onClose: () -> 
                 horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
             ) {
                 ChromeButton(
-                    label = stringResource(Res.string.smartcam_close),
+                    label = stringResource(Res.string.smartcam_closeGallery),
                     onClick = onClose,
                     modifier = Modifier.testTag("smartcam_close"),
                 ) { GtCloseMark(tint = CameraChrome.content, modifier = Modifier.size(Sizes.iconSlot)) }
@@ -75,7 +76,7 @@ internal fun GalleryOnlyStart(controller: SmartCameraController, onClose: () -> 
                     verticalArrangement = Arrangement.spacedBy(Spacing.lg),
                 ) {
                     GtGalleryMark(tint = CameraChrome.content, modifier = Modifier.size(Sizes.cameraShutter))
-                    ModeHint(controller.mode, photoLoadFailed = controller.photoLoadFailed)
+                    ModeHint(controller.mode, photoLoadFailed = controller.photoLoadFailed, galleryOnly = true)
                 }
             }
             Column(
