@@ -59,6 +59,7 @@ import site.xmpp.greenthumb.core.platform.Haptics
 import site.xmpp.greenthumb.core.platform.OpenUrl
 import site.xmpp.greenthumb.core.platform.PushOutcome
 import site.xmpp.greenthumb.core.platform.PushTokens
+import site.xmpp.greenthumb.core.platform.platformPushIsLocalOnly
 import site.xmpp.greenthumb.core.platform.effectiveAppLanguage
 import site.xmpp.greenthumb.core.platform.platformNeedsVisibleBack
 import site.xmpp.greenthumb.core.platform.platformPadsTabBarForHomeIndicator
@@ -126,8 +127,11 @@ import site.xmpp.greenthumb.ui.res.profile_notificationTimeUpdated
 import site.xmpp.greenthumb.ui.res.profile_notifications
 import site.xmpp.greenthumb.ui.res.profile_notificationsDisabled
 import site.xmpp.greenthumb.ui.res.profile_notificationsDisabledHint
+import site.xmpp.greenthumb.ui.res.profile_notificationsDisabledHintLocalOnly
 import site.xmpp.greenthumb.ui.res.profile_notificationsEnabled
 import site.xmpp.greenthumb.ui.res.profile_notificationsEnabledHint
+import site.xmpp.greenthumb.ui.res.profile_notificationsEnabledHintLocalOnly
+import site.xmpp.greenthumb.ui.res.profile_iosPushNote
 import site.xmpp.greenthumb.ui.res.profile_pickerCancel
 import site.xmpp.greenthumb.ui.res.profile_pushPermissionDenied
 import site.xmpp.greenthumb.ui.res.profile_keyChangeNotStored
@@ -303,9 +307,22 @@ public fun ProfileScreen(
     val testSentTitle = stringResource(Res.string.profile_testSent)
     val testSentHint = stringResource(Res.string.profile_testSentHint)
     val notificationsEnabledTitle = stringResource(Res.string.profile_notificationsEnabled)
-    val notificationsEnabledHint = stringResource(Res.string.profile_notificationsEnabledHint)
+    // Local-only notifications (iOS): the hints promise no watering reminders.
+    val notificationsEnabledHint = stringResource(
+        if (platformPushIsLocalOnly) {
+            Res.string.profile_notificationsEnabledHintLocalOnly
+        } else {
+            Res.string.profile_notificationsEnabledHint
+        },
+    )
     val notificationsDisabledTitle = stringResource(Res.string.profile_notificationsDisabled)
-    val notificationsDisabledHint = stringResource(Res.string.profile_notificationsDisabledHint)
+    val notificationsDisabledHint = stringResource(
+        if (platformPushIsLocalOnly) {
+            Res.string.profile_notificationsDisabledHintLocalOnly
+        } else {
+            Res.string.profile_notificationsDisabledHint
+        },
+    )
     val permissionDeniedText = stringResource(Res.string.profile_pushPermissionDenied)
     val cancelText = stringResource(Res.string.common_cancel)
     val generateTitle = stringResource(Res.string.profile_generateNewKey)
@@ -519,6 +536,16 @@ public fun ProfileScreen(
                                 }
                             }
                     },
+                )
+            }
+            if (platformPushIsLocalOnly) {
+                Text(
+                    text = stringResource(Res.string.profile_iosPushNote),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .padding(start = ProfileRowTextStart, top = Spacing.xs)
+                        .testTag(ProfileRowTags.IOS_PUSH_NOTE),
                 )
             }
         }
@@ -1183,6 +1210,9 @@ internal object ProfileRowTags {
     const val ROW = "profile_row"
     const val ICON = "profile_row_icon"
     const val LABEL = "profile_row_label"
+
+    /** Note under the notification rows where notifications are local only (iOS). */
+    const val IOS_PUSH_NOTE = "profile_iosPushNote"
 }
 
 /** Карточка секции: surface + cardBorder, радиус RN 14 → [Radii.lg] (12). */

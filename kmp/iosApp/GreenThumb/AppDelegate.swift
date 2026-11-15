@@ -1,10 +1,14 @@
 import FirebaseCore
 import FirebaseCrashlytics
 import UIKit
+import UserNotifications
 import Shared
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
+    /// The notification center keeps only a weak reference to its delegate.
+    private let notificationDelegate = NotificationDelegate()
+
     func application(
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -13,6 +17,8 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         // Bridges go in before the scene creates the UI (architecture §5).
         IosBridges.shared.install(firebase: FirebaseBridgeImpl(), widgets: NoWidgetReloader())
         IosCrashHook.shared.install()
+        // Before the first scene, so a notification that arrives at launch already has it.
+        UNUserNotificationCenter.current().delegate = notificationDelegate
         #if DEBUG
         DebugTestCrash.scheduleIfRequested()
         #endif

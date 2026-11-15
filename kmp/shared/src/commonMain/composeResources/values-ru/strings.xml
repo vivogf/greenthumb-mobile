@@ -12,6 +12,7 @@
     <string name="intro_skip">Пропустить</string>
     <string name="enableNotifications_title">Включить напоминания?</string>
     <string name="enableNotifications_body">Пришлём уведомление, когда растениям нужен полив. Время можно выбрать позже в настройках.</string>
+    <string name="enableNotifications_bodyLocalOnly">Тестовые уведомления на iPhone уже работают. Напоминания о поливе на iOS появятся в следующей версии.</string>
     <string name="enableNotifications_enable">Включить уведомления</string>
     <string name="enableNotifications_later">Позже</string>
     <string name="privacy_loginHint">Без рекламы, аналитики и журналов посещений. Ключ входа хранится у вас — сервер помнит только его отпечаток, по которому ключ не восстановить. Отчёты о сбоях анонимные.</string>
@@ -337,6 +338,9 @@
     <string name="profile_notificationsEnabledHint">Вы будете получать напоминания о поливе.</string>
     <string name="profile_notificationsDisabled">Уведомления отключены</string>
     <string name="profile_notificationsDisabledHint">Вы больше не будете получать напоминания о поливе.</string>
+    <string name="profile_notificationsEnabledHintLocalOnly">Тестовые уведомления работают. Напоминания о поливе на iOS появятся в следующей версии.</string>
+    <string name="profile_notificationsDisabledHintLocalOnly">GreenThumb не будет показывать уведомления на этом iPhone.</string>
+    <string name="profile_iosPushNote">Напоминания о поливе на iOS появятся в следующей версии. Пока можно отправить тестовое уведомление.</string>
     <string name="profile_settingsSaved">Настройки сохранены</string>
     <string name="profile_notificationTimeUpdated">Время уведомлений обновлено.</string>
     <string name="profile_keyRegenerated">Ключ обновлён</string>

@@ -9,6 +9,7 @@ import site.xmpp.greenthumb.core.platform.platformHasCamera
 import site.xmpp.greenthumb.core.platform.platformKeepsFormActionsAboveKeyboard
 import site.xmpp.greenthumb.core.platform.platformNeedsVisibleBack
 import site.xmpp.greenthumb.core.platform.platformPadsTabBarForHomeIndicator
+import site.xmpp.greenthumb.core.platform.platformPushIsLocalOnly
 import site.xmpp.greenthumb.core.platform.platformStoreUrl
 import site.xmpp.greenthumb.core.platform.platformUpdatesInAppStore
 
@@ -22,6 +23,7 @@ class PlatformUiFlagsTest {
         assertTrue(platformHasCamera)
         assertTrue(platformBlocksScreenshots)
         assertFalse(platformUpdatesInAppStore)
+        assertFalse(platformPushIsLocalOnly)
     }
 
     @Test

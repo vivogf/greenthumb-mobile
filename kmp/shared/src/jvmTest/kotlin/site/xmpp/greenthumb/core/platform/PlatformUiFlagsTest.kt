@@ -15,6 +15,7 @@ class PlatformUiFlagsTest {
         assertTrue(platformHasCamera)
         assertTrue(platformBlocksScreenshots)
         assertFalse(platformUpdatesInAppStore)
+        assertFalse(platformPushIsLocalOnly)
     }
 
     @Test

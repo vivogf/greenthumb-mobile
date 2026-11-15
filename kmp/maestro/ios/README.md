@@ -360,3 +360,34 @@ bash kmp/maestro/ios/crashlytics-grep.sh <UDID> com.greenthumbplantcare.debug \
 | 7 | Release: launch `-GTTestCrash swift`, then `kotlin`; app alive after 20 s, no new `.ips` | VAL-CRASH-007 |
 | 8 | Release: launch `-FIRDebugEnabled` | VAL-CRASH-008: `Version 13.2.0`, `Automatic data collection is enabled` |
 | 9 | `bash kmp/scripts/check-ios.sh --release`: Release dSYM and the `Crashlytics upload-symbols` phase lines in its summary | VAL-CRASH-009/010 |
+
+## Notification flows (`notif-*.yaml`, m3-notifications)
+
+iOS has local notifications only (no paid Apple account, no APNs/FCM). The Profile switch is ON exactly when iOS
+allows notifications and the user has not turned it off in Profile (a local flag); nothing is subscribed on the
+server. A fresh notification permission = `simctl uninstall` + `install` (the Keychain survives, so a signed-in
+account signs in again by itself). The system alert follows the app language (Allow / Разрешить).
+FLOW = `maestro --udid <UDID> test --test-output-dir /tmp/<dir> --debug-output /tmp/<dir>/debug <flow> -e …`.
+RELAUNCH = `xcrun simctl launch --terminate-running-process <UDID> com.greenthumbplantcare.debug`
+(+ `-AppleLanguages '(ru)' -AppleLocale ru_RU` for Russian). No notif flow has `launchApp`.
+
+| Step | Flow / command | Covers |
+|---|---|---|
+| 1 | fresh install, RELAUNCH (en), `notif-create.yaml -e UI_LANG=en`, `pbpaste` the key (KEY-SAFE), `notif-enable.yaml -e UI_LANG=en -e ANSWER=allow` | VAL-NOTIF-001 (en), 002, 003 |
+| 2 | `notif-profile.yaml -e UI_LANG=en -e STEP=note`; RELAUNCH, `STEP=on` | VAL-NOTIF-013 (en, granted), 008 |
+| 3 | `STEP=test`, screenshot (`simctl io screenshot`) 5–7 s after the tap | VAL-NOTIF-010 (banner over the app) |
+| 4 | `STEP=on`, `axe tap --label "Send Test Notification"`, `axe tap --label OK`, `axe button home`; poll `axe describe-ui` for the "GreenThumb 💚" banner (it comes about 6 s after the tap, y ≈ 59–125 pt), `axe tap -x 201 -y 92` | VAL-NOTIF-012: the app opens where it was, no plant detail |
+| 5 | plant by API; `sed 's/PLANT_ID/<id>/' notif-foreground.apns.template > /tmp/fg.apns`; RELAUNCH, `simctl push <UDID> com.greenthumbplantcare.debug /tmp/fg.apns`, screenshot after 1.5 s, `notif-still-dashboard.yaml -e PLANT=<name>` | VAL-NOTIF-011 |
+| 6 | `STEP=off`; RELAUNCH; `STEP=off-check`; `STEP=on-again` | VAL-NOTIF-009 |
+| 7 | `GET /api/push/fcm-subscription` with the account's session → `subscribed: false` | VAL-NOTIF-014 |
+| 8 | second account: fresh install, RELAUNCH (ru), `notif-create.yaml -e UI_LANG=ru`, `pbpaste`, `notif-enable.yaml -e UI_LANG=ru -e ANSWER=deny`; `notif-profile.yaml -e UI_LANG=ru -e STEP=note` | VAL-NOTIF-001 (ru), 004, 013 (ru, before the permission) |
+| 9 | fresh install, RELAUNCH (en), `STEP=prompt-deny` | VAL-NOTIF-007 |
+| 10 | fresh install, RELAUNCH (en), `STEP=prompt-allow -e HOUR=09:00` | VAL-NOTIF-005, 006 (Notification Time picker, Cancel keeps 09:00) |
+| 11 | delete both accounts (`DELETE /api/auth/account`, relogin 401) | cleanup |
+
+VAL-NOTIF-015 greps must skip `iosApp/build/` (SwiftPM checkouts of the Firebase SDK contain samples with
+`registerForRemoteNotifications` and `aps-environment`):
+`grep -rn registerForRemoteNotifications iosApp/GreenThumb shared/src/iosMain` and
+`find iosApp -path iosApp/build -prune -o -name '*.entitlements' -print | xargs grep -l aps-environment` both print
+nothing. In `PushTokens.ios.kt` the only `PushSubscriptions` match is the constructor parameter that the common
+signature requires; it is ignored (no call, no `/api/push/`).

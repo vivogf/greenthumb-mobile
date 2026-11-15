@@ -1,0 +1,60 @@
+# VAL-NOTIF-001 (body), 002 (system prompt), 003 (Allow → Dashboard), 004 (Don't Allow → denied text → Dashboard).
+# Continues after notif-create.yaml and the key capture (no launchApp). Fresh notification permission.
+# UI_LANG (-e, required): en | ru. ANSWER (-e, required): allow | deny.
+# The system alert follows the app language (Allow / Разрешить).
+appId: com.greenthumbplantcare.debug
+name: iOS notifications — enable screen (${UI_LANG}, ${ANSWER})
+---
+- assertTrue: ${(UI_LANG == 'en' || UI_LANG == 'ru') && (ANSWER == 'allow' || ANSWER == 'deny')}
+- scrollUntilVisible:
+    element:
+      text: "(I've Saved My Key — Continue|Я сохранил ключ — Продолжить)"
+    direction: DOWN
+- tapOn: "(I've Saved My Key — Continue|Я сохранил ключ — Продолжить)"
+- extendedWaitUntil:
+    visible: "(Enable reminders\\?|Включить напоминания\\?)"
+    timeout: 20000
+- runFlow:
+    when:
+      true: ${UI_LANG == 'en'}
+    commands:
+      - assertVisible: "Enable reminders\\?"
+      - assertVisible: "Test notifications already work on iPhone\\. Watering reminders on iOS will come in a later version\\."
+      - assertNotVisible: "We'll send a notification when your plants need water.*"
+- runFlow:
+    when:
+      true: ${UI_LANG == 'ru'}
+    commands:
+      - assertVisible: "Включить напоминания\\?"
+      - assertVisible: "Тестовые уведомления на iPhone уже работают\\. Напоминания о поливе на iOS появятся в следующей версии\\."
+      - assertNotVisible: "Пришлём уведомление, когда растениям нужен полив.*"
+- takeScreenshot: notif-enable-body-${UI_LANG}
+- tapOn: "(Turn on notifications|Включить уведомления)"
+- extendedWaitUntil:
+    visible: "(Allow|Разрешить)"
+    timeout: 10000
+- assertVisible: "(Don.t Allow|Не разрешать)"
+- takeScreenshot: notif-prompt-enable-screen-${UI_LANG}-${ANSWER}
+- runFlow:
+    when:
+      true: ${ANSWER == 'allow'}
+    commands:
+      - tapOn: "(Allow|Разрешить)"
+      - extendedWaitUntil:
+          visible: "(My Plants|Мои растения)"
+          timeout: 10000
+      - assertNotVisible: "(You will receive reminders.*|Вы будете получать напоминания.*)"
+      - takeScreenshot: notif-allow-dashboard-${UI_LANG}
+- runFlow:
+    when:
+      true: ${ANSWER == 'deny'}
+    commands:
+      - tapOn: "(Don.t Allow|Не разрешать)"
+      - extendedWaitUntil:
+          visible: "(Please enable notifications in your phone settings\\.|Включите уведомления в настройках телефона\\.)"
+          timeout: 10000
+      - takeScreenshot: notif-deny-enable-screen-${UI_LANG}
+      - tapOn: "OK"
+      - extendedWaitUntil:
+          visible: "(My Plants|Мои растения)"
+          timeout: 10000

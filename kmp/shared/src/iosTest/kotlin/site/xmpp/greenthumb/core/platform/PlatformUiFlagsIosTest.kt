@@ -28,4 +28,9 @@ class PlatformUiFlagsIosTest {
         assertTrue(platformUpdatesInAppStore)
         assertEquals("https://apps.apple.com/us/iphone/search?term=GreenThumb", platformStoreUrl)
     }
+
+    @Test
+    fun iosNotificationTextsSayRemindersComeLater() {
+        assertTrue(platformPushIsLocalOnly)
+    }
 }
