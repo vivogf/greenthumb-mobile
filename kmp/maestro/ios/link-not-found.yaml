@@ -1,0 +1,20 @@
+# VAL-LINK-009: a link to a plant that is not in the account shows the existing not-found state, and its
+# "Go Home" control returns to the Dashboard. No launchApp: run right after
+# `simctl openurl <UDID> greenthumbdebug://plant/999999999`.
+appId: com.greenthumbplantcare.debug
+name: iOS links — unknown plant id
+---
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible: "(Plant not found|Растение не найдено)"
+    timeout: 15000
+- takeScreenshot: link-unknown-id
+- tapOn: "(Go Home|На главную)"
+- extendedWaitUntil:
+    visible: "(My Plants|Мои растения)"
+    timeout: 10000
+- assertNotVisible: "(Plant not found|Растение не найдено)"

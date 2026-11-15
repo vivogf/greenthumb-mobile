@@ -297,3 +297,129 @@ and install `iosApp/build/DerivedData/Build/Products/Release-iphonesimulator/Gre
 
 `check-ios.sh` checks the built bundles (icon, launch colour, localizations, InfoPlist.strings, privacy manifest);
 `check-ios-selftest.sh` section 5b proves the InfoPlist.strings parity step (VAL-RELEASE-008).
+
+## Kill-switch flows (`kill-*.yaml`, m3-firebase-killswitch)
+
+The blocked state comes only from the Debug override file; never change Remote Config.
+`DATA=$(xcrun simctl get_app_container <UDID> <app id> data)`, override = `$DATA/Documents/debug_min_supported_build`.
+Relaunch after each change: `xcrun simctl launch --terminate-running-process <UDID> <app id>` (no flow has `launchApp`).
+Maestro `env:` defaults override `-e` values, so these flows have none: always pass every `-e` value.
+Remote Config evidence: stream `log stream --level debug --predicate 'subsystem CONTAINS "firebase" OR process CONTAINS "GreenThumb"'`
+during a launch with `-FIRDebugEnabled`, then look for `[I-RCN000050] config fetch completed. Error: nil StatusCode: 200`.
+Release fetches at most once an hour (Android parity), so use a fresh Release install for the fetch line.
+
+| # | Steps | Checks |
+|---|---|---|
+| 1 | Debug, no override, launch with `-FIRDebugEnabled`, `kill-not-blocked.yaml -e APP=com.greenthumbplantcare.debug -e SHOT=kill-real-value-debug` | VAL-KILL-001/002 |
+| 2 | Release fresh install, launch `com.greenthumbplantcare -FIRDebugEnabled`, `kill-not-blocked.yaml -e APP=com.greenthumbplantcare -e SHOT=kill-real-value-release` | VAL-KILL-003 |
+| 3 | signed in with a plant, override `11`, `kill-blocked.yaml -e UI_LANG=en` | VAL-KILL-004/006 |
+| 4 | `kill-store.yaml`, then `axe describe-ui --udid <UDID> \| grep -o 'apps\.apple\.com[^"]*'` | VAL-KILL-008 (Safari, App Store search) |
+| 5 | override `10`, then `5`: `kill-not-blocked.yaml -e APP=… -e SHOT=kill-equal-10` / `kill-below-5` | VAL-KILL-009 |
+| 6 | override removed: `kill-not-blocked.yaml -e APP=… -e SHOT=kill-unblocked` | VAL-KILL-010 |
+| 7 | `language-pick.yaml -e TO=ru` (no override), override `11`, `kill-blocked.yaml -e UI_LANG=ru` | VAL-KILL-005 |
+| 8 | Release, override `99`, `kill-not-blocked.yaml -e APP=com.greenthumbplantcare -e SHOT=kill-release-ignores-override` | VAL-KILL-013 |
+
+The fail-open cases (fetch error, no bridge, a fetch that never answers) are the iosTest `RemoteKillSwitchIosTest`.
+Without a fresh value (error, throw, 8 s deadline) the last activated value applies, like Android.
+
+## Crashlytics checks (`crashlytics-grep.sh`, m3-crashlytics)
+
+No Maestro flow: the checks are launches with arguments, the simulator log and file greps.
+Debug collection is off unless the launch has `-GTCrashlyticsCollection YES`; Release is always on.
+`-GTTestCrash swift|kotlin` crashes the Debug app 3 s after launch (Swift `fatalError`, or a Kotlin
+`IllegalStateException` thrown in a main-queue block). Both arguments are compiled out of Release;
+`check-ios.sh` checks their texts are in the Debug binary and absent from the Release binary.
+Log: stream with the predicate above during a `-FIRDebugEnabled` launch. Crash reports:
+`~/Library/Logs/DiagnosticReports/GreenThumb*.ips`.
+
+Crashlytics stores the collection setting, and the stored value decides at the next start. So the
+first Debug launch without the flag after a flagged launch still logs `Automatic data collection is
+enabled`; the launch after it logs `disabled`. A fresh install starts disabled (Info.plist
+`FirebaseCrashlyticsCollectionEnabled = NO` in Debug).
+
+Crashlytics writes exception names, reasons, frames and log lines **hex-encoded**, so a plain
+`grep` of its files never finds message text. `crashlytics-grep.sh` counts each pattern as plain
+text and as hex in the Crashlytics folders under the data container's `Library`, plus plain text in
+the `.ips` files after `--`. It prints counts only:
+
+```bash
+bash kmp/maestro/ios/crashlytics-grep.sh <UDID> com.greenthumbplantcare.debug \
+  -e IllegalStateException -e 'GT test crash (kotlin)' -e 'kfun:' -e site.xmpp.greenthumb   # VAL-CRASH-005
+bash kmp/maestro/ios/crashlytics-grep.sh <UDID> com.greenthumbplantcare.debug \
+  -f "$MD/test-accounts/<label>.key" -- <new .ips files>                                    # VAL-CRASH-011: total=0
+```
+
+| # | Steps | Checks |
+|---|---|---|
+| 1 | uninstall + install Debug; launch `-FIRDebugEnabled -GTTestCrash swift`; relaunch `-FIRDebugEnabled`, stream 60 s | VAL-CRASH-001: 0 `Completed report submission` |
+| 2 | launch `-FIRDebugEnabled -GTCrashlyticsCollection YES -GTTestCrash swift`; new `.ips` has `DebugTestCrash` frames | VAL-CRASH-002 |
+| 3 | relaunch `-FIRDebugEnabled -GTCrashlyticsCollection YES`, stream 60 s | VAL-CRASH-003: `Packaged report with id`, `Completed report submission` |
+| 4 | launch `… -GTTestCrash kotlin`; new `.ips` has `kotlin::TerminateWithUnhandledException`, `TerminateHandler`, `kfun:site.xmpp.greenthumb.ios.IosCrashHook` | VAL-CRASH-004 |
+| 5 | before relaunch: the VAL-CRASH-005 helper call above (hex counts > 0) | VAL-CRASH-005 |
+| 6 | relaunch with the flag, stream 60 s | VAL-CRASH-006 |
+| 7 | Release: launch `-GTTestCrash swift`, then `kotlin`; app alive after 20 s, no new `.ips` | VAL-CRASH-007 |
+| 8 | Release: launch `-FIRDebugEnabled` | VAL-CRASH-008: `Version 13.2.0`, `Automatic data collection is enabled` |
+| 9 | `bash kmp/scripts/check-ios.sh --release`: Release dSYM and the `Crashlytics upload-symbols` phase lines in its summary | VAL-CRASH-009/010 |
+
+## Notification flows (`notif-*.yaml`, m3-notifications)
+
+iOS has local notifications only (no paid Apple account, no APNs/FCM). The Profile switch is ON exactly when iOS
+allows notifications and the user has not turned it off in Profile (a local flag); nothing is subscribed on the
+server. A fresh notification permission = `simctl uninstall` + `install` (the Keychain survives, so a signed-in
+account signs in again by itself). The system alert follows the app language (Allow / Разрешить).
+FLOW = `maestro --udid <UDID> test --test-output-dir /tmp/<dir> --debug-output /tmp/<dir>/debug <flow> -e …`.
+RELAUNCH = `xcrun simctl launch --terminate-running-process <UDID> com.greenthumbplantcare.debug`
+(+ `-AppleLanguages '(ru)' -AppleLocale ru_RU` for Russian). No notif flow has `launchApp`.
+
+| Step | Flow / command | Covers |
+|---|---|---|
+| 1 | fresh install, RELAUNCH (en), `notif-create.yaml -e UI_LANG=en`, `pbpaste` the key (KEY-SAFE), `notif-enable.yaml -e UI_LANG=en -e ANSWER=allow` | VAL-NOTIF-001 (en), 002, 003 |
+| 2 | `notif-profile.yaml -e UI_LANG=en -e STEP=note`; RELAUNCH, `STEP=on` | VAL-NOTIF-013 (en, granted), 008 |
+| 3 | `STEP=test`, screenshot (`simctl io screenshot`) 5–7 s after the tap | VAL-NOTIF-010 (banner over the app) |
+| 4 | `STEP=on`, `axe tap --label "Send Test Notification"`, `axe tap --label OK`, `axe button home`; poll `axe describe-ui` for the "GreenThumb 💚" banner (it comes about 6 s after the tap, y ≈ 59–125 pt), `axe tap -x 201 -y 92` | VAL-NOTIF-012: the app opens where it was, no plant detail |
+| 5 | plant by API; `sed 's/PLANT_ID/<id>/' notif-foreground.apns.template > /tmp/fg.apns`; RELAUNCH, `simctl push <UDID> com.greenthumbplantcare.debug /tmp/fg.apns`, screenshot after 1.5 s, `notif-still-dashboard.yaml -e PLANT=<name>` | VAL-NOTIF-011 |
+| 6 | `STEP=off`; RELAUNCH; `STEP=off-check`; `STEP=on-again` | VAL-NOTIF-009 |
+| 7 | `GET /api/push/fcm-subscription` with the account's session → `subscribed: false` | VAL-NOTIF-014 |
+| 8 | second account: fresh install, RELAUNCH (ru), `notif-create.yaml -e UI_LANG=ru`, `pbpaste`, `notif-enable.yaml -e UI_LANG=ru -e ANSWER=deny`; `notif-profile.yaml -e UI_LANG=ru -e STEP=note` | VAL-NOTIF-001 (ru), 004, 013 (ru, before the permission) |
+| 9 | fresh install, RELAUNCH (en), `STEP=prompt-deny` | VAL-NOTIF-007 |
+| 10 | fresh install, RELAUNCH (en), `STEP=prompt-allow -e HOUR=09:00` | VAL-NOTIF-005, 006 (Notification Time picker, Cancel keeps 09:00) |
+| 11 | delete both accounts (`DELETE /api/auth/account`, relogin 401) | cleanup |
+
+VAL-NOTIF-015 greps must skip `iosApp/build/` (SwiftPM checkouts of the Firebase SDK contain samples with
+`registerForRemoteNotifications` and `aps-environment`):
+`grep -rn registerForRemoteNotifications iosApp/GreenThumb shared/src/iosMain` and
+`find iosApp -path iosApp/build -prune -o -name '*.entitlements' -print | xargs grep -l aps-environment` both print
+nothing. In `PushTokens.ios.kt` the only `PushSubscriptions` match is the constructor parameter that the common
+signature requires; it is ignored (no call, no `/api/push/`).
+
+## Link flows (`link-*.yaml`, `link-push.sh`, `*.apns`, m3-deep-links)
+
+A notification tap with `plant_id` (string or number) and a `greenthumbdebug://plant/<id>` link (Release:
+`greenthumb://`) open the plant through `IosLaunchLinks` and the common nav graph. The common rules apply:
+signed out → the link waits and opens after sign-in; unknown id → "Plant not found"; the kill-switch
+update screen stays; offline opens the cached plant; a link is used once. Anything else only opens the app.
+FLOW as above; P = the throwaway plant's id, NAME = its name. The first `openurl` to an app asks "Open in …?":
+the flows tap `Open` when Maestro sees it; for the Release app use `axe tap --label Open --udid <UDID>`.
+`link-push.sh <UDID> <payload> background|terminated|foreground [P] [APP]` prepares the state, pushes
+(a `.template` gets P for `PLANT_ID`) and taps the banner with AXe 1.5 s later. Payloads: `link-plant.apns.template`
+(string id), `link-plant-number.apns.template` (number id), `link-bad-1..5-*.apns` (M3-P2: no field, `""`, `"   "`,
+`true`, an object). Permission must be granted first (`notif-profile.yaml STEP=prompt-allow` after a fresh install).
+
+| # | Steps | Checks |
+|---|---|---|
+| 1 | signed out, terminate, `openurl …/plant/P`, `link-signed-out.yaml -e SHOT=link-signed-out-url`; `pbcopy` the key, `link-signin.yaml -e APP=com.greenthumbplantcare.debug -e PLANT=NAME -e SHOT=link-after-signin` | VAL-LINK-013, 014 |
+| 2 | on the Dashboard: `openurl …/plant/P`, `link-plant.yaml -e APP=… -e PLANT=NAME -e SHOT=link-url-warm` | VAL-LINK-006 |
+| 3 | relaunch to the Dashboard, `openurl …/plant/999999999`, `link-not-found.yaml` ("Go Home" pops one screen, so start on the Dashboard) | VAL-LINK-009 |
+| 4 | each M3-P1 URL, then `link-dashboard.yaml -e PLANT=NAME`; once cold with `…://unknown/1`; no new `GreenThumb*.ips` | VAL-LINK-010 |
+| 5 | terminate, `openurl …/plant/P`, `link-plant.yaml … SHOT=link-url-cold`; terminate, launch, `link-dashboard.yaml` | VAL-LINK-007, 008 |
+| 6 | launch `-GTBaseURL http://127.0.0.1:9`, `openurl …/plant/P`, `link-plant.yaml … SHOT=link-offline` | VAL-LINK-015 |
+| 7 | `link-push.sh … link-plant.apns.template background P`, then `terminated`, then `foreground`, each followed by `link-plant.yaml` | VAL-LINK-001, 004, 005 |
+| 8 | `link-push.sh … link-plant-number.apns.template background <digits>` (only for an all-digit id) | VAL-LINK-003 |
+| 9 | each `link-bad-*.apns` with `background`, then `link-dashboard.yaml` | VAL-LINK-011 |
+| 10 | sign out (`auth-signout.yaml`), `link-push.sh … background P`, `link-signed-out.yaml -e SHOT=link-signed-out-push` | VAL-LINK-012 |
+| 11 | override `11` (kill-switch flows), `openurl …/plant/P` → `kill-blocked.yaml -e UI_LANG=en`; `link-push.sh … background P` → `kill-blocked.yaml` | VAL-KILL-007 |
+| 12 | `plutil -extract CFBundleURLTypes json -o - <Debug|Release app>/Info.plist`; Release signed in: `openurl greenthumb://plant/P`, `link-plant.yaml -e APP=com.greenthumbplantcare …` | VAL-LINK-016, 017 |
+
+Revoked permission and the test notification: `notif-profile.yaml STEP=on`, `notif-revoke-settings.yaml`, AXe tap on
+the Settings switch (see the flow header), relaunch the app (it resumes on Profile), `axe tap --label "Send Test
+Notification"`: the error dialog says "Please enable notifications in Settings → GreenThumb → Notifications."

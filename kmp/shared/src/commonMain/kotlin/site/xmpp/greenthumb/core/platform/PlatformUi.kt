@@ -33,3 +33,16 @@ public expect val platformHasCamera: Boolean
  * advises not to take any instead.
  */
 public expect val platformBlocksScreenshots: Boolean
+
+/**
+ * The kill-switch update button says "Update in the App Store" instead of "Update in Google Play". True on iOS; the
+ * link itself is [platformStoreUrl].
+ */
+public expect val platformUpdatesInAppStore: Boolean
+
+/**
+ * Notifications are local only: the app can ask the permission and show a test notification, but the server sends
+ * no watering reminders to this platform yet. True on iOS (no APNs without the paid Apple account), where the
+ * enable-notifications text, the hints after turning the switch on or off, and a Profile note say so.
+ */
+public expect val platformPushIsLocalOnly: Boolean

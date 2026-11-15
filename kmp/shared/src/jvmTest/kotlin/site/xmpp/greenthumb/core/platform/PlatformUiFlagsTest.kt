@@ -1,6 +1,7 @@
 package site.xmpp.greenthumb.core.platform
 
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -13,5 +14,12 @@ class PlatformUiFlagsTest {
         assertFalse(platformKeepsFormActionsAboveKeyboard)
         assertTrue(platformHasCamera)
         assertTrue(platformBlocksScreenshots)
+        assertFalse(platformUpdatesInAppStore)
+        assertFalse(platformPushIsLocalOnly)
+    }
+
+    @Test
+    fun desktopUpdateButtonOpensGooglePlay() {
+        assertEquals("https://play.google.com/store/apps/details?id=com.greenthumbplantcare", platformStoreUrl)
     }
 }

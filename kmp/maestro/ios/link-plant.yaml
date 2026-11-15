@@ -1,0 +1,20 @@
+# VAL-LINK-001/003/004/005/006/007/015/017: a link or a notification tap shows the plant detail of PLANT.
+# No launchApp: run right after `link-push.sh` or `simctl openurl` (the first openurl to an app asks
+# "Open in …?"; this flow taps Open when it shows). PLANT (-e): the plant name; SHOT (-e): screenshot name;
+# APP (-e): com.greenthumbplantcare.debug | com.greenthumbplantcare. Flow `env:` defaults would override -e.
+appId: ${APP}
+name: iOS links — plant detail of ${PLANT}
+---
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_name"
+    timeout: 20000
+- assertVisible:
+    id: "plantDetail_name"
+    text: ".*${PLANT}.*"
+- takeScreenshot: ${SHOT}

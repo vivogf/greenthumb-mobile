@@ -1,0 +1,20 @@
+# VAL-KILL-002 / 003 / 009 / 010 / 013: the app is not blocked. No launchApp: launch it before the flow
+# (with or without an override file, Debug or Release). The flow waits for a normal start screen, then
+# watches 20 s for the update screen and fails if it shows. Both -e values are required (flow `env:`
+# defaults would override them): APP = com.greenthumbplantcare.debug | com.greenthumbplantcare; SHOT = screenshot name.
+appId: ${APP}
+name: iOS kill-switch — not blocked (${SHOT})
+---
+- extendedWaitUntil:
+    visible: "(My Plants|Мои растения|Your plants, organized|I Have a Key|У меня есть ключ)"
+    timeout: 30000
+# Expected to time out: the fetch deadline is 8 s, so a block would show within this window.
+- extendedWaitUntil:
+    visible: "(Update required|Обновите приложение)"
+    timeout: 20000
+    optional: true
+- assertNotVisible: "(Update required|Обновите приложение)"
+- assertNotVisible:
+    id: "updateRequired_openStore"
+- assertVisible: "(My Plants|Мои растения|Your plants, organized|I Have a Key|У меня есть ключ)"
+- takeScreenshot: ${SHOT}

@@ -1,7 +1,9 @@
 package site.xmpp.greenthumb.ios
 
+import site.xmpp.greenthumb.KillSwitchGate
 import site.xmpp.greenthumb.SessionGraph
 import site.xmpp.greenthumb.core.platform.Connectivity
+import site.xmpp.greenthumb.core.platform.PushTokens
 import site.xmpp.greenthumb.core.storage.AppSettings
 import site.xmpp.greenthumb.core.storage.LegacyHandoff
 import site.xmpp.greenthumb.core.storage.PlantDatabases
@@ -39,6 +41,19 @@ public object IosAppGraph {
     }
 
     public val connectivity: Connectivity by lazy { Connectivity(NO_CONTEXT) }
+
+    /**
+     * Local notifications only (architecture §8.3): permission, the Profile switch and the test notification.
+     * The common [SessionGraph] builds it; the iOS `PushTokens` ignores the network seam it is given (no APNs/FCM
+     * token in this version), so nothing is subscribed on the server.
+     */
+    public val push: PushTokens get() = sessionGraph.push
+
+    /**
+     * The process's kill-switch verdict: Remote Config through the Swift Firebase bridge, Debug override file
+     * (see the iOS `RemoteKillSwitch`).
+     */
+    public val killSwitch: KillSwitchGate get() = sessionGraph.killSwitch
 
     /** Read-only account data of the Home Screen widget (same DataStore and gate as the app). */
     public val widgetSource: PlantWidgetSource by lazy { AccountWidgetSource(sessionGraph.settings, plantGate) }

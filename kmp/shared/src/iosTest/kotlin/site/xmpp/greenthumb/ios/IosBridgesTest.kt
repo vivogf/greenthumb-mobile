@@ -22,6 +22,7 @@ class IosBridgesTest {
         }
         assertNull(value)
         assertNotNull(error)
+        assertEquals(0L, IosBridges.firebase.lastActivatedMinSupportedBuild())
     }
 
     @Test
@@ -48,6 +49,8 @@ class IosBridgesTest {
 
     private class FakeFirebase : IosFirebaseBridge {
         override fun fetchMinSupportedBuild(callback: (Long?, String?) -> Unit) = callback(42L, null)
+
+        override fun lastActivatedMinSupportedBuild(): Long = 42L
 
         override fun recordFatal(message: String, stack: String) = Unit
 

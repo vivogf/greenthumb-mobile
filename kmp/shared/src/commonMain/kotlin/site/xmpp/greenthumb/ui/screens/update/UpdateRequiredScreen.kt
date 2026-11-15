@@ -13,11 +13,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.stringResource
+import site.xmpp.greenthumb.core.platform.platformUpdatesInAppStore
 import site.xmpp.greenthumb.ui.components.PrimaryButton
 import site.xmpp.greenthumb.ui.components.gtButtonWidth
 import site.xmpp.greenthumb.ui.res.Res
 import site.xmpp.greenthumb.ui.res.updateRequired_body
+import site.xmpp.greenthumb.ui.res.updateRequired_openAppStore
 import site.xmpp.greenthumb.ui.res.updateRequired_openStore
 import site.xmpp.greenthumb.ui.res.updateRequired_title
 import site.xmpp.greenthumb.ui.theme.Spacing
@@ -30,9 +33,11 @@ import site.xmpp.greenthumb.ui.theme.Spacing
  * действие — «Обновить в Google Play» ([onOpenStore]; App() подставляет
  * OpenUrl со страницей пакета). Других действий нет: под блокировкой ни
  * сессия, ни данные не видны — обновление обязательное.
+ *
+ * [appStore] — iOS: the button says "Update in the App Store" (the store link is platformStoreUrl).
  */
 @Composable
-public fun UpdateRequiredScreen(onOpenStore: () -> Unit) {
+public fun UpdateRequiredScreen(onOpenStore: () -> Unit, appStore: Boolean = platformUpdatesInAppStore) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -53,6 +58,7 @@ public fun UpdateRequiredScreen(onOpenStore: () -> Unit) {
                     text = stringResource(Res.string.updateRequired_title),
                     style = MaterialTheme.typography.headlineSmall,
                     color = scheme.onSurface,
+                    modifier = Modifier.testTag("updateRequired_title"),
                 )
                 Text(
                     text = stringResource(Res.string.updateRequired_body),
@@ -61,9 +67,11 @@ public fun UpdateRequiredScreen(onOpenStore: () -> Unit) {
                 )
                 Spacer(modifier = Modifier.height(Spacing.sm))
                 PrimaryButton(
-                    text = stringResource(Res.string.updateRequired_openStore),
+                    text = stringResource(
+                        if (appStore) Res.string.updateRequired_openAppStore else Res.string.updateRequired_openStore,
+                    ),
                     onClick = onOpenStore,
-                    modifier = Modifier.gtButtonWidth(),
+                    modifier = Modifier.gtButtonWidth().testTag("updateRequired_openStore"),
                 )
             }
         }

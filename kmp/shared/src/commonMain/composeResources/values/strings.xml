@@ -12,6 +12,7 @@
     <string name="intro_skip">Skip</string>
     <string name="enableNotifications_title">Enable reminders?</string>
     <string name="enableNotifications_body">We'll send a notification when your plants need water. You can choose the time later in settings.</string>
+    <string name="enableNotifications_bodyLocalOnly">Test notifications already work on iPhone. Watering reminders on iOS will come in a later version.</string>
     <string name="enableNotifications_enable">Turn on notifications</string>
     <string name="enableNotifications_later">Maybe later</string>
     <string name="privacy_loginHint">No ads, analytics or visit logs. Your sign-in key stays with you — the server keeps only its fingerprint, which cannot rebuild the key. Crash reports are anonymous.</string>
@@ -321,6 +322,9 @@
     <string name="profile_notificationsEnabledHint">You will receive reminders when your plants need watering.</string>
     <string name="profile_notificationsDisabled">Notifications disabled</string>
     <string name="profile_notificationsDisabledHint">You will no longer receive watering reminders.</string>
+    <string name="profile_notificationsEnabledHintLocalOnly">Test notifications work. Watering reminders on iOS will come in a later version.</string>
+    <string name="profile_notificationsDisabledHintLocalOnly">GreenThumb will not show notifications on this iPhone.</string>
+    <string name="profile_iosPushNote">Watering reminders on iOS will come in a later version. For now, you can send a test notification.</string>
     <string name="profile_settingsSaved">Settings saved</string>
     <string name="profile_notificationTimeUpdated">Notification time updated successfully.</string>
     <string name="profile_keyRegenerated">Key regenerated</string>
@@ -415,6 +419,7 @@
     <string name="updateRequired_title">Update required</string>
     <string name="updateRequired_body">This version of GreenThumb is no longer supported. Update the app to continue caring for your plants.</string>
     <string name="updateRequired_openStore">Update in Google Play</string>
+    <string name="updateRequired_openAppStore">Update in the App Store</string>
     <!-- Stage 12 п.4: удаление аккаунта в приложении (Play-требование). В RN
          ключей нет (в RN удаление — email-путь docs/account-deletion.html) —
          KMP_ONLY_KEYS в scripts/i18n_check.py. -->

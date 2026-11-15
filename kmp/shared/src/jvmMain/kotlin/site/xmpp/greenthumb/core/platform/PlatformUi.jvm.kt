@@ -9,3 +9,7 @@ public actual val platformKeepsFormActionsAboveKeyboard: Boolean = false
 public actual val platformHasCamera: Boolean = true
 
 public actual val platformBlocksScreenshots: Boolean = true
+
+public actual val platformUpdatesInAppStore: Boolean = false
+
+public actual val platformPushIsLocalOnly: Boolean = false

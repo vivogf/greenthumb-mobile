@@ -243,6 +243,8 @@ KMP_ONLY_KEYS = {
     "updateRequired.title",
     "updateRequired.body",
     "updateRequired.openStore",
+    # iOS update button: the App Store instead of Google Play.
+    "updateRequired.openAppStore",
     # profile.deleteAccount + deleteAccount.* — Stage 12 п.4: удаление
     # аккаунта в приложении (Play-требование, VAL-REL-003). В RN нет — там
     # удаление email-путём (docs/account-deletion.html); KMP добавляет
@@ -413,6 +415,12 @@ KMP_ONLY_KEYS = {
     "addPlant.lastWateredChange",
     # iOS-only Cancel row of the Profile pickers (no system Back on iOS, architecture §11).
     "profile.pickerCancel",
+    # iOS notifications are local only (no APNs without the paid Apple account, architecture §11):
+    # honest texts on the enable screen, after turning the Profile switch on or off, and a Profile note.
+    "enableNotifications.bodyLocalOnly",
+    "profile.notificationsEnabledHintLocalOnly",
+    "profile.notificationsDisabledHintLocalOnly",
+    "profile.iosPushNote",
 }
 
 # KMP-only <plurals> (no RN key). Each must exist in both locales with the full CLDR set of

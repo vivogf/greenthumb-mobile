@@ -1,0 +1,46 @@
+# VAL-LINK-014: sign in by pasting the key in the SAME process that holds a waiting link (no stopApp or
+# launchApp), then the plant detail of PLANT opens. Before the flow: the app is on a signed-out entry screen
+# and `xcrun simctl pbcopy <UDID> < <label>.key` (the key never goes to inputText).
+# APP (-e): com.greenthumbplantcare.debug | com.greenthumbplantcare. SHOT (-e): screenshot name.
+# KEY-SAFE: no screenshot until the plant detail shows.
+appId: ${APP}
+name: iOS links — sign in, then the waiting link opens ${PLANT}
+---
+- runFlow:
+    when:
+      visible: "Your plants, organized"
+    commands:
+      - tapOn: "Skip"
+- extendedWaitUntil:
+    visible: "I Have a Key"
+    timeout: 10000
+- tapOn: "I Have a Key"
+- extendedWaitUntil:
+    visible: "Welcome Back"
+    timeout: 10000
+- retry:
+    maxRetries: 3
+    commands:
+      - longPressOn: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+      - extendedWaitUntil:
+          visible: "Paste"
+          timeout: 5000
+      - waitForAnimationToEnd
+      - tapOn: "Paste"
+      - runFlow:
+          when:
+            visible: "Allow Paste"
+          commands:
+            - tapOn: "Allow Paste"
+      - extendedWaitUntil:
+          notVisible: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+          timeout: 5000
+- tapOn: "Sign In"
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_name"
+    timeout: 30000
+- assertVisible:
+    id: "plantDetail_name"
+    text: ".*${PLANT}.*"
+- takeScreenshot: ${SHOT}

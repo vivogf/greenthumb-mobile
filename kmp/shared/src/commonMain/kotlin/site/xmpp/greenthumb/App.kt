@@ -21,6 +21,7 @@ import site.xmpp.greenthumb.core.platform.KillSwitchVerdict
 import site.xmpp.greenthumb.core.platform.OpenUrl
 import site.xmpp.greenthumb.core.platform.PushTokens
 import site.xmpp.greenthumb.core.platform.RemoteKillSwitch
+import site.xmpp.greenthumb.core.platform.platformStoreUrl
 import site.xmpp.greenthumb.core.platform.SyncAppNightMode
 import site.xmpp.greenthumb.core.platform.SyncWindowColors
 import site.xmpp.greenthumb.core.platform.appNightMode
@@ -239,7 +240,7 @@ fun App(
             // обычный старт.
             if (killSwitchVerdict is KillSwitchVerdict.Blocked) {
                 GtUpdateRequiredScreen(
-                    onOpenStore = { OpenUrl.open(PLAY_STORE_URL) },
+                    onOpenStore = { OpenUrl.open(platformStoreUrl) },
                 )
                 return@GreenThumbTheme
             }
@@ -441,12 +442,3 @@ fun App(
         }
     }
 }
-
-/**
- * Страница приложения в Google Play — кнопка блокирующего экрана kill-switch
- * (Stage 12 п.1, VAL-REL-001). https-ссылка (не market://): открывается и в
- * Play Store, и в браузере — на устройствах без Play Store приложения краша нет
- * ([OpenUrl] best-effort).
- */
-private const val PLAY_STORE_URL =
-    "https://play.google.com/store/apps/details?id=com.greenthumbplantcare"

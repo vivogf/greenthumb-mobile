@@ -1,0 +1,55 @@
+# VAL-NOTIF-001..004 setup: create an account in the app in the UI language and stop right after "Copy key".
+# Before the flow: a fresh install (uninstall + install also resets the notification permission) and a launch in
+# the language, no launchApp here so the arguments stay:
+#   xcrun simctl launch <UDID> com.greenthumbplantcare.debug -AppleLanguages '(en)' -AppleLocale en_US   (UI_LANG=en)
+#   xcrun simctl launch <UDID> com.greenthumbplantcare.debug -AppleLanguages '(ru)' -AppleLocale ru_RU   (UI_LANG=ru)
+# Then capture the key within 60 s: (umask 077; xcrun simctl pbpaste <UDID> > <label>.key).
+# UI_LANG (-e, required): en | ru. KEY-SAFE: no screenshot; the key is on screen from "Account Created!" on.
+appId: com.greenthumbplantcare.debug
+name: iOS notifications — create an account (${UI_LANG})
+---
+- assertTrue: ${UI_LANG == 'en' || UI_LANG == 'ru'}
+- extendedWaitUntil:
+    visible: "(Skip|Пропустить|Create New Account|Создать аккаунт)"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "(Skip|Пропустить)"
+    commands:
+      - tapOn: "(Skip|Пропустить)"
+- extendedWaitUntil:
+    visible: "(Create New Account|Создать аккаунт)"
+    timeout: 10000
+- tapOn: "(Create New Account|Создать аккаунт)"
+- extendedWaitUntil:
+    visible: "(How should we call you\\?|Как вас называть\\?)"
+    timeout: 10000
+- tapOn: "(How should we call you\\?|Как вас называть\\?)"
+- inputText: "Notif"
+# English: "Create Account" is the title (index 0) and the button (index 1). Russian: the title is
+# «Создание аккаунта», so «Создать аккаунт» is only the button.
+- runFlow:
+    when:
+      true: ${UI_LANG == 'en'}
+    commands:
+      - scrollUntilVisible:
+          element:
+            text: "Create Account"
+            index: 1
+          direction: DOWN
+      - tapOn:
+          text: "Create Account"
+          index: 1
+- runFlow:
+    when:
+      true: ${UI_LANG == 'ru'}
+    commands:
+      - scrollUntilVisible:
+          element:
+            text: "Создать аккаунт"
+          direction: DOWN
+      - tapOn: "Создать аккаунт"
+- extendedWaitUntil:
+    visible: "(Account Created!|Аккаунт создан!)"
+    timeout: 15000
+- tapOn: "(Copy key|Копировать ключ)"

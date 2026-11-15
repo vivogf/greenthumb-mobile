@@ -8,6 +8,12 @@ public interface IosFirebaseBridge {
     /** Remote Config `min_supported_build`; `null` value with an error text when the fetch failed. */
     public fun fetchMinSupportedBuild(callback: (Long?, String?) -> Unit)
 
+    /**
+     * The last activated Remote Config `min_supported_build` (default 0), read without a fetch.
+     * The kill-switch uses it when no fresh value arrives, like Android.
+     */
+    public fun lastActivatedMinSupportedBuild(): Long
+
     /** Records a fatal Kotlin exception in Crashlytics. Never pass the recovery key. */
     public fun recordFatal(message: String, stack: String)
 
@@ -46,6 +52,8 @@ public object IosBridges {
 private object MissingFirebaseBridge : IosFirebaseBridge {
     override fun fetchMinSupportedBuild(callback: (Long?, String?) -> Unit) =
         callback(null, "Firebase bridge is not installed")
+
+    override fun lastActivatedMinSupportedBuild(): Long = 0L
 
     override fun recordFatal(message: String, stack: String) = Unit
 

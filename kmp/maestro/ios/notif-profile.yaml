@@ -1,0 +1,151 @@
+# Profile notification switch on iOS (local notifications only, architecture §8.3, §11).
+# Start on any screen with the tab bar, signed in (no launchApp: launch with simctl first, with the language
+# arguments for UI_LANG=ru). The recovery key stays masked on Profile, so screenshots are key-safe.
+# UI_LANG (-e, required): en | ru. STEP (-e, required):
+#   prompt-allow  VAL-NOTIF-005/006: switch OFF → tap → system alert → Allow → ON, honest hint, "Send Test
+#                 Notification"; then the Notification Time picker opens and its Cancel row keeps HOUR (-e, e.g. 09:00)
+#   prompt-deny   VAL-NOTIF-007: switch OFF → tap → Don't Allow → denied text → OK → still OFF
+#   on            VAL-NOTIF-008: ON without a system alert
+#   off           VAL-NOTIF-009 first half: ON → tap → OFF (iOS hint), test row gone
+#   off-check     VAL-NOTIF-009 after relaunch: still OFF
+#   on-again      VAL-NOTIF-009 second tap: ON without a system alert
+#   test          VAL-NOTIF-010/012: tap "Send Test Notification" → "Test sent" (the banner comes 5 s after the tap)
+#   note          VAL-NOTIF-013: the iOS note profile_iosPushNote in the UI language
+appId: com.greenthumbplantcare.debug
+name: iOS notifications — Profile (${UI_LANG}, ${STEP})
+---
+- assertTrue: ${UI_LANG == 'en' || UI_LANG == 'ru'}
+- assertTrue: ${['prompt-allow', 'prompt-deny', 'on', 'off', 'off-check', 'on-again', 'test', 'note'].indexOf(STEP) >= 0}
+- extendedWaitUntil:
+    visible: "(Profile|Профиль)"
+    timeout: 30000
+- tapOn: "(Profile|Профиль)"
+- extendedWaitUntil:
+    visible: "(My Profile|Мой профиль)"
+    timeout: 20000
+# The switch state is read only after the permission check on the device; wait until the row settles.
+- extendedWaitUntil:
+    visible: "(Every day at .*|Каждый день в .*)"
+    timeout: 10000
+- waitForAnimationToEnd
+
+- runFlow:
+    when:
+      true: ${STEP == 'prompt-allow' || STEP == 'prompt-deny' || STEP == 'off-check'}
+    commands:
+      - assertNotVisible: "(Send Test Notification|Отправить тестовое уведомление)"
+- runFlow:
+    when:
+      true: ${STEP == 'prompt-allow' || STEP == 'prompt-deny'}
+    commands:
+      - tapOn: "(Watering Reminders|Напоминания о поливе)"
+      - extendedWaitUntil:
+          visible: "(Allow|Разрешить)"
+          timeout: 10000
+      - assertVisible: "(Don.t Allow|Не разрешать)"
+      - takeScreenshot: notif-prompt-profile-${STEP}
+- runFlow:
+    when:
+      true: ${STEP == 'prompt-allow'}
+    commands:
+      - tapOn: "(Allow|Разрешить)"
+      - extendedWaitUntil:
+          visible: "(Notifications enabled|Уведомления включены)"
+          timeout: 10000
+      - assertVisible: "(Test notifications work\\. Watering reminders on iOS will come in a later version\\.|Тестовые уведомления работают\\. Напоминания о поливе на iOS появятся в следующей версии\\.)"
+      - assertNotVisible: "(You will receive reminders when your plants need watering\\.|Вы будете получать напоминания о поливе\\.)"
+      - takeScreenshot: notif-allow-profile
+      - tapOn: "OK"
+      - assertVisible: "(Send Test Notification|Отправить тестовое уведомление)"
+      - assertVisible:
+          id: "profile_iosPushNote"
+      # VAL-NOTIF-006: the Notification Time picker opens, and its iOS-only Cancel row keeps the hour.
+      - tapOn: "(Every day at ${HOUR}|Каждый день в ${HOUR})"
+      - extendedWaitUntil:
+          visible:
+            id: "profile_timePicker_cancel"
+          timeout: 10000
+      - assertVisible: "(Notification Time|Время уведомлений)"
+      - takeScreenshot: notif-time-picker-open
+      - tapOn:
+          id: "profile_timePicker_cancel"
+      - assertNotVisible:
+          id: "profile_timePicker_cancel"
+      - assertNotVisible: "(Notification Time|Время уведомлений)"
+      - assertVisible: "(Every day at ${HOUR}|Каждый день в ${HOUR})"
+      - assertNotVisible: "(Settings saved|Настройки сохранены)"
+      - takeScreenshot: notif-time-picker-closed
+- runFlow:
+    when:
+      true: ${STEP == 'prompt-deny'}
+    commands:
+      - tapOn: "(Don.t Allow|Не разрешать)"
+      - extendedWaitUntil:
+          visible: "(Please enable notifications in your phone settings\\.|Включите уведомления в настройках телефона\\.)"
+          timeout: 10000
+      - takeScreenshot: notif-deny-profile
+      - tapOn: "OK"
+      - assertNotVisible: "(Send Test Notification|Отправить тестовое уведомление)"
+- runFlow:
+    when:
+      true: ${STEP == 'on' || STEP == 'off' || STEP == 'test'}
+    commands:
+      - assertVisible: "(Send Test Notification|Отправить тестовое уведомление)"
+      - assertNotVisible: "(Allow|Разрешить)"
+- runFlow:
+    when:
+      true: ${STEP == 'on'}
+    commands:
+      - takeScreenshot: notif-switch-after-relaunch
+- runFlow:
+    when:
+      true: ${STEP == 'off'}
+    commands:
+      - tapOn: "(Watering Reminders|Напоминания о поливе)"
+      - extendedWaitUntil:
+          visible: "(Notifications disabled|Уведомления отключены)"
+          timeout: 10000
+      - assertVisible: "(GreenThumb will not show notifications on this iPhone\\.|GreenThumb не будет показывать уведомления на этом iPhone\\.)"
+      - tapOn: "OK"
+      - assertNotVisible: "(Send Test Notification|Отправить тестовое уведомление)"
+- runFlow:
+    when:
+      true: ${STEP == 'off-check'}
+    commands:
+      - takeScreenshot: notif-switch-off-after-relaunch
+- runFlow:
+    when:
+      true: ${STEP == 'on-again'}
+    commands:
+      - assertNotVisible: "(Send Test Notification|Отправить тестовое уведомление)"
+      - tapOn: "(Watering Reminders|Напоминания о поливе)"
+      - extendedWaitUntil:
+          visible: "(Notifications enabled|Уведомления включены)"
+          timeout: 10000
+      - assertNotVisible: "(Allow|Разрешить)"
+      - tapOn: "OK"
+      - assertVisible: "(Send Test Notification|Отправить тестовое уведомление)"
+- runFlow:
+    when:
+      true: ${STEP == 'test'}
+    commands:
+      - tapOn: "(Send Test Notification|Отправить тестовое уведомление)"
+      - extendedWaitUntil:
+          visible: "(Test sent|Тест отправлен)"
+          timeout: 5000
+- runFlow:
+    when:
+      true: ${STEP == 'note' && UI_LANG == 'en'}
+    commands:
+      - assertVisible:
+          id: "profile_iosPushNote"
+          text: "Watering reminders on iOS will come in a later version\\. For now, you can send a test notification\\."
+      - takeScreenshot: notif-note-en
+- runFlow:
+    when:
+      true: ${STEP == 'note' && UI_LANG == 'ru'}
+    commands:
+      - assertVisible:
+          id: "profile_iosPushNote"
+          text: "Напоминания о поливе на iOS появятся в следующей версии\\. Пока можно отправить тестовое уведомление\\."
+      - takeScreenshot: notif-note-ru
