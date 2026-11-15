@@ -30,7 +30,12 @@
 #      LaunchBackground, CFBundleLocalizations [en, ru], InfoPlist.strings en/ru (как в 1b) и
 #      PrivacyInfo.xcprivacy (NSPrivacyTracking=false, причины UserDefaults/FileTimestamp/SystemBootTime/DiskSpace);
 #      тексты Debug-швов Crashlytics (GTTestCrash, GTCrashlyticsCollection) есть в Debug-бинаре.
-#   5. (--release) то же для Release; тексты Debug-швов в Release-бинаре отсутствуют, есть
+#      Виджет (architecture §7): PlugIns/GreenThumbWidget.appex с bundle id <app>.widget, App Group
+#      и схемой ссылок своей конфигурации (схема чужой конфигурации в бинаре отсутствует), без
+#      Kotlin-фреймворка (otool -L без Shared, nm -gU без kfun:/Kotlin).
+#   5. Swift-тесты виджета: xcodebuild test -scheme GreenThumbWidgetTests (декодирование схемы v1,
+#      таймлайн, рендеры ImageRenderer) на GT_IOS_SIM_UDID; нужен ** TEST SUCCEEDED ** и > 0 тестов.
+#   6. (--release) то же для Release; тексты Debug-швов в Release-бинаре отсутствуют, есть
 #      GreenThumb.app.dSYM, в логе сборки прошла фаза Crashlytics upload-symbols.
 #
 # Симулятор: iosTest идёт внутри загруженного GT_IOS_SIM_UDID (shared/build.gradle.kts:
@@ -429,6 +434,70 @@ check_crash_seams() {
   fi
   return "$failed"
 }
+# check_widget_appex <Debug|Release> <app> <app bundle id>: the embedded widget extension has its
+# configuration's bundle id, App Group and link scheme, and does not link the Kotlin framework.
+check_widget_appex() {
+  local config="$1" app="$2" app_id="$3" appex="$2/PlugIns/GreenThumbWidget.appex" bins=() f actual failed=0 own other n
+  if [ ! -d "$appex" ]; then
+    echo "  FAIL: no ${appex} (the app must embed the widget extension)"
+    return 1
+  fi
+  actual=$(plutil -extract CFBundleIdentifier raw -o - "$appex/Info.plist" 2>/dev/null)
+  if [ "$actual" = "${app_id}.widget" ]; then
+    echo "  widget CFBundleIdentifier=${actual}"
+  else
+    echo "  FAIL: widget CFBundleIdentifier=${actual:-<missing>}, expected ${app_id}.widget"
+    failed=1
+  fi
+  actual=$(plutil -extract GTAppGroup raw -o - "$appex/Info.plist" 2>/dev/null)
+  if [ "$actual" = "group.${app_id}" ]; then
+    echo "  widget Info.plist GTAppGroup=${actual}"
+  else
+    echo "  FAIL: widget Info.plist GTAppGroup=${actual:-<missing>}, expected group.${app_id}"
+    failed=1
+  fi
+  for f in CFBundleShortVersionString CFBundleVersion; do
+    if [ "$(plutil -extract "$f" raw -o - "$appex/Info.plist" 2>/dev/null)" != "$(plutil -extract "$f" raw -o - "$app/Info.plist" 2>/dev/null)" ]; then
+      echo "  FAIL: widget ${f} differs from the app"
+      failed=1
+    fi
+  done
+  # Simulator builds keep the entitlements plist in the executable's __TEXT,__entitlements section
+  # (codesign -d prints an empty dict there); device builds keep it in the signature.
+  if { codesign -d --entitlements - --xml "$appex" 2>/dev/null; grep -a -o "<string>group\.[^<]*</string>" "$appex/GreenThumbWidget"; } | grep -q -F "<string>group.${app_id}</string>"; then
+    echo "  widget entitlements App Group=group.${app_id}"
+  else
+    echo "  FAIL: widget entitlements lack group.${app_id}"
+    failed=1
+  fi
+  for f in "$appex/GreenThumbWidget" "$appex"/*.dylib; do
+    [ -f "$f" ] && bins+=("$f")
+  done
+  if [ "${#bins[@]}" -eq 0 ]; then
+    echo "  FAIL: no widget binary in ${appex}"
+    return 1
+  fi
+  if [ "$config" = "Debug" ]; then own="greenthumbdebug://plant/" other="greenthumb://"; else own="greenthumb://plant/" other="greenthumbdebug://"; fi
+  if grep -a -q -F "$own" "${bins[@]}" && ! grep -a -q -F "$other" "${bins[@]}"; then
+    echo "  widget binary has ${own} and no ${other}"
+  else
+    echo "  FAIL: widget binary must contain ${own} and not ${other}"
+    failed=1
+  fi
+  n=0
+  for f in "${bins[@]}"; do
+    otool -L "$f" | grep -q 'Shared' && n=$((n + 1))
+    nm -gU "$f" 2>/dev/null | grep -q -E 'kfun:|Kotlin' && n=$((n + 1))
+  done
+  if [ "$n" = "0" ]; then
+    echo "  widget does not link the Kotlin framework (otool -L, nm -gU: 0 hits in ${#bins[@]} file(s))"
+  else
+    echo "  FAIL: widget links the Kotlin framework (${n} hit(s) in otool -L / nm -gU)"
+    failed=1
+  fi
+  return "$failed"
+}
+
 # xcode_build <Debug|Release>: build, then check the built Info.plist.
 xcode_build() {
   local config="$1" plist xcent expected_id expected_name expected_scheme actual check key want failed=0
@@ -468,10 +537,34 @@ xcode_build() {
   fi
   check_release_bundle "iosApp/build/DerivedData/Build/Products/${config}-iphonesimulator/GreenThumb.app" || failed=1
   check_crash_seams "$config" "iosApp/build/DerivedData/Build/Products/${config}-iphonesimulator/GreenThumb.app" || failed=1
+  check_widget_appex "$config" "iosApp/build/DerivedData/Build/Products/${config}-iphonesimulator/GreenThumb.app" "$expected_id" || failed=1
   return "$failed"
 }
 
 xcode_debug() { xcode_build Debug; }
+
+# Swift tests of the widget extension (GreenThumbWidgetTests scheme; no Kotlin build).
+widget_tests() {
+  local log=iosApp/build/logs/xcodebuild-widget-tests.log executed rc
+  mkdir -p iosApp/build/logs
+  echo "== xcodebuild test -scheme GreenThumbWidgetTests → kmp/${log} =="
+  ( cd iosApp && xcodebuild test \
+      -project GreenThumb.xcodeproj \
+      -scheme GreenThumbWidgetTests \
+      -sdk iphonesimulator \
+      -destination "id=${GT_IOS_SIM_UDID}" \
+      -derivedDataPath build/DerivedData \
+      -clonedSourcePackagesDirPath build/SPM ) > "$log" 2>&1
+  rc=$?
+  grep -E '^Test Case .*(passed|failed)' "$log" | sed 's/^/  /'
+  executed=$(grep -E '^[[:space:]]*Executed [0-9]+ tests?' "$log" | tail -1 | sed -E 's/^[[:space:]]*Executed ([0-9]+).*/\1/')
+  if [ "$rc" -ne 0 ] || ! grep -q -F '** TEST SUCCEEDED **' "$log" || [ "${executed:-0}" -eq 0 ]; then
+    grep -E 'error:|\*\* TEST' "$log" | head -20
+    echo "FAIL: widget Swift tests (exit ${rc}, executed ${executed:-0})"
+    return 1
+  fi
+  echo "OK: widget Swift tests, ${executed} test(s), ** TEST SUCCEEDED **"
+}
 xcode_release() { xcode_build Release; }
 
 run_step "iOS grep rules (K1i, K6i)" ios_grep_rules
@@ -483,6 +576,7 @@ fi
 run_step "version parity (iosApp/project.yml = androidApp/build.gradle.kts)" version_parity
 run_step "gradle :shared:compileKotlinIosArm64 + :shared:iosSimulatorArm64Test" gradle_ios
 run_step "xcodegen + xcodebuild Debug (simulator)" xcode_debug
+run_step "xcodebuild test GreenThumbWidgetTests (Swift)" widget_tests
 if [ "$RELEASE" = "1" ]; then
   run_step "xcodegen + xcodebuild Release (simulator)" xcode_release
 fi

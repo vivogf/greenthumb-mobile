@@ -447,3 +447,29 @@ list, not on the search field) so the app refreshes.
 | 9 | `plant-delete.yaml -e PLANT=<that plant>`; grep its id in the file | VAL-WIDGET-010 |
 | 10 | `-f <keyfile>`; Profile → Sign Out → confirm (no relaunch); read; `-f <keyfile>` again | VAL-WIDGET-011, 014 |
 | 11 | sign in again, `auth-delete.yaml`; read | VAL-WIDGET-012 |
+
+## Home Screen widget checks (m4-widget-extension)
+
+The widget extension `GreenThumbWidget` reads only `widget-snapshot.json`. Its code checks run in
+`scripts/check-ios.sh` (bundle id, App Group, scheme, no Kotlin framework, `xcodebuild test -scheme
+GreenThumbWidgetTests`). On the Home Screen use AXe (Maestro cannot drive SpringBoard); the add-widget recipe and
+the tap points are in the mission library `user-testing.md` ("Add widget to Home Screen"). Account: API-created,
+6 plants overdue by different days (`POST /api/plants`, every 7 days, last watered 21–26 days ago), signed in with
+`auth-signin-plain.yaml` (do not keep `--test-output-dir` for it: Maestro's device log records the pasted key).
+
+| # | Steps | Checks |
+|---|---|---|
+| 1 | add the medium, then the small widget; screenshot | VAL-WIDGET-022 (title, `6`, most urgent), 024 (5 rows, one line each) |
+| 2 | `axe tap -x 150 -y 157` (2nd medium row); `link-plant.yaml -e PLANT=<2nd row> -e APP=com.greenthumbplantcare.debug` | VAL-WIDGET-025 |
+| 3 | Back; `link-dashboard.yaml`; Home; tap the same row again; `link-plant.yaml` | a second widget tap opens the plant again |
+| 4 | `simctl terminate`; tap a row; `link-plant.yaml`; Back; `link-dashboard.yaml` | cold start opens the plant once |
+| 5 | `axe tap -x 110 -y 370` (small) twice, `link-dashboard.yaml` after each | VAL-WIDGET-023 |
+| 6 | `widget-water.yaml -e PLANT=<most urgent>`; Home; screenshot | VAL-WIDGET-028 |
+| 7 | `simctl ui <UDID> appearance dark` / `light`; screenshot; 30×30 px luminance inside the widget | VAL-WIDGET-029 |
+| 8 | `POST /api/plants/water-all`; pull to refresh; Home; screenshot | VAL-WIDGET-026 |
+| 9 | `auth-signout.yaml`; Home; screenshot | VAL-WIDGET-027 ("GreenThumb", "Open the app", no rows) |
+
+VAL-LINK-018: grant the permission (`notif-profile.yaml -e UI_LANG=en -e STEP=prompt-allow -e HOUR=09:00`), then
+`link-push.sh <UDID> link-plant.apns.template background <id>` twice with `link-plant.yaml` after each, and once
+with `terminated`. `simctl push` gives each send a new request identifier (SpringBoard log line `Adding
+notification request XXXX-XXXX`), so the same-identifier rule is proven by `NotificationTapsIosTest`.

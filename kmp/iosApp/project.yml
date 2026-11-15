@@ -24,6 +24,10 @@ settings:
     ENTITLEMENTS_ALLOWED: YES
     # The Kotlin framework has no x86_64 simulator slice (only iosSimulatorArm64).
     EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64
+    # App and widget extension share one version, equal to Android versionName / versionCode in
+    # androidApp/build.gradle.kts (scripts/check-ios.sh fails on a mismatch).
+    MARKETING_VERSION: "0.8.2"
+    CURRENT_PROJECT_VERSION: "10"
 targets:
   GreenThumb:
     type: application
@@ -44,6 +48,8 @@ targets:
         product: FirebaseRemoteConfig
       - package: Firebase
         product: FirebaseCrashlytics
+      # Embeds GreenThumbWidget.appex in PlugIns/.
+      - target: GreenThumbWidget
     info:
       path: GreenThumb/Info.plist
       properties:
@@ -124,10 +130,6 @@ targets:
         basedOnDependencyAnalysis: false
     settings:
       base:
-        # Equal to Android versionName / versionCode in androidApp/build.gradle.kts
-        # (scripts/check-ios.sh fails on a mismatch).
-        MARKETING_VERSION: "0.8.2"
-        CURRENT_PROJECT_VERSION: "10"
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         FRAMEWORK_SEARCH_PATHS:
@@ -151,6 +153,57 @@ targets:
           GT_URL_SCHEME: greenthumb
           GT_CRASHLYTICS_COLLECTION: "YES"
           DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
+  # WidgetKit extension (architecture §7). Reads only widget-snapshot.json from the App Group and
+  # never links the Kotlin framework: no Shared dependency and no Gradle script here.
+  GreenThumbWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: GreenThumbWidget
+        excludes:
+          - Info.plist
+          - GreenThumbWidget.entitlements
+    info:
+      path: GreenThumbWidget/Info.plist
+      properties:
+        CFBundleDisplayName: GreenThumb
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Where the widget reads widget-snapshot.json (the app's Info.plist has the same key).
+        GTAppGroup: $(GT_APP_GROUP)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: GreenThumbWidget/GreenThumbWidget.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - $(GT_APP_GROUP)
+    settings:
+      base:
+        SKIP_INSTALL: YES
+        TARGETED_DEVICE_FAMILY: "1"
+      configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: com.greenthumbplantcare.debug.widget
+          GT_APP_GROUP: group.com.greenthumbplantcare.debug
+        Release:
+          PRODUCT_BUNDLE_IDENTIFIER: com.greenthumbplantcare.widget
+          GT_APP_GROUP: group.com.greenthumbplantcare
+          DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
+  # Unhosted Swift tests of the widget: they compile GreenThumbWidget/Shared (model, timeline, views)
+  # themselves; the @main widget file stays out. ImageRenderer needs iOS 16.
+  GreenThumbWidgetTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: GreenThumbWidgetTests
+      - path: GreenThumbWidget/Shared
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.greenthumbplantcare.widgettests
+        TARGETED_DEVICE_FAMILY: "1"
 schemes:
   GreenThumb:
     build:
@@ -160,3 +213,12 @@ schemes:
       config: Debug
     archive:
       config: Release
+  # xcodebuild test -scheme GreenThumbWidgetTests (scripts/check-ios.sh); builds no Kotlin.
+  GreenThumbWidgetTests:
+    build:
+      targets:
+        GreenThumbWidgetTests: [test]
+    test:
+      config: Debug
+      targets:
+        - GreenThumbWidgetTests
