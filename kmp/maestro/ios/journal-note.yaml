@@ -2,6 +2,7 @@
 #   ACTION  add     the "Add note" bar is hidden while the field is empty; type "Note iOS 1" and add it
 #           cancel  the delete dialog shows the note text, Cancel keeps the note
 #           delete  delete and confirm: the note goes away
+#   TODAY   today's date as the journal shows it: TODAY="$(date '+%b %-d')" (English UI)
 appId: com.greenthumbplantcare.debug
 name: iOS journal — note (${ACTION})
 ---
@@ -42,6 +43,7 @@ name: iOS journal — note (${ACTION})
           timeout: 15000
       - assertVisible: "Note iOS 1"
       - assertVisible: "Note"
+      - assertVisible: "${TODAY}"
       - takeScreenshot: journal-note-added
 - runFlow:
     when:

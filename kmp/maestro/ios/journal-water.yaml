@@ -1,5 +1,6 @@
 # VAL-JOURNAL-002/005: "Water Plant" adds a "Watered" entry with today's date to the journal of plant NAME; its
 # "Delete entry" asks first and says the watering date stays, Cancel keeps the entry. Start signed in, NAME due.
+# TODAY: today's date as the journal shows it, TODAY="$(date '+%b %-d')" (English UI).
 appId: com.greenthumbplantcare.debug
 name: iOS journal — watering entry
 ---
@@ -21,6 +22,7 @@ name: iOS journal — watering entry
     direction: DOWN
     centerElement: true
     timeout: 20000
+- assertVisible: "${TODAY}"
 - takeScreenshot: journal-watered
 - tapOn: "Delete entry"
 - extendedWaitUntil:

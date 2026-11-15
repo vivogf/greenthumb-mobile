@@ -136,10 +136,10 @@ Setup: a throwaway account through the API with plants `JournalFern` (last water
 
 | Step | Flow / command | Covers |
 |---|---|---|
-| 1 | `journal-note.yaml -e NAME=JournalFern -e ACTION=add`; events have a `note` "Note iOS 1" | VAL-JOURNAL-001 |
+| 1 | `journal-note.yaml -e NAME=JournalFern -e ACTION=add -e "TODAY=$(date '+%b %-d')"`; events have a `note` "Note iOS 1" | VAL-JOURNAL-001 |
 | 2 | `journal-note.yaml … -e ACTION=cancel`; the event is still there | VAL-JOURNAL-003 |
 | 3 | `journal-note.yaml … -e ACTION=delete`; no event with that text | VAL-JOURNAL-004 |
-| 4 | `journal-water.yaml -e NAME=JournalFern` | VAL-JOURNAL-002, 005 |
+| 4 | `journal-water.yaml -e NAME=JournalFern -e "TODAY=$(date '+%b %-d')"` | VAL-JOURNAL-002, 005 |
 | 5 | `$ simctl launch … -GTBaseURL http://127.0.0.1:9`, `journal-offline.yaml -e NAME=JournalFern`; no "Offline note" event | VAL-JOURNAL-006 |
 
 `journal-find.yaml -e NAME=<plant> -e TEXT=<regex> -e SHOT=<name>` scrolls to a journal entry (VAL-AI-009).

@@ -19,6 +19,10 @@ name: iOS smart camera — Russian (${STEP})
           visible:
             id: "smartcam_screen"
           timeout: 10000
+      - assertVisible:
+          id: "smartcam_close"
+      - assertVisible:
+          id: "smartcam_modes"
       - assertVisible: "Растение"
       - assertVisible: "Болезнь"
       - assertVisible: "Выбрать из галереи"
