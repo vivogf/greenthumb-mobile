@@ -391,3 +391,35 @@ VAL-NOTIF-015 greps must skip `iosApp/build/` (SwiftPM checkouts of the Firebase
 `find iosApp -path iosApp/build -prune -o -name '*.entitlements' -print | xargs grep -l aps-environment` both print
 nothing. In `PushTokens.ios.kt` the only `PushSubscriptions` match is the constructor parameter that the common
 signature requires; it is ignored (no call, no `/api/push/`).
+
+## Link flows (`link-*.yaml`, `link-push.sh`, `*.apns`, m3-deep-links)
+
+A notification tap with `plant_id` (string or number) and a `greenthumbdebug://plant/<id>` link (Release:
+`greenthumb://`) open the plant through `IosLaunchLinks` and the common nav graph. The common rules apply:
+signed out → the link waits and opens after sign-in; unknown id → "Plant not found"; the kill-switch
+update screen stays; offline opens the cached plant; a link is used once. Anything else only opens the app.
+FLOW as above; P = the throwaway plant's id, NAME = its name. The first `openurl` to an app asks "Open in …?":
+the flows tap `Open` when Maestro sees it; for the Release app use `axe tap --label Open --udid <UDID>`.
+`link-push.sh <UDID> <payload> background|terminated|foreground [P] [APP]` prepares the state, pushes
+(a `.template` gets P for `PLANT_ID`) and taps the banner with AXe 1.5 s later. Payloads: `link-plant.apns.template`
+(string id), `link-plant-number.apns.template` (number id), `link-bad-1..5-*.apns` (M3-P2: no field, `""`, `"   "`,
+`true`, an object). Permission must be granted first (`notif-profile.yaml STEP=prompt-allow` after a fresh install).
+
+| # | Steps | Checks |
+|---|---|---|
+| 1 | signed out, terminate, `openurl …/plant/P`, `link-signed-out.yaml -e SHOT=link-signed-out-url`; `pbcopy` the key, `link-signin.yaml -e APP=com.greenthumbplantcare.debug -e PLANT=NAME -e SHOT=link-after-signin` | VAL-LINK-013, 014 |
+| 2 | on the Dashboard: `openurl …/plant/P`, `link-plant.yaml -e APP=… -e PLANT=NAME -e SHOT=link-url-warm` | VAL-LINK-006 |
+| 3 | relaunch to the Dashboard, `openurl …/plant/999999999`, `link-not-found.yaml` ("Go Home" pops one screen, so start on the Dashboard) | VAL-LINK-009 |
+| 4 | each M3-P1 URL, then `link-dashboard.yaml -e PLANT=NAME`; once cold with `…://unknown/1`; no new `GreenThumb*.ips` | VAL-LINK-010 |
+| 5 | terminate, `openurl …/plant/P`, `link-plant.yaml … SHOT=link-url-cold`; terminate, launch, `link-dashboard.yaml` | VAL-LINK-007, 008 |
+| 6 | launch `-GTBaseURL http://127.0.0.1:9`, `openurl …/plant/P`, `link-plant.yaml … SHOT=link-offline` | VAL-LINK-015 |
+| 7 | `link-push.sh … link-plant.apns.template background P`, then `terminated`, then `foreground`, each followed by `link-plant.yaml` | VAL-LINK-001, 004, 005 |
+| 8 | `link-push.sh … link-plant-number.apns.template background <digits>` (only for an all-digit id) | VAL-LINK-003 |
+| 9 | each `link-bad-*.apns` with `background`, then `link-dashboard.yaml` | VAL-LINK-011 |
+| 10 | sign out (`auth-signout.yaml`), `link-push.sh … background P`, `link-signed-out.yaml -e SHOT=link-signed-out-push` | VAL-LINK-012 |
+| 11 | override `11` (kill-switch flows), `openurl …/plant/P` → `kill-blocked.yaml -e UI_LANG=en`; `link-push.sh … background P` → `kill-blocked.yaml` | VAL-KILL-007 |
+| 12 | `plutil -extract CFBundleURLTypes json -o - <Debug|Release app>/Info.plist`; Release signed in: `openurl greenthumb://plant/P`, `link-plant.yaml -e APP=com.greenthumbplantcare …` | VAL-LINK-016, 017 |
+
+Revoked permission and the test notification: `notif-profile.yaml STEP=on`, `notif-revoke-settings.yaml`, AXe tap on
+the Settings switch (see the flow header), relaunch the app (it resumes on Profile), `axe tap --label "Send Test
+Notification"`: the error dialog says "Please enable notifications in Settings → GreenThumb → Notifications."

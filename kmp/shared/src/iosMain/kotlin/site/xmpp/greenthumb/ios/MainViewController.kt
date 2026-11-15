@@ -30,12 +30,15 @@ public fun MainViewController(): UIViewController {
     val speciesIdentifier = ApiSpeciesIdentifier(session.api)
     val plantDiagnoser = ApiPlantDiagnoser(session.api)
     return ComposeUIViewController {
+        val launchPlantId = IosLaunchLinks.pendingPlantId
         App(
             session.manager,
             graph.connectivity,
             graph.plantGate,
             session.settings,
             graph.push,
+            launchPlantId = launchPlantId,
+            onLaunchPlantIdConsumed = { IosLaunchLinks.consume(launchPlantId) },
             killSwitch = graph.killSwitch,
             apiClient = session.client,
             speciesIdentifier = speciesIdentifier,

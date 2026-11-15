@@ -16,5 +16,21 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.rootViewController = MainViewControllerKt.MainViewController()
         window.makeKeyAndVisible()
         self.window = window
+        // Cold start from a link or a notification tap. The notification center may also deliver the
+        // same tap to NotificationDelegate; the second hand-over of the same id changes nothing.
+        openUrls(connectionOptions.urlContexts)
+        if let response = connectionOptions.notificationResponse {
+            NotificationDelegate.open(response)
+        }
+    }
+
+    func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        openUrls(URLContexts)
+    }
+
+    private func openUrls(_ contexts: Set<UIOpenURLContext>) {
+        for context in contexts {
+            IosLaunchLinks.shared.handleUrl(url: context.url.absoluteString)
+        }
     }
 }

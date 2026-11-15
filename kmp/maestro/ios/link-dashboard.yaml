@@ -1,0 +1,26 @@
+# VAL-LINK-008/010/011: the app is in front on the Dashboard and no plant detail opened (a link without a
+# usable plant id, or a relaunch after a used link). No launchApp: run right after the URL, the tap or the
+# launch. PLANT (-e): the account's plant name, visible on the Dashboard.
+appId: com.greenthumbplantcare.debug
+name: iOS links — still on the Dashboard
+---
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible: "(My Plants|Мои растения)"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: ".*${PLANT}.*"
+    timeout: 20000
+# A plant detail that opens late would show within these 3 s.
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_name"
+    timeout: 3000
+    optional: true
+- assertNotVisible:
+    id: "plantDetail_name"
+- assertVisible: "(My Plants|Мои растения)"

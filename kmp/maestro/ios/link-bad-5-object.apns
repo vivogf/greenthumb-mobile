@@ -1,0 +1,5 @@
+{
+  "Simulator Target Bundle": "com.greenthumbplantcare.debug",
+  "aps": { "alert": { "title": "GreenThumb link check", "body": "Water your plant" }, "sound": "default" },
+  "plant_id": {"id": 1}
+}

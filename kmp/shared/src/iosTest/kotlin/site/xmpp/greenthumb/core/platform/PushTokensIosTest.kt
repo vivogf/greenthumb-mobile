@@ -2,6 +2,7 @@ package site.xmpp.greenthumb.core.platform
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -135,10 +136,15 @@ class PushTokensIosTest {
     }
 
     @Test
-    fun testNotificationNeedsThePermission() = runTest {
-        val center = FakeCenter(NotificationAuthorization.Denied)
-        PushTokens(center, MemoryFlag()).sendLocalTestNotification()
-        assertTrue(center.scheduled.isEmpty())
+    fun testNotificationFailsVisiblyWithoutThePermission() = runTest {
+        // Revoked in iOS Settings while Profile is open: Profile must show its error, not "Test sent".
+        for (status in listOf(NotificationAuthorization.Denied, NotificationAuthorization.NotDetermined)) {
+            val center = FakeCenter(status)
+            val push = PushTokens(center, MemoryFlag(), deniedMessage = { "Turn notifications on" })
+            val error = assertFailsWith<IllegalStateException> { push.sendLocalTestNotification() }
+            assertEquals("Turn notifications on", error.message)
+            assertTrue(center.scheduled.isEmpty())
+        }
     }
 
     @Test
