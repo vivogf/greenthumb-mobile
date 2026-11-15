@@ -27,3 +27,9 @@ public expect val platformKeepsFormActionsAboveKeyboard: Boolean
  * gallery screen with the same modes. Desktop keeps its row (it opens the file dialog) and its viewfinder.
  */
 public expect val platformHasCamera: Boolean
+
+/**
+ * The recovery-key QR screen says screenshots are blocked there. False on iOS: no API blocks them, so the note
+ * advises not to take any instead.
+ */
+public expect val platformBlocksScreenshots: Boolean

@@ -12,5 +12,6 @@ class PlatformUiFlagsTest {
         assertFalse(platformPadsTabBarForHomeIndicator)
         assertFalse(platformKeepsFormActionsAboveKeyboard)
         assertTrue(platformHasCamera)
+        assertTrue(platformBlocksScreenshots)
     }
 }

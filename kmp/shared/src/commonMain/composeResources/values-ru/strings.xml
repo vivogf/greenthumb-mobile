@@ -451,6 +451,8 @@
     <string name="keyQr_hint">В коде только ваш ключ восстановления. Отсканируйте его, чтобы перенести ключ на другое устройство. Никому его не показывайте.</string>
     <string name="keyQr_imageDescription">QR-код с вашим ключом восстановления</string>
     <string name="keyQr_screenshotsBlocked">Снимки экрана на этом экране запрещены.</string>
+    <string name="keyQr_screenshotAdvice">Не делайте снимков этого экрана.</string>
+    <string name="keyQr_hiddenWhileCaptured">Код скрыт, пока экран записывается или транслируется.</string>
     <string name="species_choose">Выбрать вид</string>
     <string name="species_change">Сменить</string>
     <string name="species_clear">Убрать</string>

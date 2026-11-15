@@ -7,3 +7,5 @@ public actual val platformPadsTabBarForHomeIndicator: Boolean = true
 public actual val platformKeepsFormActionsAboveKeyboard: Boolean = true
 
 public actual val platformHasCamera: Boolean = false
+
+public actual val platformBlocksScreenshots: Boolean = false

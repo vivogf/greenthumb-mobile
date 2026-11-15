@@ -147,11 +147,14 @@ dependencies {
     add("kspIosSimulatorArm64", libs.roomCompiler)
 }
 
-// iOS unit tests run on the simulator named by GT_IOS_SIM_UDID (check-ios.sh sets it). Without
-// the variable the Kotlin plugin picks its own default simulator.
+// iOS unit tests run on the simulator named by GT_IOS_SIM_UDID (check-ios.sh sets it and boots it).
+// They run inside the booted simulator, not `simctl spawn --standalone`: a standalone process has no
+// Metal device, so CoreImage (the QR encoder and CIDetector in QrCodeIosTest) cannot create a context.
+// Without the variable the Kotlin plugin picks its own default simulator in standalone mode.
 tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest>().configureEach {
     providers.environmentVariable("GT_IOS_SIM_UDID").orNull?.takeIf { it.isNotBlank() }?.let { udid ->
         device.set(udid)
+        standalone.set(false)
     }
 }
 

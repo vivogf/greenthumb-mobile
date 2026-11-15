@@ -16,4 +16,9 @@ class PlatformUiFlagsIosTest {
     fun iosPhotoSheetsHaveNoCamera() {
         assertFalse(platformHasCamera)
     }
+
+    @Test
+    fun iosQrNoteAdvisesInsteadOfClaimingScreenshotsAreBlocked() {
+        assertFalse(platformBlocksScreenshots)
+    }
 }

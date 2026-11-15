@@ -177,6 +177,9 @@ KMP_ONLY_KEYS = {
     "keyQr.hint",
     "keyQr.imageDescription",
     "keyQr.screenshotsBlocked",
+    # iOS QR screen: advice instead of "blocked", notice while the screen is recorded (architecture §11).
+    "keyQr.screenshotAdvice",
+    "keyQr.hiddenWhileCaptured",
     "session.keyNotFoundTitle",
     "session.keyNotFoundBody",
     "session.keyNotFoundEnterKey",

@@ -441,6 +441,8 @@
     <string name="keyQr_hint">The code holds only your recovery key. Scan it to move the key to another device. Don't show it to anyone else.</string>
     <string name="keyQr_imageDescription">QR code with your recovery key</string>
     <string name="keyQr_screenshotsBlocked">Screenshots are blocked on this screen.</string>
+    <string name="keyQr_screenshotAdvice">Do not take screenshots of this code.</string>
+    <string name="keyQr_hiddenWhileCaptured">The code is hidden while the screen is being recorded or shared.</string>
     <string name="species_choose">Choose species</string>
     <string name="species_change">Change</string>
     <string name="species_clear">Remove</string>

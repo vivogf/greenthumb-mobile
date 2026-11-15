@@ -18,6 +18,9 @@ public actual fun SecureWindow() {
     }
 }
 
+@Composable
+public actual fun rememberScreenCaptured(): Boolean = false
+
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()

@@ -6,8 +6,8 @@
 #   bash scripts/check-ios.sh --grep-only   только iOS grep-правила (быстро, без gradle)
 #   bash scripts/check-ios.sh --release     полный гейт + сборка Release для симулятора
 #   GT_IOS_SIM_UDID=<udid> bash scripts/check-ios.sh
-#                                           iosTest и сборки на этом симуляторе (иначе — дефолт
-#                                           Kotlin-плагина и generic iOS Simulator)
+#                                           iosTest и сборки на этом симуляторе (обязателен для
+#                                           полного гейта; для --grep-only не нужен)
 #
 # Шаги (fail-fast: первый упавший шаг завершает прогон; в конце — сводка шагов):
 #   1. iOS grep rules
@@ -26,9 +26,10 @@
 #      bundle id конфигурации и версии из шага 2.
 #   5. (--release) то же для Release.
 #
-# Симулятор: Kotlin-плагин запускает тестовый бинарник через `simctl spawn --standalone`
-# на GT_IOS_SIM_UDID — симулятор не загружается (уже загруженный тоже подходит). Скрипт
-# сам симуляторы не загружает; xcodebuild build симулятор тоже не загружает.
+# Симулятор: iosTest идёт внутри загруженного GT_IOS_SIM_UDID (shared/build.gradle.kts:
+# standalone = false) — в `simctl spawn --standalone` нет Metal, и CoreImage (QR) не работает.
+# Поэтому скрипт загружает только этот симулятор (`simctl bootstatus -b`), если он выключен;
+# xcodebuild build симулятор не загружает.
 #
 # Движок грепов — как в check.sh: // -комментарии пропускаются (кроме `//` внутри строк),
 # блочные /* … */ — нет; тестовые исходники (src/*Test/, *Tests/) не сканируются.
@@ -183,9 +184,14 @@ gradle_ios() {
       return 1
     fi
     echo "iosTest simulator: ${GT_IOS_SIM_UDID}"
+    if ! xcrun simctl bootstatus "${GT_IOS_SIM_UDID}" -b > /dev/null; then
+      echo "FAIL: could not boot ${GT_IOS_SIM_UDID} for iosTest."
+      return 1
+    fi
     export GT_IOS_SIM_UDID
   else
-    echo "iosTest simulator: Kotlin plugin default (GT_IOS_SIM_UDID not set)"
+    echo "FAIL: set GT_IOS_SIM_UDID — iosTest runs inside a booted simulator (CoreImage needs Metal)."
+    return 1
   fi
   local tasks=(:shared:compileKotlinIosArm64 :shared:iosSimulatorArm64Test --rerun)
   echo "== gradle: ${tasks[*]} =="
