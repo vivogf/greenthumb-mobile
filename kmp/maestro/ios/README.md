@@ -211,8 +211,8 @@ preferences file in its data container, and iOS terminates the running app. READ
 `simctl spawn … defaults write com.greenthumbplantcare.debug …`: it writes a file outside the container that the
 app never reads (`defaults read` of that domain answers "Domain … not found"). The pane's first row (the device
 language, "Default") removes the app's key; the app then adopts the language iOS shows it (the first device
-language it has, else English). A launch with an `-AppleLanguages` argument skips that one case, so the argument
-never becomes the saved language.
+language it has, else English). A launch with an `-AppleLanguages` argument never saves the argument; if that launch
+is the first one after the Default row, the Default choice is lost and the saved language stays.
 
 The calendar's first weekday comes from the device (region and Settings → General → Language & Region → First Day
 of Week), not from the app language: GT-Mission-A has `AppleFirstWeekday = {gregorian = 2}`, so it starts on Monday
