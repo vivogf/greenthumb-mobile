@@ -28,7 +28,7 @@
 #   4. xcodegen generate + xcodebuild Debug (scripts/ios-build.sh); в собранном Info.plist —
 #      bundle id конфигурации и версии из шага 2; в собранном .app — иконка AppIcon, цвет
 #      LaunchBackground, CFBundleLocalizations [en, ru], InfoPlist.strings en/ru (как в 1b) и
-#      PrivacyInfo.xcprivacy (NSPrivacyTracking=false, причины UserDefaults/FileTimestamp/SystemBootTime).
+#      PrivacyInfo.xcprivacy (NSPrivacyTracking=false, причины UserDefaults/FileTimestamp/SystemBootTime/DiskSpace).
 #   5. (--release) то же для Release.
 #
 # Симулятор: iosTest идёт внутри загруженного GT_IOS_SIM_UDID (shared/build.gradle.kts:
@@ -311,11 +311,13 @@ infoplist_strings_parity() {
   return 1
 }
 
-# Required-reason API categories the app declares (architecture §11); a missing one fails the build check.
+# Required-reason API categories the app declares (architecture §11; DiskSpace because the bundled
+# SQLite links statfs/fstatfs); a missing one fails the build check.
 PRIVACY_REASONS=(
   "NSPrivacyAccessedAPICategoryUserDefaults=CA92.1"
   "NSPrivacyAccessedAPICategoryFileTimestamp=C617.1"
   "NSPrivacyAccessedAPICategorySystemBootTime=35F9.1"
+  "NSPrivacyAccessedAPICategoryDiskSpace=E174.1"
 )
 
 # check_release_bundle <app>: icon, launch colour, localizations, privacy manifest in the built app.

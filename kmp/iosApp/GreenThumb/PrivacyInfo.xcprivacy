@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  Required-reason APIs linked into the app (nm -u on the built binary):
+  Required-reason APIs (nm -u on the built binary and on the Shared framework archive):
   UserDefaults - NSUserDefaults (theme, language, window colours, Debug launch arguments);
   FileTimestamp - stat/fstat/lstat (SQLite, Skia, ICU, Kotlin runtime) on files in the app container and App Group;
-  SystemBootTime - mach_absolute_time (Skia DNG codec timing inside the app);
+  SystemBootTime - architecture §11; the framework archive references mach_absolute_time (Skia DNG
+    timing), which the linker currently strips, so the entry stays for elapsed-time use inside the app;
   DiskSpace - statfs/fstatfs (bundled SQLite, before it writes its database files).
 -->
 <plist version="1.0">
