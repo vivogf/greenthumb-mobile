@@ -1,7 +1,8 @@
 # VAL-AI-013: the iOS smart camera never mentions a camera. ✕ reads "Close" / «Закрыть» and a failed plant cover
 # download asks to choose another photo, in both languages. Start signed in with plant NAME whose cover the app
-# cannot load. No launchApp: launch first with `xcrun simctl launch <UDID> com.greenthumbplantcare.debug` (en) or
-# with `-AppleLanguages '(ru)' -AppleLocale ru_RU` (ru). After each step run `smartcam-wording-ax.sh` on the screen.
+# cannot load. No launchApp: launch first with `xcrun simctl launch <UDID> com.greenthumbplantcare.debug` plus
+# `-AppleLanguages '(en)' -AppleLocale en_US` (en) or `-AppleLanguages '(ru)' -AppleLocale ru_RU` (ru); the contract's
+# Profile → Language gives the same strings. After each step run `smartcam-wording-ax.sh` on the screen.
 #   LANG  en | ru
 #   STEP  start      Dashboard → Smart camera, ✕ shown; MODE=plant stops on «Растение», MODE=disease on «Болезнь»
 #         failure    plant NAME → cover → "Check for problems": the start screen with the new hint, no "Take a new one"
