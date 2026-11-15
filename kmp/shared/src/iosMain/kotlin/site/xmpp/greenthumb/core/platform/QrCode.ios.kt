@@ -43,7 +43,7 @@ public actual fun encodeQr(text: String): QrMatrix {
     filter.setValue(data, forKey = "inputMessage")
     filter.setValue("M", forKey = "inputCorrectionLevel")
     val output = checkNotNull(filter.outputImage) { "QR filter gave no image" }
-    // A software context: `CIContext()` is nil without a GPU (the Gradle iOS test runner), and the image is tiny.
+    // A software context: the image is tiny, and it does not depend on a Metal device being present.
     val context = CIContext(options = mapOf<Any?, Any?>(kCIContextUseSoftwareRenderer to true))
     val image = checkNotNull(context.createCGImage(output, output.extent)) { "QR image not rendered" }
     try {
