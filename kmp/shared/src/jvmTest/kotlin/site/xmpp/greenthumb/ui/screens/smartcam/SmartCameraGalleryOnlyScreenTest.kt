@@ -1,0 +1,191 @@
+package site.xmpp.greenthumb.ui.screens.smartcam
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import site.xmpp.greenthumb.core.network.DiagnosisCauseDto
+import site.xmpp.greenthumb.core.network.DiagnosisResponse
+import site.xmpp.greenthumb.core.network.SpeciesCandidateDto
+import site.xmpp.greenthumb.core.platform.AppEnvironment
+import site.xmpp.greenthumb.core.platform.PickResult
+import site.xmpp.greenthumb.core.platform.PickSource
+import site.xmpp.greenthumb.core.platform.paintedJpeg
+import site.xmpp.greenthumb.ui.screens.species.SpeciesIdentifier
+import site.xmpp.greenthumb.ui.theme.GreenThumbTheme
+
+/**
+ * The smart camera of a platform without an in-app camera (iOS, `galleryOnly`): modes, ✕ and one gallery
+ * action; no viewfinder, shutter, flash or "camera unavailable" card in either mode; the camera is never
+ * composed; a picked photo waits on the after-shot screen until its explicit send; a cancelled pick changes nothing.
+ */
+@OptIn(ExperimentalTestApi::class)
+class SmartCameraGalleryOnlyScreenTest {
+
+    private class Harness(var pickResult: PickResult = PickResult.Picked(paintedJpeg(400, 300))) {
+        var sends = 0
+        var closed = 0
+        var cameraComposed = 0
+        val picks = mutableListOf<PickSource>()
+        val identifier = SpeciesIdentifier { _, _ ->
+            sends++
+            listOf(SpeciesCandidateDto("Monstera deliciosa", listOf("Swiss cheese plant"), 0.83))
+        }
+        val diagnoser = StandaloneDiagnoser { _, _, _ ->
+            sends++
+            DiagnosisResponse(listOf(DiagnosisCauseDto("Overwatering", "high", "Wet soil.", "Water less.")), "Too much water.")
+        }
+    }
+
+    private fun ComposeUiTest.show(
+        h: Harness,
+        locale: String = "en",
+        mode: SmartCameraMode = SmartCameraMode.Plant,
+        plant: SmartCameraPlant? = null,
+    ) {
+        setContent {
+            AppEnvironment(customAppLocale = locale) {
+                GreenThumbTheme(darkTheme = false) {
+                    SmartCameraScreen(
+                        initialMode = mode,
+                        identifier = h.identifier,
+                        diagnoser = h.diagnoser,
+                        onClose = { h.closed++ },
+                        onAddToMine = {},
+                        pick = { source -> h.picks += source; h.pickResult },
+                        deleteCapture = {},
+                        camera = { _, _, modifier -> h.cameraComposed++; Box(modifier) },
+                        openSettings = {},
+                        plant = plant,
+                        galleryOnly = true,
+                    )
+                }
+            }
+        }
+        waitForIdle()
+    }
+
+    private fun ComposeUiTest.exists(tag: String) =
+        onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun ComposeUiTest.textExists(text: String) =
+        onAllNodes(hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun ComposeUiTest.textOf(tag: String): String {
+        fun read(node: androidx.compose.ui.semantics.SemanticsNode) =
+            node.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }.orEmpty()
+        val unmerged = onNode(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNode()
+        return read(unmerged).ifEmpty { read(onNode(hasTestTag(tag)).fetchSemanticsNode()) }
+    }
+
+    private fun ComposeUiTest.tap(tag: String) {
+        waitUntilAtLeastOneExists(hasTestTag(tag), TIMEOUT)
+        onNode(hasTestTag(tag), useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
+        waitForIdle()
+    }
+
+    private fun ComposeUiTest.assertNoCamera(locale: String) {
+        for (tag in CAMERA_TAGS) assertFalse(exists(tag), "$tag is not shown ($locale)")
+        val texts = if (locale == "ru") RU_CAMERA_TEXTS else EN_CAMERA_TEXTS
+        for (text in texts) assertFalse(textExists(text), "\"$text\" is not shown ($locale)")
+    }
+
+    private fun modesAndGallery(locale: String, plant: String, disease: String, gallery: String) = runDesktopComposeUiTest {
+        val h = Harness()
+        show(h, locale)
+        waitUntilAtLeastOneExists(hasTestTag("smartcam_screen"), TIMEOUT)
+        for (tag in listOf("smartcam_modes", "smartcam_mode_plant", "smartcam_mode_disease", "smartcam_close", "smartcam_gallery")) {
+            assertTrue(exists(tag), "$tag is shown")
+        }
+        assertEquals(plant, textOf("smartcam_mode_plant"))
+        assertEquals(disease, textOf("smartcam_mode_disease"))
+        assertEquals(gallery, textOf("smartcam_gallery"))
+        assertNoCamera(locale)
+        tap("smartcam_mode_disease")
+        assertTrue(exists("smartcam_gallery"), "the gallery action stays in the disease mode")
+        assertEquals(gallery, textOf("smartcam_gallery"))
+        assertNoCamera(locale)
+        assertEquals(0, h.cameraComposed, "the camera is never composed")
+        assertEquals(0, h.sends)
+    }
+
+    @Test
+    fun en_modesAndGalleryWithoutCamera() = modesAndGallery("en", "Plant", "Problem", "Choose from gallery")
+
+    @Test
+    fun ru_modesAndGalleryWithoutCamera() = modesAndGallery("ru", "Растение", "Болезнь", "Выбрать из галереи")
+
+    @Test
+    fun galleryPickWaitsForTheExplicitSendInEachMode() = runDesktopComposeUiTest {
+        val h = Harness()
+        show(h)
+        tap("smartcam_gallery")
+        waitUntilAtLeastOneExists(hasTestTag("smartcam_aftershot"), TIMEOUT)
+        assertEquals(listOf(PickSource.Gallery), h.picks)
+        assertEquals("Identify species", textOf("smartcam_send"))
+        assertEquals(0, h.sends, "nothing is sent before the tap")
+        tap("smartcam_reshoot")
+        waitUntilAtLeastOneExists(hasTestTag("smartcam_gallery"), TIMEOUT)
+        tap("smartcam_mode_disease")
+        tap("smartcam_gallery")
+        waitUntilAtLeastOneExists(hasTestTag("smartcam_aftershot"), TIMEOUT)
+        assertEquals("Check the plant", textOf("smartcam_send"))
+        assertTrue(exists("smartcam_note"), "the disease mode asks what worries the user")
+        assertEquals(0, h.sends)
+        tap("smartcam_send")
+        waitUntilAtLeastOneExists(hasTestTag("diagnosis_result"), TIMEOUT)
+        assertEquals(1, h.sends)
+        assertEquals(0, h.cameraComposed)
+    }
+
+    @Test
+    fun cancelledPickStaysOnTheGalleryScreen() = runDesktopComposeUiTest {
+        val h = Harness(pickResult = PickResult.Cancelled)
+        show(h)
+        tap("smartcam_gallery")
+        assertEquals(listOf(PickSource.Gallery), h.picks)
+        assertTrue(exists("smartcam_screen") && exists("smartcam_modes"))
+        assertFalse(exists("smartcam_aftershot"))
+        assertTrue(exists("smartcam_gallery"))
+        assertEquals(0, h.sends)
+    }
+
+    @Test
+    fun plantCheckShowsTheChipInTheDiseaseMode() = runDesktopComposeUiTest {
+        val h = Harness()
+        show(h, mode = SmartCameraMode.Disease, plant = SmartCameraPlant("p1", "AiFern", ""))
+        waitUntilAtLeastOneExists(hasTestTag("smartcam_plantChip"), TIMEOUT)
+        assertEquals("AiFern", textOf("smartcam_plantChipName"))
+        assertTrue(exists("smartcam_gallery"))
+        assertNoCamera("en")
+    }
+
+    @Test
+    fun closeLeavesTheScreen() = runDesktopComposeUiTest {
+        val h = Harness()
+        show(h)
+        tap("smartcam_close")
+        assertEquals(1, h.closed)
+    }
+
+    private companion object {
+        const val TIMEOUT = 10_000L
+        val CAMERA_TAGS = listOf(
+            "smartcam_shutter", "smartcam_flash", "smartcam_preview", "smartcam_viewfinder", "smartcam_zoomLabel",
+            "smartcam_cameraMessage", "smartcam_systemCamera", "smartcam_openSettings", "smartcam_fallbackGallery",
+        )
+        val EN_CAMERA_TEXTS = listOf("Photograph the plant", "Photograph the sick spot", "The camera did not start", "No access to the camera")
+        val RU_CAMERA_TEXTS = listOf("Снять растение", "Снять больное место", "Камера не запустилась", "Нет доступа к камере")
+    }
+}

@@ -13,6 +13,7 @@ import platform.PhotosUI.PHPickerViewControllerDelegateProtocol
 import platform.UIKit.UIAdaptivePresentationControllerDelegateProtocol
 import platform.UIKit.UIPresentationController
 import platform.UIKit.presentationController
+import platform.Foundation.NSLog
 import platform.darwin.NSObject
 import site.xmpp.greenthumb.ios.IosViewControllerHolder
 
@@ -26,7 +27,9 @@ internal object IosGalleryPicker {
 
     suspend fun pick(): PickResult = withContext(Dispatchers.Main) {
         val top = IosViewControllerHolder.topViewController()
-        if (active != null || top == null) return@withContext PickResult.Cancelled
+        if (refusePickerPresent(pickerOpen = active != null, hasTopViewController = top != null) || top == null) {
+            return@withContext PickResult.Cancelled
+        }
         suspendCancellableCoroutine<PickResult> { continuation ->
             val picker = PHPickerViewController(
                 configuration = PHPickerConfiguration().apply {
@@ -53,6 +56,25 @@ internal object IosGalleryPicker {
             top.presentViewController(picker, animated = true, completion = null)
         }
     }
+}
+
+/**
+ * True when the picker cannot be presented now; the pick then returns Cancelled, like a user cancel. The debug line
+ * tells a present failure apart from a real cancel in the device log. The lines are constant text: NSLog reads its
+ * first argument as a format string.
+ */
+internal fun refusePickerPresent(
+    pickerOpen: Boolean,
+    hasTopViewController: Boolean,
+    log: (String) -> Unit = { NSLog(it) },
+): Boolean {
+    val line = when {
+        pickerOpen -> "IosGalleryPicker: a picker is already open, the pick returns Cancelled"
+        !hasTopViewController -> "IosGalleryPicker: no view controller to present the picker on, the pick returns Cancelled"
+        else -> return false
+    }
+    log(line)
+    return true
 }
 
 private class PickerSession(

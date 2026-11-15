@@ -22,7 +22,8 @@ public expect val platformPadsTabBarForHomeIndicator: Boolean
 public expect val platformKeepsFormActionsAboveKeyboard: Boolean
 
 /**
- * The photo sheets (Add Plant photo, plant cover, photo diary) offer a camera row. False on iOS: photos
- * come from the gallery only there. Desktop keeps its row, which opens the file dialog.
+ * The photo sheets (Add Plant photo, plant cover, photo diary) offer a camera row, and the smart camera opens
+ * on a live viewfinder. False on iOS: photos come from the gallery only there, and the smart camera starts on a
+ * gallery screen with the same modes. Desktop keeps its row (it opens the file dialog) and its viewfinder.
  */
 public expect val platformHasCamera: Boolean

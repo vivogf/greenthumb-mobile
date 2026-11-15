@@ -70,6 +70,7 @@ import site.xmpp.greenthumb.core.platform.deleteCaptureFile
 import site.xmpp.greenthumb.core.platform.deleteStaleCaptures
 import site.xmpp.greenthumb.core.platform.openAppSettings
 import site.xmpp.greenthumb.core.platform.pickImageKeepingCapture
+import site.xmpp.greenthumb.core.platform.platformHasCamera
 import site.xmpp.greenthumb.ui.components.GtAlertDialog
 import site.xmpp.greenthumb.ui.components.GtCard
 import site.xmpp.greenthumb.ui.components.GtChevronDirection
@@ -189,6 +190,9 @@ public typealias SmartCameraView = @Composable (CameraShutter, (CameraStatus) ->
  * From a plant («Что с растением?», «Проверить на болезни») [plant] puts that plant's chip on top of «Болезнь»:
  * the check goes through [plantDiagnoser] and its result is saved to that plant's journal directly. [initialPhoto]
  * (the plant cover) starts on the after-shot screen instead of the viewfinder.
+ *
+ * [galleryOnly] (no in-app camera, iOS) replaces the viewfinder with [GalleryOnlyStart]: the same modes and chip with
+ * a gallery button, and [camera] is never composed. The after-shot and result screens are the same.
  */
 @Composable
 public fun SmartCameraScreen(
@@ -207,6 +211,7 @@ public fun SmartCameraScreen(
     plant: SmartCameraPlant? = null,
     plantDiagnoser: PlantDiagnoser? = null,
     initialPhoto: (suspend () -> ByteArray)? = null,
+    galleryOnly: Boolean = !platformHasCamera,
 ) {
     val catalog = rememberSpeciesCatalog()
     val currentCatalog by rememberUpdatedState(catalog)
@@ -243,13 +248,17 @@ public fun SmartCameraScreen(
         onAddToMine = onAddToMine,
         myPlants = myPlants,
         viewfinder = {
-            Viewfinder(
-                controller = controller,
-                shutter = shutter,
-                camera = camera,
-                onClose = onClose,
-                openSettings = openSettings,
-            )
+            if (galleryOnly) {
+                GalleryOnlyStart(controller = controller, onClose = onClose)
+            } else {
+                Viewfinder(
+                    controller = controller,
+                    shutter = shutter,
+                    camera = camera,
+                    onClose = onClose,
+                    openSettings = openSettings,
+                )
+            }
         },
     )
 }
@@ -476,7 +485,7 @@ private fun ZoomLabel(label: String, onReset: () -> Unit, modifier: Modifier = M
 
 /** A round 48 dp control on the dark viewfinder. */
 @Composable
-private fun ChromeButton(
+internal fun ChromeButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -527,24 +536,30 @@ private fun AimingFrame(mode: SmartCameraMode, photoLoadFailed: Boolean) {
                 .border(Sizes.cameraRing, CameraChrome.frame, RoundedCornerShape(Radii.xl))
                 .testTag("smartcam_frame"),
         )
-        Text(
-            text = stringResource(
-                when {
-                    photoLoadFailed -> Res.string.diagnosis_photoLoadFailed
-                    mode == SmartCameraMode.Plant -> Res.string.smartcam_hintPlant
-                    else -> Res.string.smartcam_hintDisease
-                },
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-            color = CameraChrome.content,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .clip(RoundedCornerShape(Radii.md))
-                .background(CameraChrome.scrim)
-                .padding(horizontal = Spacing.sm, vertical = Spacing.xxs)
-                .testTag(if (photoLoadFailed) "smartcam_photoLoadError" else "smartcam_hint"),
-        )
+        ModeHint(mode, photoLoadFailed)
     }
+}
+
+/** The hint of the mode on the dark camera screen, or the message after a failed plant cover download. */
+@Composable
+internal fun ModeHint(mode: SmartCameraMode, photoLoadFailed: Boolean) {
+    Text(
+        text = stringResource(
+            when {
+                photoLoadFailed -> Res.string.diagnosis_photoLoadFailed
+                mode == SmartCameraMode.Plant -> Res.string.smartcam_hintPlant
+                else -> Res.string.smartcam_hintDisease
+            },
+        ),
+        style = MaterialTheme.typography.bodyMedium,
+        color = CameraChrome.content,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .clip(RoundedCornerShape(Radii.md))
+            .background(CameraChrome.scrim)
+            .padding(horizontal = Spacing.sm, vertical = Spacing.xxs)
+            .testTag(if (photoLoadFailed) "smartcam_photoLoadError" else "smartcam_hint"),
+    )
 }
 
 /**
@@ -552,7 +567,7 @@ private fun AimingFrame(mode: SmartCameraMode, photoLoadFailed: Boolean) {
  * the check into a plant-less one. A long name ends with «…» so the chip never pushes ✕ or the flash away.
  */
 @Composable
-private fun PlantChip(plant: SmartCameraPlant, onClear: () -> Unit, onCamera: Boolean = true) {
+internal fun PlantChip(plant: SmartCameraPlant, onClear: () -> Unit, onCamera: Boolean = true) {
     val pill = RoundedCornerShape(Radii.xl)
     val scheme = MaterialTheme.colorScheme
     val fill = if (onCamera) CameraChrome.scrim else scheme.surfaceVariant
@@ -598,7 +613,7 @@ private fun PlantChip(plant: SmartCameraPlant, onClear: () -> Unit, onCamera: Bo
 
 /** «Растение · Болезнь» on the viewfinder; a horizontal swipe on the preview switches it too. */
 @Composable
-private fun ModeSelector(selected: SmartCameraMode, onSelect: (SmartCameraMode) -> Unit) {
+internal fun ModeSelector(selected: SmartCameraMode, onSelect: (SmartCameraMode) -> Unit) {
     val pill = RoundedCornerShape(Radii.xl)
     Row(
         modifier = Modifier
