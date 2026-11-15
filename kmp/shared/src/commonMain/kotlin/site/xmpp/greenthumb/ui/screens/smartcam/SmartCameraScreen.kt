@@ -108,6 +108,7 @@ import site.xmpp.greenthumb.ui.res.smartcam_addToMine
 import site.xmpp.greenthumb.ui.res.smartcam_backToPhoto
 import site.xmpp.greenthumb.ui.res.smartcam_cameraDenied
 import site.xmpp.greenthumb.ui.res.smartcam_cameraUnavailable
+import site.xmpp.greenthumb.ui.res.smartcam_chooseAnother
 import site.xmpp.greenthumb.ui.res.smartcam_choosePhoto
 import site.xmpp.greenthumb.ui.res.smartcam_chosenPlant
 import site.xmpp.greenthumb.ui.res.smartcam_close
@@ -192,7 +193,8 @@ public typealias SmartCameraView = @Composable (CameraShutter, (CameraStatus) ->
  * (the plant cover) starts on the after-shot screen instead of the viewfinder.
  *
  * [galleryOnly] (no in-app camera, iOS) replaces the viewfinder with [GalleryOnlyStart]: the same modes and chip with
- * a gallery button, and [camera] is never composed. The after-shot and result screens are the same.
+ * a gallery button, and [camera] is never composed. The after-shot and result screens are the same, except that
+ * «Переснять» and «Снять ещё раз» read «Выбрать другое фото».
  */
 @Composable
 public fun SmartCameraScreen(
@@ -247,6 +249,7 @@ public fun SmartCameraScreen(
         onClose = onClose,
         onAddToMine = onAddToMine,
         myPlants = myPlants,
+        galleryOnly = galleryOnly,
         viewfinder = {
             if (galleryOnly) {
                 GalleryOnlyStart(controller = controller, onClose = onClose)
@@ -269,6 +272,7 @@ internal fun SmartCameraContent(
     onClose: () -> Unit,
     onAddToMine: (AddPlantDraft) -> Unit,
     myPlants: List<SmartCameraPlant> = emptyList(),
+    galleryOnly: Boolean = !platformHasCamera,
     viewfinder: @Composable () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
@@ -277,8 +281,8 @@ internal fun SmartCameraContent(
         // The camera is in composition only on the viewfinder, so it is released as soon as a photo is shown.
         SmartCameraPhase.Viewfinder -> viewfinder()
         SmartCameraPhase.Captured, SmartCameraPhase.PhotoLoading ->
-            AfterShot(controller, onClose, onSend = { controller.send(scope, language) })
-        else -> ResultContent(controller, onClose, onAddToMine, myPlants)
+            AfterShot(controller, onClose, galleryOnly, onSend = { controller.send(scope, language) })
+        else -> ResultContent(controller, onClose, onAddToMine, myPlants, galleryOnly)
     }
 
     if (controller.plantPickerOpen) {
@@ -755,7 +759,7 @@ private fun CameraBlocked(
  * plant cover is loading, the button waits.
  */
 @Composable
-private fun AfterShot(controller: SmartCameraController, onClose: () -> Unit, onSend: () -> Unit) {
+private fun AfterShot(controller: SmartCameraController, onClose: () -> Unit, galleryOnly: Boolean, onSend: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val plant = controller.mode == SmartCameraMode.Plant
     val loadingPhoto = controller.phase == SmartCameraPhase.PhotoLoading
@@ -821,7 +825,7 @@ private fun AfterShot(controller: SmartCameraController, onClose: () -> Unit, on
             modifier = Modifier.testTag("smartcam_sendNote"),
         )
         SecondaryButton(
-            text = stringResource(Res.string.smartcam_reshoot),
+            text = stringResource(if (galleryOnly) Res.string.smartcam_chooseAnother else Res.string.smartcam_reshoot),
             onClick = controller::retake,
             enabled = !loadingPhoto,
             modifier = Modifier.gtButtonWidth().testTag("smartcam_reshoot"),
@@ -871,9 +875,12 @@ private fun ResultContent(
     onClose: () -> Unit,
     onAddToMine: (AddPlantDraft) -> Unit,
     myPlants: List<SmartCameraPlant>,
+    galleryOnly: Boolean,
 ) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
+    // Without a camera the next photo comes from the gallery too, so "Take another" would not be honest.
+    val anotherPhoto = stringResource(if (galleryOnly) Res.string.smartcam_chooseAnother else Res.string.smartcam_retake)
     val captionPrefix = stringResource(Res.string.diagnosis_journalCaptionPrefix)
     val words = Likelihood.entries.associateWith { likelihoodWord(it) }
     val phase = controller.phase
@@ -938,7 +945,7 @@ private fun ResultContent(
                     modifier = Modifier.gtButtonWidth().testTag("smartcam_justLook"),
                 )
                 SecondaryButton(
-                    text = stringResource(Res.string.smartcam_retake),
+                    text = anotherPhoto,
                     onClick = controller::retake,
                     modifier = Modifier.gtButtonWidth().testTag("smartcam_retake"),
                 )
@@ -984,13 +991,13 @@ private fun ResultContent(
                         modifier = Modifier.gtButtonWidth().testTag("smartcam_backToPhoto"),
                     )
                     SecondaryButton(
-                        text = stringResource(Res.string.smartcam_retake),
+                        text = anotherPhoto,
                         onClick = controller::retake,
                         modifier = Modifier.gtButtonWidth().testTag("smartcam_retake"),
                     )
                 } else {
                     PrimaryButton(
-                        text = stringResource(Res.string.smartcam_retake),
+                        text = anotherPhoto,
                         onClick = controller::retake,
                         modifier = Modifier.gtButtonWidth().testTag("smartcam_retake"),
                     )

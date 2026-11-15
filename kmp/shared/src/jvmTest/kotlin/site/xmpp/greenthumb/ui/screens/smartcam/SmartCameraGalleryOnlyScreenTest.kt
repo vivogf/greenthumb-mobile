@@ -53,6 +53,7 @@ class SmartCameraGalleryOnlyScreenTest {
         locale: String = "en",
         mode: SmartCameraMode = SmartCameraMode.Plant,
         plant: SmartCameraPlant? = null,
+        galleryOnly: Boolean = true,
     ) {
         setContent {
             AppEnvironment(customAppLocale = locale) {
@@ -68,7 +69,7 @@ class SmartCameraGalleryOnlyScreenTest {
                         camera = { _, _, modifier -> h.cameraComposed++; Box(modifier) },
                         openSettings = {},
                         plant = plant,
-                        galleryOnly = true,
+                        galleryOnly = galleryOnly,
                     )
                 }
             }
@@ -178,6 +179,33 @@ class SmartCameraGalleryOnlyScreenTest {
         tap("smartcam_close")
         assertEquals(1, h.closed)
     }
+
+    private fun anotherPhotoLabels(galleryOnly: Boolean, locale: String, reshoot: String, retake: String) =
+        runDesktopComposeUiTest {
+            val h = Harness()
+            show(h, locale, galleryOnly = galleryOnly)
+            tap("smartcam_gallery")
+            waitUntilAtLeastOneExists(hasTestTag("smartcam_reshoot"), TIMEOUT)
+            assertEquals(reshoot, textOf("smartcam_reshoot"), "after-shot ($locale, galleryOnly=$galleryOnly)")
+            tap("smartcam_send")
+            waitUntilAtLeastOneExists(hasTestTag("smartcam_retake"), TIMEOUT)
+            assertEquals(retake, textOf("smartcam_retake"), "result ($locale, galleryOnly=$galleryOnly)")
+        }
+
+    @Test
+    fun en_galleryOnlyAsksForAnotherPhotoInsteadOfARetake() =
+        anotherPhotoLabels(true, "en", "Choose another photo", "Choose another photo")
+
+    @Test
+    fun ru_galleryOnlyAsksForAnotherPhotoInsteadOfARetake() =
+        anotherPhotoLabels(true, "ru", "Выбрать другое фото", "Выбрать другое фото")
+
+    /** Android and desktop keep their camera wording. */
+    @Test
+    fun en_withACameraTheRetakeLabelsStay() = anotherPhotoLabels(false, "en", "Retake", "Take another")
+
+    @Test
+    fun ru_withACameraTheRetakeLabelsStay() = anotherPhotoLabels(false, "ru", "Переснять", "Снять ещё раз")
 
     private companion object {
         const val TIMEOUT = 10_000L

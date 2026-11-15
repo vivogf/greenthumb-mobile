@@ -388,6 +388,8 @@ KMP_ONLY_KEYS = {
     "smartcam.cameraUnavailable",
     "smartcam.openSettings",
     "smartcam.systemCamera",
+    # Gallery-only smart camera (iOS): the after-shot and result "another photo" button.
+    "smartcam.chooseAnother",
     "a11y.smartCamera",
     # New plant: optional recognition, «по виду» marks, watering stepper (M10 D§1 item 9b).
     "addPlant.identifyByPhoto",
