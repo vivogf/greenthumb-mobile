@@ -1,0 +1,40 @@
+# Continues photo-cover-open.yaml (ACTION=gallery) after photo-pick.sh; no relaunch. RESULT (-e):
+#   picked     VAL-PHOTO-009: the crop screen opens; "Done" saves the square cover
+#   cancelled  VAL-PHOTO-013b: no crop screen, the detail screen stays
+appId: com.greenthumbplantcare.debug
+name: iOS photos — plant cover after the picker (${RESULT})
+---
+- runFlow:
+    when:
+      true: ${RESULT == 'picked'}
+    commands:
+      - extendedWaitUntil:
+          visible: "Crop photo"
+          timeout: 15000
+      - takeScreenshot: cover-crop-screen
+      - tapOn: "Done"
+      - extendedWaitUntil:
+          notVisible: "Crop photo"
+          timeout: 10000
+      - extendedWaitUntil:
+          visible:
+            id: "plantDetail_headerPhoto"
+          timeout: 10000
+      - assertNotVisible: "Error"
+      # The header shows the placeholder until the uploaded cover loads: give it time.
+      - extendedWaitUntil:
+          visible: "never-shown-wait-for-the-cover"
+          timeout: 8000
+          optional: true
+      - takeScreenshot: detail-cover-changed
+- runFlow:
+    when:
+      true: ${RESULT == 'cancelled'}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "plantDetail_headerPhoto"
+          timeout: 10000
+      - assertNotVisible: "Crop photo"
+      - assertNotVisible: "Error"
+      - takeScreenshot: cover-picker-cancelled

@@ -1,0 +1,54 @@
+# VAL-PHOTO-001 (and the start of VAL-PHOTO-005 / VAL-PHOTO-013a): the Add Plant photo sheet offers the
+# gallery and Cancel, no camera. Start signed in. ACTION (-e):
+#   gallery  tap "Gallery": the system picker opens (pick with photo-pick.sh, then photo-add-picked.yaml)
+#   cancel   tap Cancel on the sheet: the form stays as it was
+appId: com.greenthumbplantcare.debug
+name: iOS photos — Add Plant photo sheet (${ACTION})
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "No plants yet"
+    commands:
+      - tapOn: "Add Plant"
+- runFlow:
+    when:
+      notVisible:
+        id: "addPlant_form"
+    commands:
+      - tapOn: "Add a new plant"
+- extendedWaitUntil:
+    visible:
+      id: "addPlant_form"
+    timeout: 10000
+- tapOn: "Add photo"
+- extendedWaitUntil:
+    visible:
+      id: "addPlant_photo_gallery"
+    timeout: 5000
+- assertVisible:
+    id: "addPlant_photo_cancel"
+- assertVisible: "Gallery"
+- assertNotVisible:
+    id: "addPlant_photo_camera"
+- assertNotVisible: "Camera"
+- takeScreenshot: addplant-photo-sheet
+- runFlow:
+    when:
+      true: ${ACTION == 'gallery'}
+    commands:
+      - tapOn:
+          id: "addPlant_photo_gallery"
+- runFlow:
+    when:
+      true: ${ACTION == 'cancel'}
+    commands:
+      - tapOn:
+          id: "addPlant_photo_cancel"
+      - assertNotVisible:
+          id: "addPlant_photo_gallery"
+      - assertVisible: "Add photo"

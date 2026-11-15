@@ -100,3 +100,30 @@ Dates for `plant-add.yaml`: `DAY="$(date -v-1d '+%A, %B %-d, %Y')"`, `SHORT="$(d
 | 13 | `plant-winter.yaml -e PLANT="Ficus M1b" -e HINT=shown -e LINE="Water in 9 days"`; `plant-season.yaml -e OPTION=off -e CHECK=no`; `plant-winter.yaml … -e HINT=hidden -e LINE="Water in 6 days"` | VAL-PLANT-019 |
 | 14 | rename a plant of A to "Only A"; `auth-signout.yaml`; `auth-create.yaml` + `pbpaste` (B) + `auth-continue.yaml`; `plant-accounts.yaml -e ACCOUNT=b`; `$ curl GET /api/plants` with B; `auth-signout.yaml`; `$ pbcopy < A.key`; `auth-signin-plain.yaml`; `plant-accounts.yaml -e ACCOUNT=a` | VAL-PLANT-017 |
 | 15 | `auth-delete.yaml` (A), `$ curl DELETE /api/auth/account` (B), login → 401 for both | cleanup |
+
+## Photo flows (`photo-*.yaml`, m2-gallery-photos)
+
+iOS has no camera option: the Add Plant photo sheet, the plant cover sheet and the photo diary sheet
+offer only the gallery (`platformHasCamera = false`). The gallery is the system picker (PHPicker). It
+runs out of process, so Maestro and `axe describe-ui` cannot see it; `photo-pick.sh` taps it by
+coordinates with AXe. A picker step is always three commands: a `*-open.yaml` flow that opens the
+picker, `photo-pick.sh <UDID> pick <column>` or `photo-pick.sh <UDID> cancel`, and the matching
+`*-picked.yaml` flow (no `launchApp`).
+
+Setup: a throwaway account through the API (`create-anonymous`, key straight to a 600 file),
+`auth-signin-plain.yaml`, then once `xcrun simctl addmedia <UDID> fixtures/f-jpeg-p.jpg fixtures/f-heic.heic`.
+The picker then shows f-jpeg-p (orange) in column 1 and f-heic (green) in column 2.
+`img-check.sh <url>` is the IMG-CHECK of the validation contract (format, size, APP1 segments).
+
+| Step | Flow / command | Covers |
+|---|---|---|
+| 1 | `photo-add-open.yaml -e ACTION=gallery`, `photo-pick.sh <UDID> cancel`, `photo-add-picked.yaml -e RESULT=cancelled -e NAME=x` | VAL-PHOTO-001, VAL-PHOTO-013 (a) |
+| 2 | `photo-add-open.yaml -e ACTION=gallery`, `photo-pick.sh <UDID> pick 2`, `photo-add-picked.yaml -e RESULT=picked -e NAME=PhotoFern` | VAL-PHOTO-005, 006 |
+| 3 | `$ curl GET /api/plants` → `photo_url` scheme; `img-check.sh <photo_url>` | VAL-PHOTO-006, 008 (JPEG 800×600, no APP1) |
+| 4 | `photo-cover-open.yaml -e NAME=PhotoFern -e ACTION=gallery`, `photo-pick.sh <UDID> cancel`, `photo-cover-picked.yaml -e RESULT=cancelled`; `photo_url` the same after 10 s | VAL-PHOTO-002, VAL-PHOTO-013 (b) |
+| 5 | `photo-cover-open.yaml … -e ACTION=gallery`, `photo-pick.sh <UDID> pick 1`, `photo-cover-picked.yaml -e RESULT=picked`; new `photo_url`, `img-check.sh` | VAL-PHOTO-009 (JPEG 800×800, no APP1) |
+| 6 | `photo-diary-open.yaml -e NAME=PhotoFern -e ACTION=gallery`, `photo-pick.sh <UDID> cancel`, `photo-diary-picked.yaml -e RESULT=cancelled -e CAPTION=x`; photo count the same | VAL-PHOTO-003, VAL-PHOTO-013 (c) |
+| 7 | `photo-diary-open.yaml … -e ACTION=gallery`, `photo-pick.sh <UDID> pick 2`, `photo-diary-picked.yaml -e RESULT=picked -e "CAPTION=Diary one"`; `$ curl GET /api/plants/<id>/photos`, `img-check.sh <url>` | VAL-PHOTO-010, 011 |
+| 8 | `photo-diary-delete.yaml -e NAME=PhotoFern -e "CAPTION=Diary one"`; photo count 0 | VAL-PHOTO-012 |
+| 9 | OFFLINE-LAUNCH, `photo-offline.yaml -e NAME=PhotoFern` (check the cover on both screenshots) | VAL-PHOTO-014 |
+| 10 | `$ curl DELETE /api/auth/account`, `/me` and login → 401 | cleanup |

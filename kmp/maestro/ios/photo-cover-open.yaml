@@ -1,0 +1,43 @@
+# VAL-PHOTO-002 (and the start of VAL-PHOTO-009 / VAL-PHOTO-013b): the plant cover sheet offers
+# "Choose from gallery" and Cancel, no "Take a new photo". Start signed in with plant NAME. ACTION (-e):
+#   gallery  tap "Choose from gallery": the system picker opens (photo-pick.sh, then photo-cover-picked.yaml)
+#   cancel   tap Cancel on the sheet
+appId: com.greenthumbplantcare.debug
+name: iOS photos — plant cover sheet (${ACTION})
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      text: ".*${NAME}.*"
+    direction: DOWN
+    timeout: 30000
+- tapOn: ".*${NAME}.*"
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_headerPhoto"
+    timeout: 15000
+- tapOn:
+    id: "plantDetail_headerPhoto"
+- extendedWaitUntil:
+    visible: "Choose from gallery"
+    timeout: 5000
+- assertVisible: "Plant photo"
+- assertVisible: "Cancel"
+- assertNotVisible: "Take a new photo"
+- assertNotVisible: "Camera"
+- takeScreenshot: cover-photo-sheet
+- runFlow:
+    when:
+      true: ${ACTION == 'gallery'}
+    commands:
+      - tapOn: "Choose from gallery"
+- runFlow:
+    when:
+      true: ${ACTION == 'cancel'}
+    commands:
+      - tapOn: "Cancel"
+      - assertNotVisible: "Choose from gallery"
