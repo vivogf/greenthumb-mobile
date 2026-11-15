@@ -1,0 +1,23 @@
+# VAL-WIDGET-008: water the overdue plant ${PLANT} on its detail screen. Read the widget snapshot with
+# widget-snapshot.sh before and after. Start signed in, app in English; the wording of the due line is not asserted
+# (the seasonal rule may change it), only that watering happened ("Last watered: Today").
+appId: com.greenthumbplantcare.debug
+name: iOS widget — water ${PLANT}
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- tapOn: "Open plant card ${PLANT}.*"
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_waterDue"
+    timeout: 20000
+- tapOn: "Water Plant"
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_lastWatered"
+      text: "Last watered: Today.*"
+    timeout: 15000
+- takeScreenshot: widget-after-water

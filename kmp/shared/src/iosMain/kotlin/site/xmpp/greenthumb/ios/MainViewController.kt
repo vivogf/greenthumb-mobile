@@ -27,6 +27,7 @@ public fun MainViewController(): UIViewController {
             session.settings,
         )
     }
+    graph.widgetSnapshots.start()
     val speciesIdentifier = ApiSpeciesIdentifier(session.api)
     val plantDiagnoser = ApiPlantDiagnoser(session.api)
     return ComposeUIViewController {

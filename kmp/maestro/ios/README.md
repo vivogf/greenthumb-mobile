@@ -423,3 +423,27 @@ the flows tap `Open` when Maestro sees it; for the Release app use `axe tap --la
 Revoked permission and the test notification: `notif-profile.yaml STEP=on`, `notif-revoke-settings.yaml`, AXe tap on
 the Settings switch (see the flow header), relaunch the app (it resumes on Profile), `axe tap --label "Send Test
 Notification"`: the error dialog says "Please enable notifications in Settings → GreenThumb → Notifications."
+
+## Widget snapshot checks (`widget-snapshot.sh`, `widget-water.yaml`, m4-widget-snapshot-writer)
+
+The app writes `widget-snapshot.json` (schema v1, architecture §7) into the App Group container on every
+change of account, language or plants, and on every return to the foreground. `widget-snapshot.sh <UDID>`
+prints it (language, generatedAt, one line per day and its rows); `--check` runs the VAL-WIDGET-003 rules and the
+8 local dates of VAL-WIDGET-004; `-f <keyfile>` prints only the number of key occurrences (VAL-WIDGET-014).
+Plant data: create the account through the API, `PATCH /api/auth/update-season-mode {"season_mode":"off"}`
+(exact overdue days), add plants with `POST /api/plants`, then pull the plant list down (start the swipe on the
+list, not on the search field) so the app refreshes.
+
+| # | Steps | Checks |
+|---|---|---|
+| 1 | uninstall, install, launch; welcome visible; `widget-snapshot.sh <UDID> --check` | VAL-WIDGET-001 (8 × signedOut) |
+| 2 | Skip the intro, `pbcopy` the key, `auth-signin-plain.yaml` (account without plants) | VAL-WIDGET-002, 007 part 1 (`empty`, "Add your first plant") |
+| 3 | API plant watered today, pull to refresh | VAL-WIDGET-007 part 2 (`empty`, "All plants are watered") |
+| 4 | API plants: one 30 days ago and one 7 days ago (every 7 days), pull; `--check` | VAL-WIDGET-003, 004 |
+| 5 | `language-pick.yaml -e TO=ru`, tap Растения, read; `-e TO=en`, tap Plants, read | VAL-WIDGET-006 |
+| 6 | read generatedAt; `axe button home`; 5 s; `simctl launch`; read again | VAL-WIDGET-013 |
+| 7 | `widget-water.yaml -e PLANT=<overdue plant>` | VAL-WIDGET-008 |
+| 8 | `plant-add.yaml` with a last-watered date 20 days ago (`PREV=yes` when it is in the previous month) | VAL-WIDGET-009 |
+| 9 | `plant-delete.yaml -e PLANT=<that plant>`; grep its id in the file | VAL-WIDGET-010 |
+| 10 | `-f <keyfile>`; Profile → Sign Out → confirm (no relaunch); read; `-f <keyfile>` again | VAL-WIDGET-011, 014 |
+| 11 | sign in again, `auth-delete.yaml`; read | VAL-WIDGET-012 |

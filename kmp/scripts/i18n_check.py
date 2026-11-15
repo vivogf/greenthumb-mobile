@@ -421,6 +421,14 @@ KMP_ONLY_KEYS = {
     "profile.notificationsEnabledHintLocalOnly",
     "profile.notificationsDisabledHintLocalOnly",
     "profile.iosPushNote",
+    # Home Screen widget texts for the iOS snapshot (architecture §7), the Android widget wording.
+    "widget.title",
+    "widget.all_watered",
+    "widget.no_plants",
+    "widget.signed_out",
+    "widget.due_today",
+    "widget.overdue",
+    "widget.more",
 }
 
 # KMP-only <plurals> (no RN key). Each must exist in both locales with the full CLDR set of

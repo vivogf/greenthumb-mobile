@@ -613,4 +613,12 @@
     <string name="smartcam_plantCare">The care history of “%1$s” is taken into account</string>
     <string name="smartcam_zoomReset">Zoom %1$s. Tap to return to 1×</string>
     <string name="a11y_smartCamera">Smart camera</string>
+    <!-- Home Screen widget (iOS snapshot): the Android widget wording, see data/WidgetStrings.kt. -->
+    <string name="widget_title">Water today</string>
+    <string name="widget_all_watered">All plants are watered</string>
+    <string name="widget_no_plants">Add your first plant</string>
+    <string name="widget_signed_out">Open the app</string>
+    <string name="widget_due_today">Today</string>
+    <string name="widget_overdue">%1$d d overdue</string>
+    <string name="widget_more">+%1$d more</string>
 </resources>

@@ -63,6 +63,8 @@ targets:
           UIColorName: LaunchBackground
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+        # Read by the Kotlin WidgetSnapshotWriter: where widget-snapshot.json goes.
+        GTAppGroup: $(GT_APP_GROUP)
         CFBundleURLTypes:
           - CFBundleURLName: $(PRODUCT_BUNDLE_IDENTIFIER)
             CFBundleURLSchemes: [$(GT_URL_SCHEME)]
