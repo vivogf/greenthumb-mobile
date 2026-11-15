@@ -1,0 +1,45 @@
+# m2-release-prep: on iOS the full-screen photo viewer covers the whole screen, the home-indicator
+# strip included, and keeps Close / Delete photo inside the safe area. Start signed in with plant
+# NAME that has one diary photo captioned CAPTION. Ends on the plant screen with the viewer closed.
+# The screenshot viewer-full shows the bottom edge; check its last rows with pixel.sh.
+appId: com.greenthumbplantcare.debug
+name: iOS photos — viewer covers the screen (${NAME})
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      text: ".*${NAME}.*"
+    direction: DOWN
+    timeout: 30000
+- tapOn: ".*${NAME}.*"
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_headerPhoto"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: "timeline_photo_.*"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "timeline_photo_.*"
+- extendedWaitUntil:
+    visible:
+      id: "timeline_viewer"
+    timeout: 10000
+- assertVisible: "Close"
+- assertVisible: "Delete photo"
+- assertVisible: ${CAPTION}
+- waitForAnimationToEnd
+- takeScreenshot: viewer-full
+- tapOn: "Close"
+- extendedWaitUntil:
+    notVisible:
+      id: "timeline_viewer"
+    timeout: 5000
+- assertVisible:
+    id: "timeline_photo_.*"
