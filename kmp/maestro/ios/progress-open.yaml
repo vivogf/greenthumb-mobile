@@ -4,7 +4,7 @@
 #   WATER    a plant name to water first on its detail (first_water), or "none"
 #   STATE    loaded (online, no offline note) | offline (saved copy + the no-network note) |
 #            saved (saved copy + "Couldn’t update" note). Under OFFLINE-LAUNCH the iOS path monitor still
-#            reports the simulator online (library § Offline simulation), so the screen takes the
+#            reports the simulator online (core/platform/Connectivity.ios.kt), so the screen takes the
 #            refresh-failed branch: use saved there; offline needs a real network loss.
 #   CURRENT  the expected current streak (compare with GET /api/progress)
 #   SHOT     screenshot name prefix
@@ -79,14 +79,26 @@ name: iOS progress — ${STATE}
       true: ${STATE == 'loaded'}
     commands:
       - assertNotVisible: "(No network|Нет сети).*"
+      - assertNotVisible:
+          id: "progress_refreshFailed"
+      - assertNotVisible:
+          id: "progress_offline"
 - takeScreenshot: ${SHOT}-top
-# Population D: nine cells, in catalog order.
+# Population D: all nine cells are present. Maestro matches text case-insensitively, and "Locked" is
+# inside "Unlocked", «получено» inside «Не получено»: the state is matched as its own sentence of the
+# cell description "<title>. <state>. <description>", and the opposite state is asserted absent.
 - assertVisible:
     id: "progress_cell_first_plant"
-    text: ".*(Получено|Unlocked).*"
+    text: ".*\\. (Unlocked|Получено)\\. .*"
 - assertVisible:
     id: "progress_cell_first_water"
-    text: ".*(Получено|Unlocked).*"
+    text: ".*\\. (Unlocked|Получено)\\. .*"
+- assertNotVisible:
+    id: "progress_cell_first_plant"
+    text: ".*\\. (Locked|Не получено)\\. .*"
+- assertNotVisible:
+    id: "progress_cell_first_water"
+    text: ".*\\. (Locked|Не получено)\\. .*"
 - assertVisible:
     id: "progress_cell_plants_5"
 - assertVisible:
@@ -97,7 +109,10 @@ name: iOS progress — ${STATE}
     direction: DOWN
 - assertVisible:
     id: "progress_cell_waterings_100"
-    text: ".*(Не получено|Locked).*"
+    text: ".*\\. (Locked|Не получено)\\. .*"
+- assertNotVisible:
+    id: "progress_cell_waterings_100"
+    text: ".*\\. (Unlocked|Получено)\\. .*"
 - scrollUntilVisible:
     element:
       id: "progress_cell_streak_7"
