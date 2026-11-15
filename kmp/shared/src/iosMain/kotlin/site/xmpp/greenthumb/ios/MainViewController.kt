@@ -16,8 +16,16 @@ import site.xmpp.greenthumb.ui.screens.species.ApiSpeciesIdentifier
 public fun MainViewController(): UIViewController {
     val graph = IosAppGraph
     val session = graph.sessionGraph
-    NSBundle.mainBundle.bundleIdentifier?.let { bundleId ->
-        adoptSettingsPaneLanguage(NSUserDefaults.standardUserDefaults, bundleId, session.settings)
+    val bundle = NSBundle.mainBundle
+    bundle.bundleIdentifier?.let { bundleId ->
+        val defaults = NSUserDefaults.standardUserDefaults
+        adoptSettingsPaneLanguage(
+            defaults,
+            bundleId,
+            deviceAppleLanguages(defaults),
+            bundle.localizations,
+            session.settings,
+        )
     }
     val speciesIdentifier = ApiSpeciesIdentifier(session.api)
     val plantDiagnoser = ApiPlantDiagnoser(session.api)

@@ -5,6 +5,7 @@ package site.xmpp.greenthumb.ios
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import platform.Foundation.NSArgumentDomain
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSUUID
@@ -17,12 +18,15 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SettingsPaneLanguageIosTest {
     private val suite = "gt-pane-language-test-" + NSUUID().UUIDString
     private val defaults = NSUserDefaults(suiteName = suite)
     private val dir = NSTemporaryDirectory() + "gt-pane-settings-" + NSUUID().UUIDString
     private val settings = IosAppSettingsStorage(dir)
+    private val appLocalizations = listOf("en", "ru")
+    private val englishDevice = listOf("en-US", "ru-US")
 
     @AfterTest
     fun cleanUp() {
@@ -78,8 +82,27 @@ class SettingsPaneLanguageIosTest {
 
     @Test
     fun aLanguageTheAppDoesNotHaveIsIgnored() {
-        assertNull(languageToAdopt(saved = "en", appLanguage = "de-DE", deviceLanguage = "de-DE", lastWritten = "en"))
-        assertNull(languageToAdopt(saved = "ru", appLanguage = null, deviceLanguage = "de-DE", lastWritten = "ru"))
+        assertNull(languageToAdopt(saved = "en", appLanguage = "de-DE", deviceLanguage = "en", lastWritten = "en"))
+    }
+
+    // --- the language iOS shows without the app's key ---
+
+    @Test
+    fun deviceLanguageIsTheFirstOneTheAppHas() {
+        assertEquals("ru", deviceAppLanguage(listOf("de-DE", "ru-RU"), appLocalizations))
+        assertEquals("en", deviceAppLanguage(listOf("en-US", "ru-US"), appLocalizations))
+        assertNull(deviceAppLanguage(null, appLocalizations))
+    }
+
+    @Test
+    fun aDeviceWithoutEnglishOrRussianShowsEnglish() {
+        assertEquals("en", deviceAppLanguage(listOf("de-DE"), appLocalizations))
+    }
+
+    @Test
+    fun choosingTheDefaultOnAGermanAndRussianDeviceAdoptsRussian() {
+        val shown = deviceAppLanguage(listOf("de-DE", "ru-RU"), appLocalizations)
+        assertEquals("ru", languageToAdopt(saved = "en", appLanguage = null, deviceLanguage = shown, lastWritten = "en"))
     }
 
     // --- the launch step over real defaults and the real settings store ---
@@ -98,7 +121,7 @@ class SettingsPaneLanguageIosTest {
         applyAppLanguage(defaults, "en")
         defaults.setObject(listOf("ru-US", "en-US"), forKey = "AppleLanguages")
 
-        adoptSettingsPaneLanguage(defaults, suite, settings)
+        adoptSettingsPaneLanguage(defaults, suite, englishDevice, appLocalizations, settings)
 
         assertEquals(AppLanguage.Ru, settings.language.first())
         assertEquals(listOf<Any?>("ru-US", "en-US"), defaults.persistentDomainForName(suite)?.get("AppleLanguages"))
@@ -109,14 +132,40 @@ class SettingsPaneLanguageIosTest {
         settings.setLanguage(AppLanguage.Ru)
         applyAppLanguage(defaults, "ru")
 
-        adoptSettingsPaneLanguage(defaults, suite, settings)
+        adoptSettingsPaneLanguage(defaults, suite, englishDevice, appLocalizations, settings)
 
         assertEquals(AppLanguage.Ru, settings.language.first())
     }
 
     @Test
+    fun deviceLanguagesIgnoreALaunchArgument() {
+        // -AppleLanguages (xx) lands in the argument domain, which NSUserDefaults reads first.
+        val standard = NSUserDefaults.standardUserDefaults
+        val argument = standard.volatileDomainForName(NSArgumentDomain)
+        standard.setVolatileDomain(argument + ("AppleLanguages" to listOf("xx")), NSArgumentDomain)
+        try {
+            assertEquals("xx", standard.stringArrayForKey("AppleLanguages")?.firstOrNull())
+            assertNull(deviceAppleLanguages(standard))
+        } finally {
+            standard.setVolatileDomain(argument, NSArgumentDomain)
+        }
+        assertTrue(deviceAppleLanguages(standard).orEmpty().isNotEmpty())
+    }
+
+    @Test
+    fun launchAfterTheDefaultRowSavesTheDeviceLanguage() = runBlocking {
+        settings.setLanguage(AppLanguage.Ru)
+        applyAppLanguage(defaults, "ru")
+        defaults.removeObjectForKey("AppleLanguages")
+
+        adoptSettingsPaneLanguage(defaults, suite, englishDevice, appLocalizations, settings)
+
+        assertEquals(AppLanguage.En, settings.language.first())
+    }
+
+    @Test
     fun launchWithNoChoiceWritesNothing() = runBlocking {
-        adoptSettingsPaneLanguage(defaults, suite, settings)
+        adoptSettingsPaneLanguage(defaults, suite, englishDevice, appLocalizations, settings)
 
         assertNull(settings.language.first())
         assertNull(defaults.persistentDomainForName(suite)?.get("AppleLanguages"))
