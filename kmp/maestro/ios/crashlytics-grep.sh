@@ -27,7 +27,8 @@ while [ $# -gt 0 ]; do
         done < "$2"
         shift 2 ;;
     --) shift; break ;;
-    *) echo "unknown argument: $1"; exit 2 ;;
+    # Not echoed: it may be a pattern passed without -e.
+    *) echo "unknown argument (use -e, -f or --)"; exit 2 ;;
   esac
 done
 ips=("$@")

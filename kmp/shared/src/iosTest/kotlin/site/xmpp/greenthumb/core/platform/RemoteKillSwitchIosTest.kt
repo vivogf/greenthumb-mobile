@@ -109,7 +109,7 @@ class RemoteKillSwitchIosTest {
     }
 
     @Test
-    fun missingBridgeAtTheDeadlineGivesTheDefault() = runTest {
+    fun missingBridgeGivesTheDefaultAsLastActivatedValue() = runTest {
         IosBridges.resetForTest()
         assertEquals(DEFAULT_MIN_SUPPORTED_BUILD, IosBridges.firebase.lastActivatedMinSupportedBuild())
         val minimum = RemoteKillSwitch(bridge = { IosBridges.firebase }, debugOverride = { null })

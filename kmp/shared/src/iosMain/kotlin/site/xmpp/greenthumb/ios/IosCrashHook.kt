@@ -10,6 +10,9 @@ import platform.darwin.dispatch_get_main_queue
  * Uncaught Kotlin exceptions reach Crashlytics with the Kotlin message and stack
  * (architecture §4.1, §8.2). The hook records through [IosBridges.firebase]; when it returns,
  * the Kotlin runtime terminates the process, and Crashlytics also writes the fatal signal report.
+ * A crash before Crashlytics has started keeps only that signal report: the SDK queues the record
+ * until it is ready, and the process ends first. The runtime still prints the original exception
+ * to stderr (not to the unified log or the crash report).
  *
  * Text that looks like a recovery key (32 hex digits, optional hyphens) is replaced before it
  * leaves Kotlin. Plant ids have the same shape and are replaced too.
