@@ -32,7 +32,7 @@ name: iOS photos — photo diary sheet (${ACTION})
     timeout: 5000
 - assertVisible: "Cancel"
 - assertNotVisible: "Camera"
-- takeScreenshot: diary-photo-sheet
+- takeScreenshot: timeline-photo-sheet
 - runFlow:
     when:
       true: ${ACTION == 'gallery'}

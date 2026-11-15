@@ -29,7 +29,7 @@ name: iOS photos — plant cover sheet (${ACTION})
 - assertVisible: "Cancel"
 - assertNotVisible: "Take a new photo"
 - assertNotVisible: "Camera"
-- takeScreenshot: cover-photo-sheet
+- takeScreenshot: detail-photo-sheet
 - runFlow:
     when:
       true: ${ACTION == 'gallery'}
