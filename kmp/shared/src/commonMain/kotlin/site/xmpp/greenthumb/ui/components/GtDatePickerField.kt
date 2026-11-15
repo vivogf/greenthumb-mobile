@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -63,6 +64,8 @@ fun GtDatePickerField(
     /** True opens the picker as if the field were tapped; [onOpenRequestHandled] then resets it. */
     openRequested: Boolean = false,
     onOpenRequestHandled: () -> Unit = {},
+    /** Test tag of the tappable field itself ([modifier] goes on the column with the error text). */
+    fieldTestTag: String? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     var open by remember { mutableStateOf(false) }
@@ -80,6 +83,7 @@ fun GtDatePickerField(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(if (fieldTestTag != null) Modifier.testTag(fieldTestTag) else Modifier)
                 .background(scheme.surface, shape)
                 .borderHairline(if (errorText == null) scheme.outline else scheme.error, shape)
                 .clickable(enabled = enabled, onClick = { if (enabled) open = true }, role = Role.Button)

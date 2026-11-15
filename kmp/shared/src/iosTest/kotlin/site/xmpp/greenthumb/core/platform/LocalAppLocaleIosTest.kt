@@ -2,6 +2,7 @@ package site.xmpp.greenthumb.core.platform
 
 import androidx.compose.ui.text.intl.Locale
 import platform.Foundation.NSLocale
+import platform.Foundation.countryCode
 import platform.Foundation.NSUUID
 import platform.Foundation.NSUserDefaults
 import platform.Foundation.languageCode
@@ -21,6 +22,7 @@ class LocalAppLocaleIosTest {
     fun cleanUp() {
         defaults.removePersistentDomainForName(suite)
         standard.removeObjectForKey("AppleLanguages")
+        standard.removeObjectForKey(WRITTEN_LANGUAGE_KEY)
     }
 
     @Test
@@ -51,5 +53,12 @@ class LocalAppLocaleIosTest {
     fun calendarFollowsTheAppLanguage() {
         assertEquals("ru", calendarLocaleOf("ru").languageCode)
         assertEquals("en", calendarLocaleOf("en-US").languageCode)
+    }
+
+    @Test
+    fun englishCalendarIsTheUsOneLikeAndroid() {
+        assertEquals("US", calendarLocaleOf("en").countryCode)
+        assertEquals("US", calendarLocaleOf("en-GB").countryCode)
+        assertNull(calendarLocaleOf("ru").countryCode)
     }
 }

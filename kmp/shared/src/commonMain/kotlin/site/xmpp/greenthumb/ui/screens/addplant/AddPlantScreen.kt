@@ -490,6 +490,7 @@ public fun AddPlantScreen(
                                 lastWateredPickerRequested = false
                                 scope.launch { lastWateredInView.bringIntoView() }
                             },
+                            fieldTestTag = "addPlant_lastWateredField",
                         )
                     }
 

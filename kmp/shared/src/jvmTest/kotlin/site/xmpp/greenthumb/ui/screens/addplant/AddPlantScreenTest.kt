@@ -978,6 +978,23 @@ class AddPlantScreenTest {
         )
 
     @Test
+    fun lastWateredField_tagIsTheTappableDateField() {
+        val graph = newHarness()
+        val todayLabel = formatPickerDate(pickerToday().toString(), "en")
+        runDesktopComposeUiTest {
+            setScaledAddPlant(graph, "en", fontScale = 1f)
+            clickUnmergedTag("addPlant_more")
+            waitUntil(timeoutMillis = TIMEOUT) { unmergedCount("addPlant_lastWateredField") == 1 }
+            onNodeWithTag("addPlant_lastWateredField", useUnmergedTree = true)
+                .assert(hasContentDescription("Date field $todayLabel"))
+            clickUnmergedTag("addPlant_lastWateredField")
+            waitUntilAtLeastOneExists(hasText("Maximum $todayLabel"), TIMEOUT)
+
+            runOnIdle { graph.close() }
+        }
+    }
+
+    @Test
     fun lastWateredSummary_opensThePicker_doneUpdatesSummaryAndBody_cancelKeepsTheDate() {
         val graph = newHarness()
         val today = pickerToday()

@@ -15,12 +15,11 @@ name: iOS language — calendar in ${LANG}
 - tapOn: "(More options|Ещё параметры)"
 - scrollUntilVisible:
     element:
-      id: "addPlant_lastWatered"
+      id: "addPlant_lastWateredField"
     direction: DOWN
-# The date field inside the addPlant_lastWatered section opens the calendar (the section itself does not).
+# The date field opens the calendar; the addPlant_lastWatered section around it does not.
 - tapOn:
-    text: "\\d\\d[./]\\d\\d[./]\\d{4}"
-    below: "(Select when you last watered this plant|Выберите, когда вы последний раз поливали это растение)"
+    id: "addPlant_lastWateredField"
 - runFlow:
     when:
       true: ${LANG == 'en'}
