@@ -31,7 +31,7 @@ final class WidgetRenderTests: XCTestCase {
             })
             let calendar = Fixtures.calendar("Europe/Moscow")
             return WidgetSchedule.content(snapshot: snapshot, at: Fixtures.date("2026-11-22", 0, 0, 1, in: calendar),
-                                          calendar: calendar, deviceLanguage: "en")
+                                          timeZone: calendar.timeZone, deviceLanguage: "en")
         }
     }
 

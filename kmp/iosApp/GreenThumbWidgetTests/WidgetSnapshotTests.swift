@@ -60,6 +60,12 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(WidgetLinks.plant("00000000-0000-4000-8000-000000000000")?.absoluteString,
                        "greenthumbdebug://plant/00000000-0000-4000-8000-000000000000")
         XCTAssertNil(WidgetLinks.plant(""))
+        // Ids IosLaunchLinks would not open get no link: the row then opens the app.
+        XCTAssertNil(WidgetLinks.plant("a b"))
+        XCTAssertNil(WidgetLinks.plant("é"))
+        XCTAssertNil(WidgetLinks.plant("a/b"))
+        XCTAssertNil(WidgetLinks.plant(String(repeating: "a", count: 129)))
+        XCTAssertNotNil(WidgetLinks.plant(String(repeating: "a", count: 128)))
         XCTAssertEqual(WidgetLinks.app.absoluteString, "greenthumbdebug://")
     }
 }

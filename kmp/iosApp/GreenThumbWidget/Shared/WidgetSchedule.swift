@@ -21,13 +21,16 @@ struct WidgetPlan: Equatable {
 /// Timeline of the widget (architecture §7): one entry per snapshot day starting at its local midnight;
 /// from the midnight after the last day the widget shows "open the app".
 enum WidgetSchedule {
-    static func plan(snapshot: WidgetSnapshot?, now: Date, calendar: Calendar, deviceLanguage: String) -> WidgetPlan {
+    static func plan(snapshot: WidgetSnapshot?, now: Date, timeZone: TimeZone, deviceLanguage: String) -> WidgetPlan {
         let language = WidgetTexts.language(snapshot?.language ?? deviceLanguage)
         let neutral = WidgetPlan(entries: [.init(date: now, content: .openApp(language: language))], reloadAfter: nil)
         guard let snapshot else { return neutral }
-        let days: [(start: Date, day: WidgetSnapshot.Day)] = snapshot.days.compactMap { day in
-            startOfDay(day.date, calendar: calendar).map { ($0, day) }
-        }
+        let calendar = isoCalendar(timeZone)
+        var seen = Set<String>()
+        let days: [(start: Date, day: WidgetSnapshot.Day)] = snapshot.days
+            .compactMap { day in startOfDay(day.date, timeZone: timeZone).map { ($0, day) } }
+            .sorted { $0.start < $1.start }
+            .filter { seen.insert($0.day.date).inserted }
         guard let first = days.first, let last = days.last,
               let end = calendar.date(byAdding: .day, value: 1, to: last.start),
               now < end else { return neutral }
@@ -39,15 +42,16 @@ enum WidgetSchedule {
     }
 
     /// What the widget shows at [date]: the snapshot day with that local date, otherwise "open the app".
-    static func content(snapshot: WidgetSnapshot?, at date: Date, calendar: Calendar, deviceLanguage: String) -> WidgetContent {
+    static func content(snapshot: WidgetSnapshot?, at date: Date, timeZone: TimeZone, deviceLanguage: String) -> WidgetContent {
         let language = WidgetTexts.language(snapshot?.language ?? deviceLanguage)
-        let today = localDate(date, calendar: calendar)
+        let today = localDate(date, timeZone: timeZone)
         guard let day = snapshot?.days.first(where: { $0.date == today }) else { return .openApp(language: language) }
         return .day(day, language: language)
     }
 
-    /// Local 00:00 of `YYYY-MM-DD` in the calendar's time zone.
-    static func startOfDay(_ date: String, calendar: Calendar) -> Date? {
+    /// Local 00:00 of `YYYY-MM-DD` in [timeZone].
+    static func startOfDay(_ date: String, timeZone: TimeZone) -> Date? {
+        let calendar = isoCalendar(timeZone)
         let parts = date.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return nil }
         let components = DateComponents(year: parts[0], month: parts[1], day: parts[2])
@@ -56,9 +60,18 @@ enum WidgetSchedule {
         return calendar.startOfDay(for: noon)
     }
 
-    static func localDate(_ date: Date, calendar: Calendar) -> String {
-        let c = calendar.dateComponents([.year, .month, .day], from: date)
+    /// `YYYY-MM-DD` of [date] in [timeZone].
+    static func localDate(_ date: Date, timeZone: TimeZone) -> String {
+        let c = isoCalendar(timeZone).dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
+
+    /// The snapshot's dates are ISO (Gregorian) dates. The user's calendar may be Buddhist, Japanese and so on,
+    /// so only its time zone is taken from the device.
+    private static func isoCalendar(_ timeZone: TimeZone) -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return calendar
     }
 
     private typealias Entry = WidgetPlan.Entry

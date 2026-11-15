@@ -40,9 +40,6 @@ public object IosLaunchLinks {
         links.consume(id)
     }
 
-    public fun handleNotification(userInfo: Map<Any?, *>) {
-        links.handleNotification(userInfo)
-    }
 
     /**
      * A tapped notification with its request identifier. [coldStart] is true for the response in the

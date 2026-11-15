@@ -20,7 +20,7 @@ enum Fixtures {
     static func rowsDay(date: String, language: String, count: Int) -> WidgetSnapshot.Day {
         let all = names[language]!
         let rows = (0..<min(count, 5)).map { i in
-            WidgetSnapshot.Row(plantId: "p-\(i + 1)", name: all[i], dueText: overdue(count - i, language), overdue: true)
+            WidgetSnapshot.Row(plantId: "p-\(i + 1)", name: all[i], dueText: overdue(count * 3 - i, language), overdue: true)
         }
         let more = count - rows.count
         let message = more > 0 ? (language == "ru" ? "ещё \(more)" : "+\(more) more") : ""
@@ -35,8 +35,8 @@ enum Fixtures {
     static func dates(from first: String, count: Int = 8) -> [String] {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
-        let start = WidgetSchedule.startOfDay(first, calendar: calendar)!
-        return (0..<count).map { WidgetSchedule.localDate(calendar.date(byAdding: .day, value: $0, to: start)!, calendar: calendar) }
+        let start = WidgetSchedule.startOfDay(first, timeZone: calendar.timeZone)!
+        return (0..<count).map { WidgetSchedule.localDate(calendar.date(byAdding: .day, value: $0, to: start)!, timeZone: calendar.timeZone) }
     }
 
     static func snapshot(language: String = "en", days: [WidgetSnapshot.Day]) -> WidgetSnapshot {

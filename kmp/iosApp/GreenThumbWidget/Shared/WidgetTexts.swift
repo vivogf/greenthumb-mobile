@@ -13,12 +13,11 @@ enum WidgetLinks {
     static let app = URL(string: "greenthumb://")!
     #endif
 
-    private static let idCharacters = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")
-
-    /// `<scheme>://plant/<id>`; IosLaunchLinks only opens a plant for ids of these characters.
+    /// `<scheme>://plant/<id>`, only for ids IosLaunchLinks opens (`[A-Za-z0-9_-]{1,128}`, Kotlin `PLANT_ID`).
+    /// Any other id gets no link, and a tap on its row opens the app (the widget URL).
     static func plant(_ plantId: String) -> URL? {
-        guard let id = plantId.addingPercentEncoding(withAllowedCharacters: idCharacters), !id.isEmpty else { return nil }
-        return URL(string: plantPrefix + id)
+        guard plantId.range(of: "^[A-Za-z0-9_-]{1,128}$", options: .regularExpression) != nil else { return nil }
+        return URL(string: plantPrefix + plantId)
     }
 }
 

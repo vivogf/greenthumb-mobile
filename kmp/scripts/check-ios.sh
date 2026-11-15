@@ -486,8 +486,11 @@ check_widget_appex() {
   fi
   n=0
   for f in "${bins[@]}"; do
-    otool -L "$f" | grep -q 'Shared' && n=$((n + 1))
-    nm -gU "$f" 2>/dev/null | grep -q -E 'kfun:|Kotlin' && n=$((n + 1))
+    # An unreadable binary must fail the check, not count as "0 hits".
+    libs=$(otool -L "$f") || { echo "  FAIL: otool -L $f"; failed=1; continue; }
+    syms=$(nm -gU "$f" 2>/dev/null) || { echo "  FAIL: nm -gU $f"; failed=1; continue; }
+    printf '%s\n' "$libs" | grep -q 'Shared' && n=$((n + 1))
+    printf '%s\n' "$syms" | grep -q -E 'kfun:|Kotlin' && n=$((n + 1))
   done
   if [ "$n" = "0" ]; then
     echo "  widget does not link the Kotlin framework (otool -L, nm -gU: 0 hits in ${#bins[@]} file(s))"

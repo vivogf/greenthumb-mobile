@@ -14,13 +14,13 @@ struct GreenThumbProvider: TimelineProvider {
 
     func getSnapshot(in context: Context, completion: @escaping (GreenThumbEntry) -> Void) {
         let now = Date()
-        let content = WidgetSchedule.content(snapshot: Self.loadSnapshot(), at: now, calendar: .current,
+        let content = WidgetSchedule.content(snapshot: Self.loadSnapshot(), at: now, timeZone: .current,
                                              deviceLanguage: Self.deviceLanguage)
         completion(GreenThumbEntry(date: now, content: content))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<GreenThumbEntry>) -> Void) {
-        let plan = WidgetSchedule.plan(snapshot: Self.loadSnapshot(), now: Date(), calendar: .current,
+        let plan = WidgetSchedule.plan(snapshot: Self.loadSnapshot(), now: Date(), timeZone: .current,
                                        deviceLanguage: Self.deviceLanguage)
         let entries = plan.entries.map { GreenThumbEntry(date: $0.date, content: $0.content) }
         completion(Timeline(entries: entries, policy: plan.reloadAfter.map { .after($0) } ?? .never))
