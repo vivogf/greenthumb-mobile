@@ -627,4 +627,12 @@
     <string name="journal_postponeSoilMoist">soil moist</string>
     <string name="journal_deletePostponeMessage">The watering date will go back to what it was.</string>
     <string name="dashboard_postponeAllNetworkRequired">Postpone needs a network connection. Nothing was postponed. Try again when you are online.</string>
+    <!-- Home Screen widget (iOS snapshot): the Android widget wording, see data/WidgetStrings.kt. -->
+    <string name="widget_title">Water today</string>
+    <string name="widget_all_watered">All plants are watered</string>
+    <string name="widget_no_plants">Add your first plant</string>
+    <string name="widget_signed_out">Open the app</string>
+    <string name="widget_due_today">Today</string>
+    <string name="widget_overdue">%1$d d overdue</string>
+    <string name="widget_more">+%1$d more</string>
 </resources>

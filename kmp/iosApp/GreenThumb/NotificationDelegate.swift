@@ -17,22 +17,21 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
-        Self.open(response)
+        Self.open(response, coldStart: false)
         completionHandler()
     }
 
-    /// The request id of the last tap handed over. On a cold start the same tap can come both from the
-    /// scene's connection options and from `didReceive`; after the first copy was used it would open the plant twice.
-    private static var lastOpenedRequest: String?
-
-    /// Only a tap opens a plant; a dismissed notification does not.
-    static func open(_ response: UNNotificationResponse) {
+    /// Only a tap opens a plant; a dismissed notification does not. `coldStart` marks the response from the
+    /// scene's connection options: iOS may deliver the same tap to `didReceive` too, and Kotlin skips that copy.
+    static func open(_ response: UNNotificationResponse, coldStart: Bool) {
         guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
         let request = response.notification.request
         onMain {
-            guard lastOpenedRequest != request.identifier else { return }
-            lastOpenedRequest = request.identifier
-            IosLaunchLinks.shared.handleNotification(userInfo: request.content.userInfo)
+            IosLaunchLinks.shared.handleNotificationTap(
+                requestId: request.identifier,
+                userInfo: request.content.userInfo,
+                coldStart: coldStart
+            )
         }
     }
 }

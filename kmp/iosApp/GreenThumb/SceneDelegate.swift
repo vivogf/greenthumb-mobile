@@ -17,11 +17,15 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.makeKeyAndVisible()
         self.window = window
         // Cold start from a link or a notification tap. The notification center may also deliver the
-        // same tap to NotificationDelegate, which ignores the repeat.
+        // same tap to NotificationDelegate; IosLaunchLinks skips that copy.
         openUrls(connectionOptions.urlContexts)
         if let response = connectionOptions.notificationResponse {
-            NotificationDelegate.open(response)
+            NotificationDelegate.open(response, coldStart: true)
         }
+    }
+
+    func sceneWillResignActive(_ scene: UIScene) {
+        IosLaunchLinks.shared.appLeftForeground()
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {

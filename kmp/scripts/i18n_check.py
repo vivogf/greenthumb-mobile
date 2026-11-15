@@ -431,6 +431,14 @@ KMP_ONLY_KEYS = {
     "journal.postponeSoilMoist",
     "journal.deletePostponeMessage",
     "dashboard.postponeAllNetworkRequired",
+    # Home Screen widget texts for the iOS snapshot (architecture §7), the Android widget wording.
+    "widget.title",
+    "widget.all_watered",
+    "widget.no_plants",
+    "widget.signed_out",
+    "widget.due_today",
+    "widget.overdue",
+    "widget.more",
 }
 
 # KMP-only <plurals> (no RN key). Each must exist in both locales with the full CLDR set of

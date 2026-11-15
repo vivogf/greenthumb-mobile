@@ -15,7 +15,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     ) -> Bool {
         configureFirebase()
         // Bridges go in before the scene creates the UI (architecture §5).
-        IosBridges.shared.install(firebase: FirebaseBridgeImpl(), widgets: NoWidgetReloader())
+        IosBridges.shared.install(firebase: FirebaseBridgeImpl(), widgets: WidgetReloaderImpl())
         IosCrashHook.shared.install()
         // Before the first scene, so a notification that arrives at launch already has it.
         UNUserNotificationCenter.current().delegate = notificationDelegate

@@ -57,4 +57,7 @@ public object IosAppGraph {
 
     /** Read-only account data of the Home Screen widget (same DataStore and gate as the app). */
     public val widgetSource: PlantWidgetSource by lazy { AccountWidgetSource(sessionGraph.settings, plantGate) }
+
+    /** Writes the widget snapshot into the App Group container; started by [MainViewController]. */
+    public val widgetSnapshots: WidgetSnapshotWriter by lazy { WidgetSnapshotWriter.forApp(widgetSource) }
 }

@@ -639,4 +639,12 @@
     <string name="journal_postponeSoilMoist">почва влажная</string>
     <string name="journal_deletePostponeMessage">Дата полива вернётся к прежней.</string>
     <string name="dashboard_postponeAllNetworkRequired">Для переноса нужна сеть. Ничего не отложено. Попробуйте снова, когда появится подключение.</string>
+    <!-- Home Screen widget (iOS snapshot): the Android widget wording, see data/WidgetStrings.kt. -->
+    <string name="widget_title">Полить сегодня</string>
+    <string name="widget_all_watered">Все растения политы</string>
+    <string name="widget_no_plants">Добавьте первое растение</string>
+    <string name="widget_signed_out">Откройте приложение</string>
+    <string name="widget_due_today">Сегодня</string>
+    <string name="widget_overdue">Просрочено: %1$d дн.</string>
+    <string name="widget_more">ещё %1$d</string>
 </resources>
