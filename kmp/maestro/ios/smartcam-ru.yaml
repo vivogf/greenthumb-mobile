@@ -1,0 +1,85 @@
+# Russian UI of the smart camera (VAL-AI-001/002 in Russian, VAL-AI-005/006 with the Russian species name).
+# Before the flow: `xcrun simctl launch <UDID> com.greenthumbplantcare.debug -AppleLanguages '(ru)' -AppleLocale ru_RU`
+# (no launchApp here: it would drop the language). STEP (-e):
+#   open    open «Умная камера»: «Растение · Болезнь», «Выбрать из галереи», none of the camera texts; then the gallery
+#   result  continues after `photo-pick.sh … pick` of F-PLANT: «Узнать вид» → Monstera → «Добавить к моим растениям»
+#           opens Add Plant with «Монстера…» and «по виду»
+appId: com.greenthumbplantcare.debug
+name: iOS smart camera — Russian (${STEP})
+---
+- runFlow:
+    when:
+      true: ${STEP == 'open'}
+    commands:
+      - extendedWaitUntil:
+          visible: "Мои растения"
+          timeout: 30000
+      - tapOn: "Умная камера"
+      - extendedWaitUntil:
+          visible:
+            id: "smartcam_screen"
+          timeout: 10000
+      - assertVisible: "Растение"
+      - assertVisible: "Болезнь"
+      - assertVisible: "Выбрать из галереи"
+      - assertNotVisible: "Снять растение"
+      - assertNotVisible: ".*Камера не запустилась.*"
+      - assertNotVisible: ".*Нет доступа к камере.*"
+      - runFlow: smartcam-no-camera-ids.yaml
+      - takeScreenshot: smartcam-plant-ru
+      - tapOn:
+          id: "smartcam_mode_disease"
+      - waitForAnimationToEnd
+      - assertVisible: "Выбрать из галереи"
+      - assertNotVisible: "Снять больное место"
+      - assertNotVisible: ".*Камера не запустилась.*"
+      - assertNotVisible: ".*Нет доступа к камере.*"
+      - runFlow: smartcam-no-camera-ids.yaml
+      - takeScreenshot: smartcam-disease-ru
+      - tapOn:
+          id: "smartcam_mode_plant"
+      - waitForAnimationToEnd
+      - tapOn:
+          id: "smartcam_gallery"
+- runFlow:
+    when:
+      true: ${STEP == 'result'}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "smartcam_aftershot"
+          timeout: 15000
+      - assertVisible:
+          id: "smartcam_send"
+          text: "Узнать вид"
+      - tapOn:
+          id: "smartcam_send"
+      - extendedWaitUntil:
+          visible:
+            id: "smartcam_candidate_0"
+          timeout: 60000
+      - assertVisible:
+          id: "smartcam_candidate_0"
+          text: ".*Monstera.*"
+      - scrollUntilVisible:
+          element:
+            text: ".*Pl@ntNet.*"
+          direction: DOWN
+          timeout: 20000
+      - takeScreenshot: identify-result-ru
+      - scrollUntilVisible:
+          element:
+            id: "smartcam_addToMine"
+          direction: DOWN
+          centerElement: true
+          timeout: 20000
+      - tapOn:
+          id: "smartcam_addToMine"
+      - extendedWaitUntil:
+          visible:
+            id: "addPlant_form"
+          timeout: 15000
+      - assertVisible: ".*(Монстера|Monstera).*"
+      - assertVisible: ".*по виду.*"
+      - assertNotVisible: "Добавить фото"
+      - takeScreenshot: addmine-form

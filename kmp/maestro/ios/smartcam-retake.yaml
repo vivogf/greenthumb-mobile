@@ -1,0 +1,19 @@
+# VAL-AI-003 (second half): on the after-shot screen tap "Retake", choose "Problem" and open the gallery again.
+# Continues smartcam-after.yaml (RESULT=picked, MODE=plant); then photo-pick.sh and smartcam-after.yaml MODE=disease.
+appId: com.greenthumbplantcare.debug
+name: iOS smart camera — retake in the disease mode
+---
+- tapOn:
+    id: "smartcam_reshoot"
+- extendedWaitUntil:
+    visible:
+      id: "smartcam_gallery"
+    timeout: 10000
+- tapOn:
+    id: "smartcam_mode_disease"
+- extendedWaitUntil:
+    visible: "The sick spot close up, in focus"
+    timeout: 5000
+- runFlow: smartcam-no-camera.yaml
+- tapOn:
+    id: "smartcam_gallery"

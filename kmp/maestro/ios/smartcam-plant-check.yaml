@@ -1,0 +1,35 @@
+# VAL-AI-010: plant detail "Check for diseases" opens the gallery-only smart camera for that plant: the disease
+# mode, the chip with NAME, "Choose from gallery", no camera items. Start signed in with plant NAME.
+appId: com.greenthumbplantcare.debug
+name: iOS smart camera — check from the plant detail
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- tapOn: "Open plant card ${NAME}.*"
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_name"
+    timeout: 20000
+# The row shows without scrolling on a 402x874 pt screen. A scroll is avoided on purpose: the plant header
+# stays on top of the list, and a row scrolled under it is "visible" to Maestro but a tap hits the header.
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_diagnosis"
+    timeout: 10000
+- tapOn:
+    id: "plantDetail_diagnosis"
+- extendedWaitUntil:
+    visible:
+      id: "smartcam_screen"
+    timeout: 10000
+- assertVisible:
+    id: "smartcam_plantChip"
+- assertVisible:
+    id: "smartcam_plantChipName"
+    text: ".*${NAME}.*"
+- assertVisible: "The sick spot close up, in focus"
+- runFlow: smartcam-no-camera.yaml
+- takeScreenshot: plant-camera-chip

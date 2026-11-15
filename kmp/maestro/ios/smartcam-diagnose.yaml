@@ -1,0 +1,59 @@
+# Sends the after-shot of the disease mode (continues smartcam-after.yaml RESULT=picked MODE=disease with F-LEAF).
+#   EXPECT  result   VAL-AI-008/009: "Possible causes" with a first cause, then "Is this my plant?" → PLANT →
+#                    "Save to plant journal" reads "Saved to journal"
+#           offline  VAL-AI-012 (app launched with -GTBaseURL http://127.0.0.1:9): the network message
+appId: com.greenthumbplantcare.debug
+name: iOS smart camera — plant check (${EXPECT})
+---
+- tapOn:
+    id: "smartcam_send"
+- runFlow:
+    when:
+      true: ${EXPECT == 'result'}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "diagnosis_result"
+          timeout: 90000
+      - assertVisible:
+          id: "diagnosis_cause_0"
+      - assertVisible: "Possible causes"
+      - takeScreenshot: diagnosis-result
+      - scrollUntilVisible:
+          element:
+            id: "smartcam_isMine"
+          direction: DOWN
+          centerElement: true
+          timeout: 20000
+      - assertVisible: "Is this my plant?"
+      - tapOn:
+          id: "smartcam_isMine"
+      - extendedWaitUntil:
+          visible:
+            id: "smartcam_pickPlantTitle"
+          timeout: 10000
+      - tapOn: ".*${PLANT}.*"
+      - scrollUntilVisible:
+          element:
+            id: "diagnosis_saveJournal"
+          direction: DOWN
+          centerElement: true
+          timeout: 20000
+      - tapOn:
+          id: "diagnosis_saveJournal"
+      - extendedWaitUntil:
+          visible: "Saved to journal"
+          timeout: 30000
+      - takeScreenshot: diagnosis-saved
+- runFlow:
+    when:
+      true: ${EXPECT == 'offline'}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "smartcam_message"
+          timeout: 90000
+      - assertVisible: "Could not reach the server. Check your connection and try again."
+      - assertVisible:
+          id: "smartcam_backToPhoto"
+      - takeScreenshot: diagnosis-offline

@@ -1,0 +1,80 @@
+# VAL-JOURNAL-001/003/004: the note composer and note delete in the journal of plant NAME. Start signed in.
+#   ACTION  add     the "Add note" bar is hidden while the field is empty; type "Note iOS 1" and add it
+#           cancel  the delete dialog shows the note text, Cancel keeps the note
+#           delete  delete and confirm: the note goes away
+appId: com.greenthumbplantcare.debug
+name: iOS journal — note (${ACTION})
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- tapOn: "Open plant card ${NAME}.*"
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_name"
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      id: "journal_noteInput"
+    direction: DOWN
+    centerElement: true
+- runFlow:
+    when:
+      true: ${ACTION == 'add'}
+    commands:
+      - assertNotVisible:
+          id: "journal_addNote"
+      - tapOn:
+          id: "journal_noteInput"
+      - waitForAnimationToEnd
+      - inputText: "Note iOS 1"
+      - extendedWaitUntil:
+          visible:
+            id: "journal_addNote"
+          timeout: 5000
+      - tapOn:
+          id: "journal_addNote"
+      - extendedWaitUntil:
+          notVisible:
+            id: "journal_addNote"
+          timeout: 15000
+      - assertVisible: "Note iOS 1"
+      - assertVisible: "Note"
+      - takeScreenshot: journal-note-added
+- runFlow:
+    when:
+      true: ${ACTION == 'cancel' || ACTION == 'delete'}
+    commands:
+      - scrollUntilVisible:
+          element:
+            text: "Note iOS 1"
+          direction: DOWN
+          centerElement: true
+      - tapOn: "Delete note"
+      - extendedWaitUntil:
+          visible: "Delete this note?"
+          timeout: 5000
+      - assertVisible: ".*Note iOS 1.*"
+      - assertVisible: "Cancel"
+      - assertVisible: "Delete"
+- runFlow:
+    when:
+      true: ${ACTION == 'cancel'}
+    commands:
+      - takeScreenshot: journal-delete-confirm
+      - tapOn: "Cancel"
+      - extendedWaitUntil:
+          notVisible: "Delete this note?"
+          timeout: 5000
+      - assertVisible: "Note iOS 1"
+- runFlow:
+    when:
+      true: ${ACTION == 'delete'}
+    commands:
+      - tapOn: "Delete"
+      - extendedWaitUntil:
+          notVisible: "Note iOS 1"
+          timeout: 10000
+      - takeScreenshot: journal-note-deleted

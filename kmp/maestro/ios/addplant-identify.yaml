@@ -1,0 +1,27 @@
+# VAL-AI-007: Add Plant cover → "Find species by photo" shows the species dialog with a candidate and the
+# Pl@ntNet attribution. Continues photo-add-open.yaml (ACTION=gallery) after `photo-pick.sh … pick` of F-PLANT.
+appId: com.greenthumbplantcare.debug
+name: iOS Add Plant — identify the cover
+---
+- extendedWaitUntil:
+    visible:
+      id: "addPlant_identify"
+    timeout: 15000
+- tapOn:
+    id: "addPlant_identify"
+- extendedWaitUntil:
+    visible:
+      id: "identify_dialog"
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: "identify_candidate_0"
+    timeout: 60000
+- scrollUntilVisible:
+    element:
+      id: "identify_poweredBy"
+    direction: DOWN
+    timeout: 20000
+- assertVisible:
+    id: "identify_candidate_0"
+- takeScreenshot: addplant-identify-dialog

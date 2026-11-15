@@ -1,0 +1,36 @@
+# VAL-JOURNAL-002/005: "Water Plant" adds a "Watered" entry with today's date to the journal of plant NAME; its
+# "Delete entry" asks first and says the watering date stays, Cancel keeps the entry. Start signed in, NAME due.
+appId: com.greenthumbplantcare.debug
+name: iOS journal — watering entry
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- tapOn: "Open plant card ${NAME}.*"
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_name"
+    timeout: 20000
+- tapOn: "Water Plant"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Watered"
+    direction: DOWN
+    centerElement: true
+    timeout: 20000
+- takeScreenshot: journal-watered
+- tapOn: "Delete entry"
+- extendedWaitUntil:
+    visible: "Delete this entry?"
+    timeout: 5000
+- assertVisible: "The entry will be removed from the journal. The watering date stays the same."
+- assertVisible: "Cancel"
+- takeScreenshot: journal-care-delete-confirm
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    notVisible: "Delete this entry?"
+    timeout: 5000
+- assertVisible: "Watered"

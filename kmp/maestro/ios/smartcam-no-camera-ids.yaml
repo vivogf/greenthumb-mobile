@@ -1,0 +1,24 @@
+# The camera items of VAL-AI-002 by test tag (any UI language).
+appId: com.greenthumbplantcare.debug
+name: iOS smart camera — no camera items (tags)
+---
+- assertVisible:
+    id: "smartcam_gallery"
+- assertNotVisible:
+    id: "smartcam_shutter"
+- assertNotVisible:
+    id: "smartcam_flash"
+- assertNotVisible:
+    id: "smartcam_preview"
+- assertNotVisible:
+    id: "smartcam_viewfinder"
+- assertNotVisible:
+    id: "smartcam_zoomLabel"
+- assertNotVisible:
+    id: "smartcam_cameraMessage"
+- assertNotVisible:
+    id: "smartcam_systemCamera"
+- assertNotVisible:
+    id: "smartcam_openSettings"
+- assertNotVisible:
+    id: "smartcam_fallbackGallery"

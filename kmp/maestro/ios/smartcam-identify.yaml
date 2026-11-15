@@ -1,0 +1,56 @@
+# Sends the after-shot of the plant mode (continues smartcam-after.yaml RESULT=picked MODE=plant with F-PLANT).
+#   EXPECT  result   VAL-AI-005/006: a Monstera candidate with the Pl@ntNet attribution, then "Add to my plants"
+#                    opens Add Plant with the species name, "from species" and the photo. The name is the
+#                    Pl@ntNet common name in the UI language: "Swiss cheese plant" in English; the Russian name
+#                    «Монстера…» is checked by smartcam-ru.yaml
+#           offline  VAL-AI-011 (app launched with -GTBaseURL http://127.0.0.1:9): "Identification is unavailable"
+appId: com.greenthumbplantcare.debug
+name: iOS smart camera — identify species (${EXPECT})
+---
+- tapOn:
+    id: "smartcam_send"
+- runFlow:
+    when:
+      true: ${EXPECT == 'result'}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "smartcam_candidate_0"
+          timeout: 60000
+      - assertVisible:
+          id: "smartcam_candidate_0"
+          text: ".*Monstera.*"
+      - takeScreenshot: identify-result
+      - scrollUntilVisible:
+          element:
+            text: ".*Pl@ntNet.*"
+          direction: DOWN
+          timeout: 20000
+      - scrollUntilVisible:
+          element:
+            id: "smartcam_addToMine"
+          direction: DOWN
+          centerElement: true
+          timeout: 20000
+      - tapOn:
+          id: "smartcam_addToMine"
+      - extendedWaitUntil:
+          visible:
+            id: "addPlant_form"
+          timeout: 15000
+      - assertVisible: ".*(Monstera|Swiss cheese plant).*"
+      - assertVisible: ".*from species.*"
+      - assertNotVisible: "Add photo"
+      - takeScreenshot: addmine-form-en
+- runFlow:
+    when:
+      true: ${EXPECT == 'offline'}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "smartcam_message"
+          timeout: 30000
+      - assertVisible: ".*Identification is unavailable.*"
+      - assertVisible:
+          id: "smartcam_backToPhoto"
+      - takeScreenshot: identify-offline

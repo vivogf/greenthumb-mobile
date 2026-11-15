@@ -1,0 +1,14 @@
+# Shared by the smart camera flows (VAL-AI-002, VAL-AI-010): the gallery-only smart camera shows no camera
+# viewfinder or controls and no "camera unavailable" card, and no permission alert. English UI; the tags alone
+# are in smartcam-no-camera-ids.yaml.
+appId: com.greenthumbplantcare.debug
+name: iOS smart camera — no camera items
+---
+- runFlow: smartcam-no-camera-ids.yaml
+- assertVisible: "Choose from gallery"
+- assertNotVisible: "Photograph the plant"
+- assertNotVisible: "Photograph the sick spot"
+- assertNotVisible: ".*The camera did not start.*"
+- assertNotVisible: ".*No access to the camera.*"
+- assertNotVisible: ".*Would Like to Access the Camera.*"
+- assertNotVisible: ".*Would Like to Access Your Photos.*"

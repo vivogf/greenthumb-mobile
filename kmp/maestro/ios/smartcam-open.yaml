@@ -1,0 +1,54 @@
+# VAL-AI-001/002 (and the start of VAL-AI-003..005, 008, 011, 012 and VAL-PHOTO-013d): Dashboard "Smart camera"
+# opens the gallery-only smart camera with "Plant · Problem", ✕ and "Choose from gallery", no camera items in
+# either mode. Start signed in. Parameters (-e):
+#   LAUNCH  yes  relaunch the app first;  no  continue (after `simctl launch … -GTBaseURL http://127.0.0.1:9`)
+#   MODE    plant | disease  the mode to leave selected
+#   ACTION  gallery  tap "Choose from gallery" (then photo-pick.sh and smartcam-after.yaml);  none  stop here
+appId: com.greenthumbplantcare.debug
+name: iOS smart camera — open (${MODE}, ${ACTION})
+---
+- runFlow:
+    when:
+      true: ${LAUNCH == 'yes'}
+    commands:
+      - launchApp:
+          stopApp: true
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- tapOn: "Smart camera"
+- extendedWaitUntil:
+    visible:
+      id: "smartcam_screen"
+    timeout: 10000
+- assertVisible:
+    id: "smartcam_modes"
+- assertVisible:
+    id: "smartcam_close"
+- assertVisible: "Plant"
+- assertVisible: "Problem"
+- assertVisible: "The whole plant, in daylight"
+- runFlow: smartcam-no-camera.yaml
+- takeScreenshot: smartcam-plant
+- tapOn:
+    id: "smartcam_mode_disease"
+- extendedWaitUntil:
+    visible: "The sick spot close up, in focus"
+    timeout: 5000
+- runFlow: smartcam-no-camera.yaml
+- takeScreenshot: smartcam-disease
+- runFlow:
+    when:
+      true: ${MODE == 'plant'}
+    commands:
+      - tapOn:
+          id: "smartcam_mode_plant"
+      - extendedWaitUntil:
+          visible: "The whole plant, in daylight"
+          timeout: 5000
+- runFlow:
+    when:
+      true: ${ACTION == 'gallery'}
+    commands:
+      - tapOn:
+          id: "smartcam_gallery"

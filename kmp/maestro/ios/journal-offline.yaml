@@ -1,0 +1,31 @@
+# VAL-JOURNAL-006: a note needs the network. Before the flow: launch with -GTBaseURL http://127.0.0.1:9 (no
+# launchApp here). Plant NAME; the text stays in the field after the message.
+appId: com.greenthumbplantcare.debug
+name: iOS journal — note offline
+---
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- tapOn: "Open plant card ${NAME}.*"
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_name"
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      id: "journal_noteInput"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "journal_noteInput"
+- waitForAnimationToEnd
+- inputText: "Offline note"
+- tapOn:
+    id: "journal_addNote"
+- extendedWaitUntil:
+    visible:
+      id: "journal_message"
+    timeout: 5000
+- assertVisible: "Network connection required. The note is not saved; your text is kept.*"
+- assertVisible: "Offline note"
+- takeScreenshot: journal-offline-message

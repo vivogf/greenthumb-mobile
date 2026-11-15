@@ -107,7 +107,7 @@ iOS has no camera option: the Add Plant photo sheet, the plant cover sheet and t
 offer only the gallery (`platformHasCamera = false`). The gallery is the system picker (PHPicker). It
 runs out of process, so Maestro and `axe describe-ui` cannot see it; `photo-pick.sh` taps it by
 coordinates with AXe. A picker step is always three commands: a `*-open.yaml` flow that opens the
-picker, `photo-pick.sh <UDID> pick <column>` or `photo-pick.sh <UDID> cancel`, and the matching
+picker, `photo-pick.sh <UDID> pick <column> [row]` or `photo-pick.sh <UDID> cancel`, and the matching
 `*-picked.yaml` flow (no `launchApp`).
 
 Setup: a throwaway account through the API (`create-anonymous`, key straight to a 600 file),
@@ -127,3 +127,47 @@ The picker then shows f-jpeg-p (orange) in column 1 and f-heic (green) in column
 | 8 | `photo-diary-delete.yaml -e NAME=PhotoFern -e "CAPTION=Diary one"`; photo count 0 | VAL-PHOTO-012 |
 | 9 | OFFLINE-LAUNCH, `photo-offline.yaml -e NAME=PhotoFern` (check the cover on both screenshots) | VAL-PHOTO-014 |
 | 10 | `$ curl DELETE /api/auth/account`, `/me` and login → 401 | cleanup |
+
+## Journal flows (`journal-*.yaml`, m2-journal-ai)
+
+Setup: a throwaway account through the API with plants `JournalFern` (last watered two weeks ago, so it is due) and
+`AiFern`, then `auth-signin-plain.yaml`. English UI. Server checks use the account's session:
+`GET /api/plants/<id>/events?limit=50` (filter the text; never print the key or the cookie).
+
+| Step | Flow / command | Covers |
+|---|---|---|
+| 1 | `journal-note.yaml -e NAME=JournalFern -e ACTION=add`; events have a `note` "Note iOS 1" | VAL-JOURNAL-001 |
+| 2 | `journal-note.yaml … -e ACTION=cancel`; the event is still there | VAL-JOURNAL-003 |
+| 3 | `journal-note.yaml … -e ACTION=delete`; no event with that text | VAL-JOURNAL-004 |
+| 4 | `journal-water.yaml -e NAME=JournalFern` | VAL-JOURNAL-002, 005 |
+| 5 | `$ simctl launch … -GTBaseURL http://127.0.0.1:9`, `journal-offline.yaml -e NAME=JournalFern`; no "Offline note" event | VAL-JOURNAL-006 |
+
+`journal-find.yaml -e NAME=<plant> -e TEXT=<regex> -e SHOT=<name>` scrolls to a journal entry (VAL-AI-009).
+
+## Smart camera flows (`smartcam-*.yaml`, `addplant-identify.yaml`, m2-journal-ai)
+
+iOS has no in-app camera, so the smart camera starts on a gallery screen (`smartcam_screen`): ✕, the plant chip,
+the mode hint, «Растение · Болезнь» and «Выбрать из галереи» (`smartcam_gallery`). No viewfinder, shutter, flash
+or "camera unavailable" card; `smartcam-no-camera.yaml` (English texts and tags) and
+`smartcam-no-camera-ids.yaml` (tags only) assert that. The picked photo goes to the usual after-shot screen.
+
+Setup: as for the journal flows, plus once `xcrun simctl addmedia <UDID> fixtures/f-plant.jpg fixtures/f-leaf.jpg`
+(see `fixtures/README.md` for the sources and licences). The picker grid is sorted by the date the photo was
+taken: with the four fixtures and the simulator's sample photos, f-leaf is `pick 3 1` and f-plant (EXIF date
+2008) is `pick 2 4`. Check on a screenshot of the picker first. Pl@ntNet answers with the common name in the
+UI language ("Swiss cheese plant" in English, «Монстера…» in Russian).
+
+| Step | Flow / command | Covers |
+|---|---|---|
+| 1 | `smartcam-open.yaml -e LAUNCH=yes -e MODE=plant -e ACTION=gallery`, `photo-pick.sh <UDID> pick 2 4`, `smartcam-after.yaml -e RESULT=picked -e MODE=plant` | VAL-AI-001, 002, 003 (plant), 004 (15 s, nothing sent) |
+| 2 | `smartcam-retake.yaml`, `photo-pick.sh <UDID> pick 3 1`, `smartcam-after.yaml -e RESULT=picked -e MODE=disease` | VAL-AI-003 (disease) |
+| 3 | `smartcam-diagnose.yaml -e EXPECT=result -e PLANT=AiFern`; `journal-find.yaml -e NAME=AiFern -e "TEXT=(Что с растением\?\|Plant check): .*" -e SHOT=aifern-journal`; `$ curl GET /api/plants/<id>/photos` has the "Plant check: …" caption | VAL-AI-008, 009 |
+| 4 | step 1 again, then `smartcam-identify.yaml -e EXPECT=result` | VAL-AI-005, 006 (English name) |
+| 5 | `$ simctl launch … -AppleLanguages '(ru)' -AppleLocale ru_RU`, `smartcam-ru.yaml -e STEP=open`, `photo-pick.sh <UDID> pick 2 4`, `smartcam-ru.yaml -e STEP=result` | VAL-AI-001, 002 in Russian; VAL-AI-005, 006 («Монстера», «по виду») |
+| 6 | `smartcam-plant-check.yaml -e NAME=AiFern` | VAL-AI-010 |
+| 7 | `smartcam-open.yaml -e LAUNCH=yes -e MODE=plant -e ACTION=gallery`, `photo-pick.sh <UDID> cancel`, `smartcam-after.yaml -e RESULT=cancelled -e MODE=plant` | VAL-PHOTO-013 (d) |
+| 8 | `photo-add-open.yaml -e ACTION=gallery`, `photo-pick.sh <UDID> pick 2 4`, `addplant-identify.yaml` | VAL-AI-007 |
+| 9 | `$ simctl launch … -GTBaseURL http://127.0.0.1:9`, `smartcam-open.yaml -e LAUNCH=no -e MODE=plant -e ACTION=gallery`, `photo-pick.sh <UDID> pick 2 4`, `smartcam-after.yaml -e RESULT=picked -e MODE=plant`, `smartcam-identify.yaml -e EXPECT=offline` | VAL-AI-011 |
+| 10 | the same offline launch, `smartcam-open.yaml -e LAUNCH=no -e MODE=disease -e ACTION=gallery`, `photo-pick.sh <UDID> pick 3 1`, `smartcam-after.yaml -e RESULT=picked -e MODE=disease`, `smartcam-diagnose.yaml -e EXPECT=offline` | VAL-AI-012 |
+| 11 | `plutil -extract NSCameraUsageDescription raw -o - <app>/Info.plist` and `NSPhotoLibraryUsageDescription` for the Debug and Release builds: both exit 1 | VAL-PHOTO-004 |
+| 12 | `$ curl DELETE /api/auth/account`, `/me` and login → 401 | cleanup |

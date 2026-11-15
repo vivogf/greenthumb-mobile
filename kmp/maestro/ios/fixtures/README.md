@@ -24,3 +24,14 @@ for p in CommandLine.arguments.dropFirst() {
 
 Put them in the simulator's Photos with `xcrun simctl addmedia <UDID> f-jpeg-p.jpg f-heic.heic`.
 The iOS unit tests (`ImagePipelineIosTest`) build the same images in memory, so they do not read these files.
+
+## Real photos (Wikimedia Commons)
+
+Downloaded for the AI flows (species identification and diagnosis need a real picture). These keep their EXIF as published.
+
+| File | Picture | Source | Author | Licence |
+|---|---|---|---|---|
+| `f-plant.jpg` (F-PLANT) | Monstera deliciosa (Swiss cheese plant) with a «MONSTERA» label, 1280×853 | https://commons.wikimedia.org/wiki/File:Swiss_Cheese_Plant_(Monstera_deliciosa)_(2858303740).jpg | Cliff from Arlington, Virginia, USA | CC BY 2.0, https://creativecommons.org/licenses/by/2.0 |
+| `f-leaf.jpg` (F-LEAF) | Tomato leaves with Septoria leaf spot, 1280×720 (Commons 1280 px thumbnail) | https://commons.wikimedia.org/wiki/File:Tomato_septoria_leaf_spot_3007.jpg | Wolan268 | CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/ |
+
+Put them in the simulator's Photos with `xcrun simctl addmedia <UDID> f-plant.jpg f-leaf.jpg`.
