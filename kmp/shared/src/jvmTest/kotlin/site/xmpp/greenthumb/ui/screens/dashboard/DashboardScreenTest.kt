@@ -239,6 +239,9 @@ class DashboardScreenTest {
 
         var waterAllCount = 0
         var postponeAllCount = 0
+
+        /** Пока флаг стоит, POST /api/plants/postpone-all отвечает 500. */
+        @Volatile var failPostponeAll = false
         val bulkRequests = mutableListOf<String>()
 
         private val JSON_HEADERS = headersOf("Content-Type", "application/json")
@@ -312,7 +315,11 @@ class DashboardScreenTest {
                     if (path.endsWith("water-all")) waterAllCount++ else postponeAllCount++
                     val body = (request.body as? TextContent)?.text.orEmpty()
                     bulkRequests += "${request.method.value} $path body=[$body]"
-                    respond("""{"success":true,"count":2}""", HttpStatusCode.OK, JSON_HEADERS)
+                    if (failPostponeAll && path.endsWith("postpone-all")) {
+                        respond("""{"error":"postpone failed"}""", HttpStatusCode.InternalServerError, JSON_HEADERS)
+                    } else {
+                        respond("""{"success":true,"count":2}""", HttpStatusCode.OK, JSON_HEADERS)
+                    }
                 }
                 path.startsWith("/api/plants/") && request.method == HttpMethod.Patch -> {
                     patchCount++
@@ -1095,11 +1102,12 @@ class DashboardScreenTest {
                 .joinToString(" ") { it.text }
             assertTrue(scope.contains("every plant that needs water"), scope)
             assertTrue(scope.contains("hidden by search"), scope)
-            assertTrue(scope.contains("last watering to yesterday"), scope)
+            assertTrue(scope.contains("reminds you about them tomorrow"), scope)
+            assertTrue(scope.contains("keeps their watering date"), scope)
             assertTrue(!scope.contains("day later") && !scope.contains("by one day"), "no one-day shift promise: $scope")
             assertTrue(scope.none { it.isDigit() }, "no local count claim: $scope")
 
-            // Requests are unchanged: one bare POST each, the server chooses the plants.
+            // Один POST на кнопку, набор растений выбирает сервер; перенос просит snooze.
             clickAt(hasClickAction() and hasText("Postpone All"))
             waitUntil(timeoutMillis = TIMEOUT) { graph.server.postponeAllCount == 1 }
             waitForIdle()
@@ -1108,15 +1116,59 @@ class DashboardScreenTest {
             waitUntil(timeoutMillis = TIMEOUT) { graph.server.waterAllCount == 1 }
             waitForIdle()
             assertEquals(
-                listOf("POST /api/plants/postpone-all body=[]", "POST /api/plants/water-all body=[]"),
+                listOf("""POST /api/plants/postpone-all body=[{"mode":"snooze"}]""", "POST /api/plants/water-all body=[]"),
                 graph.server.bulkRequests.toList(),
             )
 
             runOnIdle { graph.close() }
         }
     }
+
+    @Test
+    fun postpone_all_offline_says_network_needed_and_sends_nothing() {
+        val graph = newHarness()
+        presetEnglishSignedOut()
+        runDesktopComposeUiTest {
+            setContent { App(graph.session, graph.connectivity, graph.opener, graph.settings, graph.push) }
+            openDashboard()
+            clickAt(hasClickAction() and hasText("Water (2)"))
+            waitUntilAtLeastOneExists(hasText("Postpone All"), TIMEOUT)
+            graph.connectivity.setOnline(false)
+            waitForIdle()
+            clickAt(hasClickAction() and hasText("Postpone All"))
+            waitUntilAtLeastOneExists(hasText(POSTPONE_OFFLINE_EN), TIMEOUT)
+            assertEquals(0, graph.server.postponeAllCount)
+            assertTrue(graph.server.bulkRequests.isEmpty())
+            onNodeWithText("Fern").assertExists()
+            onNodeWithText("Basil").assertExists()
+            runOnIdle { graph.close() }
+        }
+    }
+
+    @Test
+    fun postpone_all_server_error_shows_the_error_and_keeps_the_list() {
+        val graph = newHarness()
+        graph.server.failPostponeAll = true
+        presetEnglishSignedOut()
+        runDesktopComposeUiTest {
+            setContent { App(graph.session, graph.connectivity, graph.opener, graph.settings, graph.push) }
+            openDashboard()
+            clickAt(hasClickAction() and hasText("Water (2)"))
+            waitUntilAtLeastOneExists(hasText("Postpone All"), TIMEOUT)
+            clickAt(hasClickAction() and hasText("Postpone All"))
+            waitUntil(timeoutMillis = TIMEOUT) { graph.server.postponeAllCount == 1 }
+            waitUntilAtLeastOneExists(hasText("postpone failed", substring = true), TIMEOUT)
+            onNodeWithText("Fern").assertExists()
+            onNodeWithText("Basil").assertExists()
+            runOnIdle { graph.close() }
+        }
+    }
+
     private companion object {
         const val TIMEOUT: Long = 10_000L
+
+        const val POSTPONE_OFFLINE_EN: String =
+            "Postpone needs a network connection. Nothing was postponed. Try again when you are online."
 
         const val LOAD_FAILED_EN: String = "Could not load your plants. Check your connection and try again."
 

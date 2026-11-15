@@ -82,6 +82,7 @@ import site.xmpp.greenthumb.core.platform.photoDataUri
 import site.xmpp.greenthumb.core.platform.platformHasCamera
 import site.xmpp.greenthumb.data.PlantRepositoryOpener
 import site.xmpp.greenthumb.data.SaveOutcome
+import site.xmpp.greenthumb.data.WateringStatus
 import site.xmpp.greenthumb.data.waterDue
 import site.xmpp.greenthumb.ui.components.DestructiveButton
 import site.xmpp.greenthumb.ui.components.GtAlertDialog
@@ -543,8 +544,30 @@ public fun PlantDetailScreen(
                     }
                 }
             }
+            // Отсрочка с детали: тот же путь, что у полива (updateOrQueue-правило) — офлайн в очередь
+            // без диалога, отказ сервера — откат и тот же диалог ошибки. Флаг ставится до запуска
+            // корутины: второй быстрый тап по варианту второго запроса не шлёт.
+            var postponeSheetOpen by remember(plant.id) { mutableStateOf(false) }
+            var postponePending by remember(plant.id) { mutableStateOf(false) }
+            fun postponeNow(choice: PostponeChoice) {
+                if (postponePending) return
+                postponePending = true
+                postponeSheetOpen = false
+                scope.launch {
+                    try {
+                        val outcome = repo.postpone(plant.id, choice.days, choice.soilMoist)
+                        if (outcome is SaveOutcome.Saved) journalRefreshKey++
+                    } catch (cancellation: CancellationException) {
+                        throw cancellation
+                    } catch (error: Throwable) {
+                        errorDialogMessage = error.message ?: error.toString()
+                    } finally {
+                        postponePending = false
+                    }
+                }
+            }
             val countdowns = plantCareCountdowns(plant, today, season)
-            val waterDueState = waterDue(plant.lastWateredDate, plant.waterFrequencyDays, today, season)
+            val waterDueState = waterDue(plant.lastWateredDate, plant.waterFrequencyDays, today, season, plant.snoozedUntil)
             val winterMode = season.isAdjusted(plant.lastWateredDate)
             val wateredLabel = when (val label = wateredAgoLabel(plant.lastWateredDate, today)) {
                 WateredAgoLabel.Today -> todayText
@@ -727,6 +750,13 @@ public fun PlantDetailScreen(
                                 successLabel = wateredSuccessLabel,
                                 contentDescription = waterPlantA11yLabel,
                             )
+                            if (waterDueState.status != WateringStatus.Healthy) {
+                                Spacer(modifier = Modifier.height(Spacing.sm))
+                                PostponeAction(onClick = {
+                                    focusManager.clearFocus()
+                                    if (!postponePending) postponeSheetOpen = true
+                                })
+                            }
                         }
 
                         // ── Продвинутый уход 2×N (только настроенные частоты) ──
@@ -1081,6 +1111,16 @@ public fun PlantDetailScreen(
                         namePlaceForm = null
                         focusManager.clearFocus()
                         openNamePlace.toPatch()?.let(::update)
+                    },
+                )
+            }
+
+            if (postponeSheetOpen) {
+                PostponeSheet(
+                    onChoice = ::postponeNow,
+                    onDismiss = {
+                        postponeSheetOpen = false
+                        focusManager.clearFocus()
                     },
                 )
             }

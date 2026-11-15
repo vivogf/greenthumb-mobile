@@ -136,6 +136,7 @@ import site.xmpp.greenthumb.ui.res.dashboard_noPlants
 import site.xmpp.greenthumb.ui.res.dashboard_noPlantsFound
 import site.xmpp.greenthumb.ui.res.dashboard_plantsWatered
 import site.xmpp.greenthumb.ui.res.dashboard_postponeAll
+import site.xmpp.greenthumb.ui.res.dashboard_postponeAllNetworkRequired
 import site.xmpp.greenthumb.ui.res.dashboard_refreshFailed
 import site.xmpp.greenthumb.ui.res.dashboard_unsaved
 import site.xmpp.greenthumb.ui.res.dashboard_search
@@ -196,7 +197,8 @@ private const val BulkBannerBorderAlpha: Float = 36f / 255f
  * полноэкранную ошибку поверх данных (VAL-DASH-009; полноэкранная ветка
  * RN — баг, не переносится). Поливы оптимистичны с откатом и журналом;
  * postponeAll — без оптимистичности, список меняется только после ответа
- * (VAL-DATA-004), алерта на ошибку переноса нет (RN-паритет).
+ * (VAL-DATA-004); перенос требует сети: офлайн — сразу сообщение «нужна сеть»
+ * без запроса, ошибка сервера — диалог ошибки (0.9 snooze, VAL-WATER-024).
  *
  * Отличия от RN, осознанные:
  * - анимации отвязаны от данных (architecture.md §7): репозиторий пишет
@@ -284,6 +286,7 @@ public fun DashboardScreen(
     // прежних местах). Снимается вместе с snapHeldIds.
     var snapOrderIds by remember { mutableStateOf(emptyList<String>()) }
     var errorDialogMessage by remember { mutableStateOf<String?>(null) }
+    val postponeAllNetworkText = stringResource(Res.string.dashboard_postponeAllNetworkRequired)
 
     // Имя пользователя в шапке (RN user?.name; офлайн-кэш тоже пользователь).
     val sessionState by session.state.collectAsState()
@@ -431,7 +434,7 @@ public fun DashboardScreen(
         val due = dueCount
         val dueIds = plants
             .filter {
-                wateringStatus(it.lastWateredDate, it.waterFrequencyDays, today, season) !=
+                wateringStatus(it.lastWateredDate, it.waterFrequencyDays, today, season, it.snoozedUntil) !=
                     WateringStatus.Healthy
             }
             .map { it.id }
@@ -477,12 +480,17 @@ public fun DashboardScreen(
     }
 
     /**
-     * Массовый перенос (RN postponeAllMutation): без оптимистичности —
-     * список меняется только после ответа (репозиторий: вызов → refresh).
-     * Алерта на ошибку НЕТ (RN-паритет, VAL-DATA-004).
+     * Массовый перенос (`{"mode":"snooze"}`): без оптимистичности — список
+     * меняется только после ответа (репозиторий: вызов → refresh). Нужна сеть:
+     * офлайн — сразу сообщение, запроса нет; сеть пропала в пути — то же
+     * сообщение; отказ сервера — диалог с ошибкой. В очередь не ставится.
      */
     fun postponeAll() {
         if (postponePending) return
+        if (!online) {
+            errorDialogMessage = postponeAllNetworkText
+            return
+        }
         postponePending = true
         scope.launch {
             try {
@@ -490,7 +498,11 @@ public fun DashboardScreen(
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (error: Throwable) {
-                // RN onError нет — ошибка молча (onSettled только invalidate).
+                errorDialogMessage = if (isHeldForReplay(error)) {
+                    postponeAllNetworkText
+                } else {
+                    error.message ?: error.toString()
+                }
             } finally {
                 postponePending = false
             }
@@ -1232,7 +1244,7 @@ private const val GRID_COLS: Int = 3
 @Composable
 private fun statusAccent(plant: PlantDto, today: LocalDate, season: SeasonContext): Color {
     val scheme = MaterialTheme.colorScheme
-    return when (wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season)) {
+    return when (wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season, plant.snoozedUntil)) {
         WateringStatus.Overdue -> scheme.error
         WateringStatus.Today -> greenThumbExtendedColors().amber
         WateringStatus.Healthy -> scheme.tertiary
@@ -1246,8 +1258,8 @@ private data class StatusPillInfo(val text: String, val color: Color, val bg: Co
 private fun statusPill(plant: PlantDto, today: LocalDate, season: SeasonContext): StatusPillInfo {
     val scheme = MaterialTheme.colorScheme
     val extended = greenThumbExtendedColors()
-    val days = daysUntilWatering(plant.lastWateredDate, plant.waterFrequencyDays, today, season)
-    return when (wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season)) {
+    val days = daysUntilWatering(plant.lastWateredDate, plant.waterFrequencyDays, today, season, plant.snoozedUntil)
+    return when (wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season, plant.snoozedUntil)) {
         WateringStatus.Overdue -> StatusPillInfo(
             text = pluralStringResource(Res.plurals.plant_overdue, -days, -days),
             color = scheme.error,
@@ -1370,7 +1382,7 @@ private fun PlantListItem(
         }
         // RN WaterButtonWithParticles compact: спиннер живёт ВНУТРИ кнопки
         // (isWatering), всплеск частиц поверх — в компоненте.
-        if (wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season) !=
+        if (wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season, plant.snoozedUntil) !=
             WateringStatus.Healthy
         ) {
             GtWaterButton(
@@ -1490,7 +1502,7 @@ private fun PlantCard(
                     color = scheme.onSurfaceVariant,
                 )
             }
-            if (wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season) !=
+            if (wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season, plant.snoozedUntil) !=
                 WateringStatus.Healthy
             ) {
                 // RN WaterButtonWithParticles fullWidth (спиннер/частицы внутри).
@@ -1527,8 +1539,8 @@ private fun PlantGridCell(
     val extended = greenThumbExtendedColors()
     val openLabel = stringResource(Res.string.a11y_openPlant, plant.name)
     val waterLabel = stringResource(Res.string.a11y_waterPlant, plant.name)
-    val status = wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season)
-    val days = daysUntilWatering(plant.lastWateredDate, plant.waterFrequencyDays, today, season)
+    val status = wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season, plant.snoozedUntil)
+    val days = daysUntilWatering(plant.lastWateredDate, plant.waterFrequencyDays, today, season, plant.snoozedUntil)
     val needsWater = status != WateringStatus.Healthy
     val accent = statusAccent(plant, today, season)
     val numberColor = when (status) {

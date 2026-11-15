@@ -92,12 +92,34 @@ public class SeasonRule(private val latitudes: TzLatitudes) {
     public fun effectiveWaterIntervalDays(baseDays: Int, lastWatered: String, mode: SeasonMode, zoneId: String?): Int =
         if (isDormantWatering(lastWatered, mode, zoneId)) (baseDays * 3 + 1) / 2 else baseDays
 
-    public fun nextWaterDueDate(lastWatered: String, baseDays: Int, mode: SeasonMode, zoneId: String?): LocalDate =
+    /** Только сезонная дата полива, без snooze. */
+    public fun seasonalWaterDueDate(lastWatered: String, baseDays: Int, mode: SeasonMode, zoneId: String?): LocalDate =
         LocalDate.parse(lastWatered.take(DATE_LENGTH))
             .plus(effectiveWaterIntervalDays(baseDays, lastWatered, mode, zoneId), DateTimeUnit.DAY)
 
-    public fun nextWaterDue(lastWatered: String, baseDays: Int, mode: SeasonMode, zoneId: String?): String =
-        nextWaterDueDate(lastWatered, baseDays, mode, zoneId).toString()
+    /**
+     * Следующая дата полива: max(сезонная, [snoozedUntil]) (architecture §3.2). Пустой или кривой
+     * snooze не учитывается, как в PWA `nextWaterDue`.
+     */
+    public fun nextWaterDueDate(
+        lastWatered: String,
+        baseDays: Int,
+        mode: SeasonMode,
+        zoneId: String?,
+        snoozedUntil: String? = null,
+    ): LocalDate {
+        val seasonal = seasonalWaterDueDate(lastWatered, baseDays, mode, zoneId)
+        val snooze = snoozeDate(snoozedUntil)
+        return if (snooze != null && snooze > seasonal) snooze else seasonal
+    }
+
+    public fun nextWaterDue(
+        lastWatered: String,
+        baseDays: Int,
+        mode: SeasonMode,
+        zoneId: String?,
+        snoozedUntil: String? = null,
+    ): String = nextWaterDueDate(lastWatered, baseDays, mode, zoneId, snoozedUntil).toString()
 
     public companion object {
         /** |latitude| at or above this is outside the tropics. */
@@ -107,6 +129,19 @@ public class SeasonRule(private val latitudes: TzLatitudes) {
 
         private const val DATE_LENGTH = 10
         private val MONTH = Regex("""^\d{4}-(\d{2})-\d{2}""")
+
+        private val REAL_DATE = Regex("""^\d{4}-\d{2}-\d{2}$""")
+
+        /** Дата snooze или null, если её нет или это не настоящая дата календаря (первые 10 символов). */
+        public fun snoozeDate(snoozedUntil: String?): LocalDate? {
+            val s = snoozedUntil?.take(DATE_LENGTH) ?: return null
+            if (!REAL_DATE.matches(s)) return null
+            return try {
+                LocalDate.parse(s)
+            } catch (_: IllegalArgumentException) {
+                null
+            }
+        }
 
         private fun monthOf(date: String): Int =
             requireNotNull(MONTH.find(date)) { "expected YYYY-MM-DD, got $date" }.groupValues[1].toInt()
@@ -127,8 +162,8 @@ public class SeasonContext(
     public fun effectiveWaterIntervalDays(baseDays: Int, lastWatered: String): Int =
         rule.effectiveWaterIntervalDays(baseDays, lastWatered, mode, zoneId)
 
-    public fun nextWaterDueDate(lastWatered: String, baseDays: Int): LocalDate =
-        rule.nextWaterDueDate(lastWatered, baseDays, mode, zoneId)
+    public fun nextWaterDueDate(lastWatered: String, baseDays: Int, snoozedUntil: String? = null): LocalDate =
+        rule.nextWaterDueDate(lastWatered, baseDays, mode, zoneId, snoozedUntil)
 
     /** True when the winter-mode interval ×1.5 applies to this watering. */
     public fun isAdjusted(lastWatered: String): Boolean = rule.isDormantWatering(lastWatered, mode, zoneId)

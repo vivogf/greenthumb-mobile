@@ -3,6 +3,7 @@ package site.xmpp.greenthumb.season
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -48,10 +49,11 @@ class SeasonRuleVectorsTest {
             val expectedHemisphere = v.getValue("hemisphere").jsonPrimitive.content
             val expectedDays = v.getValue("effectiveDays").jsonPrimitive.int
             val expectedDue = v.getValue("nextDue").jsonPrimitive.content
+            val snooze = v["snoozedUntil"]?.jsonPrimitive?.contentOrNull
             val rule = SeasonRule(latitudes)
             val hemisphere = rule.hemisphere(tz).wire
             val days = rule.effectiveWaterIntervalDays(base, last, mode, tz)
-            val due = rule.nextWaterDue(last, base, mode, tz)
+            val due = rule.nextWaterDue(last, base, mode, tz, snooze)
             ran++
             if (hemisphere != expectedHemisphere || days != expectedDays || due != expectedDue) {
                 failures += "vector $i ($name): hemisphere=$hemisphere/$expectedHemisphere " +
@@ -60,7 +62,9 @@ class SeasonRuleVectorsTest {
         }
         println("season-vectors.json cases run: $ran of ${vectors.size}")
         assertEquals(vectors.size, ran)
-        assertTrue(vectors.size >= 40, "only ${vectors.size} vectors")
+        assertTrue(vectors.size >= 61, "only ${vectors.size} vectors")
+        val snoozeCases = vectors.count { it.jsonObject.containsKey("snoozedUntil") }
+        assertTrue(snoozeCases >= 11, "only $snoozeCases snooze vectors")
         assertEquals(emptyList(), failures)
     }
 

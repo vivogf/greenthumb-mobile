@@ -28,6 +28,9 @@ import site.xmpp.greenthumb.core.network.InsertPlantDto
 import site.xmpp.greenthumb.core.network.Patch
 import site.xmpp.greenthumb.core.network.PatchPlantDto
 import site.xmpp.greenthumb.core.network.PlantDto
+import site.xmpp.greenthumb.core.network.PostponeRequest
+import site.xmpp.greenthumb.core.network.PostponeResponse
+import kotlinx.datetime.plus
 import site.xmpp.greenthumb.core.storage.GreenThumbDb
 import site.xmpp.greenthumb.core.storage.PendingMutationEntity
 import site.xmpp.greenthumb.core.storage.PlantDatabases
@@ -239,10 +242,7 @@ public class PlantRepository(
                     payload = json.encodeToString(WaterPayload(today)),
                     snapshotJson = json.encodeToString(current.toDto()),
                 )
-                db.store().savePlantWithPending(
-                    current.copy(lastWateredDate = today),
-                    entry,
-                )
+                db.store().savePlantWithPending(current.watered(today), entry)
                 entry
             },
             effect = PlantEffect.Water(plantId),
@@ -269,7 +269,7 @@ public class PlantRepository(
         val todayDate = clocks.today()
         gate.withLock {
             val due = db.plants().listAll().filter { plant ->
-                wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, todayDate, season) !=
+                wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, todayDate, season, plant.snoozedUntil) !=
                     WateringStatus.Healthy
             }
             if (due.isEmpty()) {
@@ -287,7 +287,7 @@ public class PlantRepository(
                 snapshotJson = json.encodeToString(due.map { it.toDto() }),
             )
             db.store().savePlantsWithPending(
-                due.map { it.copy(lastWateredDate = today) },
+                due.map { it.watered(today) },
                 entry,
             )
             effectSink.tryEmit(PlantEffect.WaterAll(ids))
@@ -321,6 +321,44 @@ public class PlantRepository(
                 }
             }
         }
+    }
+
+    /**
+     * Откладывает полив растения на [days] дней от сегодня (дата нажатия) с ответом про почву [soilMoist].
+     * Офлайн-правило то же, что у полива с детали ([updateOrQueue]): snooze пишется сразу, без сети —
+     * [SaveOutcome.Queued], досылка шлёт ту же дату нажатия; HTTP-отказ откатывает растение и бросает ошибку.
+     * Запись журнала появляется только из ответа сервера.
+     */
+    public suspend fun postpone(plantId: String, days: Int, soilMoist: Boolean?): SaveOutcome {
+        val on = clocks.todayString()
+        return plantQueues.withPlant(plantId) {
+            queuedOnHold(plantId) { postponeQueued(plantId, PostponePayload(days, soilMoist, on)) }
+        }
+    }
+
+    private suspend fun postponeQueued(plantId: String, payload: PostponePayload): PlantDto {
+        val response = runOptimistic(
+            write = {
+                val current = db.plants().getById(plantId)
+                    ?: error("plant $plantId is not in the local cache")
+                val entry = pending(
+                    type = MutationType.POSTPONE,
+                    plantId = plantId,
+                    payload = json.encodeToString(payload),
+                    snapshotJson = json.encodeToString(current.toDto()),
+                )
+                db.store().savePlantWithPending(current.copy(snoozedUntil = postponeUntil(payload)), entry)
+                entry
+            },
+            effect = PlantEffect.Updated(plantId),
+            request = { id -> api.postponePlant(id, payload.toRequest()) },
+            onSuccess = { entry, server -> confirmPostpone(requireNotNull(entry.plantId), entry, server) },
+        )
+        return response.plant
+    }
+
+    private suspend fun confirmPostpone(plantId: String, entry: PendingMutationEntity, server: PostponeResponse) {
+        db.store().replacePlantAddEventDropPending(plantId, server.plant.toEntity(), server.event.toEntity(), entry.id)
     }
 
     public suspend fun add(plant: InsertPlantDto): PlantDto {
@@ -593,7 +631,7 @@ public class PlantRepository(
                     decodePlants(requireNotNull(entry.snapshotJson)).map { it.toEntity() },
                     entry.id,
                 )
-            MutationType.WATER, MutationType.UPDATE, MutationType.DELETE ->
+            MutationType.WATER, MutationType.UPDATE, MutationType.DELETE, MutationType.POSTPONE ->
                 db.store().restorePlantDropPending(
                     decodePlant(requireNotNull(entry.snapshotJson)).toEntity(),
                     entry.id,
@@ -713,6 +751,13 @@ public class PlantRepository(
                     ensureCurrent(stamp)
                     confirmEntryDelete(plantId, entry, server)
                 }
+                MutationType.POSTPONE -> {
+                    val payload = json.decodeFromString<PostponePayload>(entry.payload)
+                    val plantId = requireNotNull(entry.plantId)
+                    val server = api.postponePlant(plantId, payload.toRequest())
+                    ensureCurrent(stamp)
+                    confirmPostpone(plantId, entry, server)
+                }
                 else -> rollback(entry)
             }
             return DrainStep.Done
@@ -764,6 +809,16 @@ private sealed class DrainStep {
 
     data class Rejected(val cause: Throwable) : DrainStep()
 }
+
+/** Полив в [today]: дата меняется, snooze снимается, только если дата сдвинулась вперёд (правило сервера). */
+internal fun site.xmpp.greenthumb.core.storage.PlantEntity.watered(today: String) =
+    copy(lastWateredDate = today, snoozedUntil = snoozeAfterWatering(lastWateredDate, today, snoozedUntil))
+
+/** Правило сервера: snoozed_until = on + days. */
+internal fun postponeUntil(payload: PostponePayload): String =
+    kotlinx.datetime.LocalDate.parse(payload.on).plus(payload.days, kotlinx.datetime.DateTimeUnit.DAY).toString()
+
+internal fun PostponePayload.toRequest(): PostponeRequest = PostponeRequest(days = days, soilMoist = soilMoist, on = on)
 
 /** Часы репозитория. Прод — системные; тесты подставляют свои. */
 public class PlantClocks(

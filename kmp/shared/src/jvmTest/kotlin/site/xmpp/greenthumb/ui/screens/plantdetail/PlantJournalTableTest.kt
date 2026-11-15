@@ -127,8 +127,12 @@ class PlantJournalTableTest {
     /** Every DELETE the server got, as "DELETE <path>". */
     private val deletes = mutableListOf<String>()
 
+    /** Записи переноса по id: (postpone_days, soil_moist). */
+    private var postponeExtras: Map<String, Pair<Int, Boolean>> = emptyMap()
+
     private fun eventJson(id: String, type: String, date: String): String {
         val extra = when (type) {
+            "postpone" -> postponeExtras.getValue(id).let { (days, moist) -> """"postpone_days":$days,"soil_moist":$moist,""" }
             "note" -> """"note":${JsonPrimitive(noteTexts[id] ?: "Moved to the window")},"""
             "photo" -> """"photo_id":"ph-1","""
             else -> ""
@@ -1006,6 +1010,63 @@ class PlantJournalTableTest {
             listOf("f-1", "f-3").forEach { id ->
                 assertTrue(nodes(hasTestTag("journal_entry_$id")).isNotEmpty(), "$id stays")
             }
+        }
+    }
+
+    /**
+     * 0.9: записи переноса называются плюралом дней (ru 1/2/5/14, en 1/2), «почва влажная» — только при
+     * soil_moist=true; окно удаления называет запись тем же текстом, объясняет возврат даты полива,
+     * «Отмена» ничего не шлёт, «Удалить» шлёт один DELETE.
+     */
+    @Test
+    fun postpone_rows_use_day_plurals_and_the_named_delete_dialog() {
+        events = listOf(
+            Triple("pp-1", "postpone", "2026-10-04"),
+            Triple("pp-2", "postpone", "2026-10-03"),
+            Triple("pp-5", "postpone", "2026-10-02"),
+            Triple("pp-14", "postpone", "2026-10-01"),
+        )
+        postponeExtras = mapOf("pp-1" to (1 to false), "pp-2" to (2 to true), "pp-5" to (5 to false), "pp-14" to (14 to false))
+        val expected = mapOf(
+            "ru" to mapOf(
+                "pp-1" to "Отложили на 1 день",
+                "pp-2" to "Отложили на 2 дня · почва влажная",
+                "pp-5" to "Отложили на 5 дней",
+                "pp-14" to "Отложили на 14 дней",
+            ),
+            "en" to mapOf(
+                "pp-1" to "Postponed 1 day",
+                "pp-2" to "Postponed 2 days · soil moist",
+                "pp-5" to "Postponed 5 days",
+                "pp-14" to "Postponed 14 days",
+            ),
+        )
+        val repo = openRepo()
+        for (locale in listOf("ru", "en")) {
+            runDesktopComposeUiTest {
+                show(repo, locale, 1f) { id -> repo.deleteCareEntry("p-1", id) }
+                expected.getValue(locale).forEach { (id, label) ->
+                    assertTrue(rowName(id).startsWith("$label · "), "[$locale] $id: ${rowName(id)}")
+                }
+                onNode(hasTestTag("journal_delete_pp-2"), useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
+                waitUntil(timeoutMillis = TIMEOUT) { nodes(hasTestTag("alert_subject")).isNotEmpty() }
+                assertEquals(rowName("pp-2"), dialogName(), "[$locale] the dialog names the row")
+                onNodeWithText(
+                    if (locale == "ru") "Дата полива вернётся к прежней." else "The watering date will go back to what it was.",
+                ).assertExists()
+                onNodeWithText(if (locale == "ru") "Отмена" else "Cancel").performClick()
+                waitForIdle()
+                assertTrue(deletes.isEmpty(), "[$locale] Cancel sends nothing")
+            }
+        }
+        runDesktopComposeUiTest {
+            show(repo, "en", 1f) { id -> repo.deleteCareEntry("p-1", id) }
+            onNode(hasTestTag("journal_delete_pp-2"), useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
+            waitUntil(timeoutMillis = TIMEOUT) { nodes(hasTestTag("alert_subject")).isNotEmpty() }
+            onNodeWithText("Delete").performClick()
+            waitUntil(timeoutMillis = TIMEOUT) { deletes.isNotEmpty() }
+            waitUntil(timeoutMillis = TIMEOUT) { nodes(hasTestTag("journal_entry_pp-2")).isEmpty() }
+            assertEquals(listOf("DELETE /api/plants/p-1/events/pp-2"), deletes.toList())
         }
     }
 

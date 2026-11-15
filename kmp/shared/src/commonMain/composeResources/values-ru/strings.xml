@@ -90,7 +90,7 @@
     <string name="dashboard_unsaved">не сохранено</string>
     <string name="dashboard_databaseError">Ошибка чтения локальной базы</string>
     <string name="dashboard_loadFailed">Не удалось загрузить растения. Проверьте подключение и попробуйте снова.</string>
-    <string name="dashboard_bulkScope">Обе кнопки действуют на все растения, которым нужен полив, включая скрытые поиском. «Отложить все» записывает последний полив вчерашним днём.</string>
+    <string name="dashboard_bulkScope">Обе кнопки действуют на все растения, которым нужен полив, включая скрытые поиском. «Отложить все» напомнит о них завтра, дата полива не меняется.</string>
     <string name="plant_water">Полить</string>
     <string name="plant_watered">Полито!</string>
     <string name="plant_needsWater">Нужен полив</string>
@@ -623,4 +623,20 @@
     <string name="smartcam_plantCare">Учтём уход за «%1$s»</string>
     <string name="smartcam_zoomReset">Увеличение %1$s. Нажмите, чтобы вернуть 1×</string>
     <string name="a11y_smartCamera">Умная камера</string>
+    <!-- Перенос полива (0.9 M4): одно растение, записи журнала, «Отложить все» без сети. -->
+    <string name="plantDetails_postpone">Отложить</string>
+    <string name="plantDetails_postponeA11y">Отложить полив</string>
+    <string name="plantDetails_postponeTitle">Почва ещё влажная?</string>
+    <string name="plantDetails_postponeMoist">Да, отложить на 2 дня</string>
+    <string name="plantDetails_postponeTomorrow">Нет, напомнить завтра</string>
+    <string name="journal_typePostpone">Отложили</string>
+    <plurals name="journal_postponed">
+        <item quantity="one">Отложили на %1$d день</item>
+        <item quantity="few">Отложили на %1$d дня</item>
+        <item quantity="many">Отложили на %1$d дней</item>
+        <item quantity="other">Отложили на %1$d дня</item>
+    </plurals>
+    <string name="journal_postponeSoilMoist">почва влажная</string>
+    <string name="journal_deletePostponeMessage">Дата полива вернётся к прежней.</string>
+    <string name="dashboard_postponeAllNetworkRequired">Для переноса нужна сеть. Ничего не отложено. Попробуйте снова, когда появится подключение.</string>
 </resources>

@@ -62,6 +62,7 @@ import site.xmpp.greenthumb.ui.components.GtAlertButtonStyle
 import site.xmpp.greenthumb.ui.components.GtAlertDialog
 import site.xmpp.greenthumb.ui.components.GtCard
 import site.xmpp.greenthumb.ui.components.GtFertilizeMark
+import site.xmpp.greenthumb.ui.components.GtClockMark
 import site.xmpp.greenthumb.ui.components.GtGalleryMark
 import site.xmpp.greenthumb.ui.components.GtIconButton
 import site.xmpp.greenthumb.ui.components.GtInputField
@@ -98,6 +99,8 @@ import site.xmpp.greenthumb.ui.res.journal_typeFertilize
 import site.xmpp.greenthumb.ui.res.journal_typeNote
 import site.xmpp.greenthumb.ui.res.journal_typeOther
 import site.xmpp.greenthumb.ui.res.journal_typePhoto
+import site.xmpp.greenthumb.ui.res.journal_typePostpone
+import site.xmpp.greenthumb.ui.res.journal_deletePostponeMessage
 import site.xmpp.greenthumb.ui.res.journal_typePrune
 import site.xmpp.greenthumb.ui.res.journal_typeRepot
 import site.xmpp.greenthumb.ui.res.journal_typeWater
@@ -117,6 +120,7 @@ internal fun journalTypeLabel(type: String): StringResource = when (type) {
     CareEventType.PRUNE -> Res.string.journal_typePrune
     CareEventType.NOTE -> Res.string.journal_typeNote
     CareEventType.PHOTO -> Res.string.journal_typePhoto
+    CareEventType.POSTPONE -> Res.string.journal_typePostpone
     else -> Res.string.journal_typeOther
 }
 
@@ -417,6 +421,7 @@ internal fun PlantJournalSection(
                 when (entry.type) {
                     CareEventType.NOTE -> Res.string.journal_deleteMessage
                     CareEventType.WATER -> Res.string.journal_deleteWaterMessage
+                    CareEventType.POSTPONE -> Res.string.journal_deletePostponeMessage
                     else -> Res.string.journal_deleteEntryMessage
                 },
             ),
@@ -464,6 +469,7 @@ private fun JournalTypeIcon(type: String, tint: Color, modifier: Modifier) = whe
     CareEventType.NOTE -> GtPencilMark(tint = tint, modifier = modifier)
     // A photo entry whose timeline photo is not cached (yet).
     CareEventType.PHOTO -> GtGalleryMark(tint = tint, modifier = modifier)
+    CareEventType.POSTPONE -> GtClockMark(tint = tint, modifier = modifier)
     else -> GtLeafMark(tint = tint, modifier = modifier)
 }
 
@@ -535,7 +541,7 @@ private fun JournalRow(
             verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
         ) {
             Text(
-                text = stringResource(name.typeLabel),
+                text = name.typeText(),
                 style = MaterialTheme.typography.labelLarge,
                 color = scheme.onSurface,
             )

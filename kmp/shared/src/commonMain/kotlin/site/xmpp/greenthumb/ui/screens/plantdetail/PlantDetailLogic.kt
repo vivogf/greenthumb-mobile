@@ -97,7 +97,7 @@ public data class PlantCareCountdowns(
 
 public fun plantCareCountdowns(plant: PlantDto, today: LocalDate, season: SeasonContext): PlantCareCountdowns =
     PlantCareCountdowns(
-        water = daysUntilWatering(plant.lastWateredDate, plant.waterFrequencyDays, today, season),
+        water = daysUntilWatering(plant.lastWateredDate, plant.waterFrequencyDays, today, season, plant.snoozedUntil),
         fertilize = plant.fertilizeFrequencyDays?.let { daysUntilCare(plant.lastFertilizedDate, it, today) },
         repot = plant.repotFrequencyMonths?.let { daysUntilMonthCare(plant.lastRepottedDate, it, today) },
         prune = plant.pruneFrequencyMonths?.let { daysUntilMonthCare(plant.lastPrunedDate, it, today) },

@@ -173,6 +173,29 @@ class AccountLifecycleTest {
         gate.open("B").close()
     }
 
+    /** VAL-WATER-026: отложенный офлайн-перенос A живёт в базе A и не уходит под сессией B. */
+    @Test
+    fun queued_postpone_of_A_is_never_sent_under_B() = runBlocking {
+        server.userId = "A"
+        server.recoveryKey = "key-a"
+        manager.signInWithRecoveryKey("key-a")
+        insertPlant("A", "fern-a", "Fern A")
+        server.postponeOffline = true
+        val repoA = gate.open("A")
+        assertTrue(repoA.postpone("fern-a", 2, true) is SaveOutcome.Queued)
+        assertEquals(1, repoA.pendingJournal().size)
+
+        server.userId = "B"
+        server.recoveryKey = "key-b"
+        server.postponeOffline = false
+        manager.signInWithRecoveryKey("key-b")
+        val repoB = gate.open("B")
+        assertTrue(repoB.pendingJournal().isEmpty(), "у B нет очереди A")
+        repoB.replayPending()
+        assertEquals(1, server.postponeCalls.size, "ушла только неудачная офлайн-попытка A")
+        repoB.close()
+    }
+
     /** Пишет строку и закрывает временное соединение. Репозиторий UI открывают после. */
     private suspend fun insertPlant(userId: String, id: String, name: String) {
         val db = databases.open(userId)
@@ -213,11 +236,17 @@ private class ScriptedAuth {
     var userId: String = "A"
     var recoveryKey: String = "key-a"
     var logoutStatus: HttpStatusCode = HttpStatusCode.OK
+    var postponeOffline: Boolean = false
+    val postponeCalls = mutableListOf<String>()
     val cookies = mutableListOf<String?>()
 
     val handler: io.ktor.client.engine.mock.MockRequestHandler = { request ->
         cookies += request.headers["Cookie"]
         val json = headersOf("Content-Type", "application/json")
+        if (request.url.encodedPath.endsWith("/postpone")) {
+            postponeCalls += request.url.encodedPath
+            if (postponeOffline) throw java.io.IOException("airplane mode")
+        }
         when (request.url.encodedPath) {
             "/api/auth/login-recovery" -> respond(
                 """{"user":{"id":"$userId","recovery_key":"$recoveryKey","created_at":"2026-09-21T10:00:00.000Z"}}""",

@@ -51,6 +51,9 @@ public data class PlantEntity(
     val speciesId: String? = null,
     @ColumnInfo(name = "species_name")
     val speciesName: String? = null,
+    /** Добавлено в схеме v5 ([GreenThumbMigrations.MIGRATION_4_5]). */
+    @ColumnInfo(name = "snoozed_until")
+    val snoozedUntil: String? = null,
 )
 
 /**
@@ -134,6 +137,11 @@ public data class CareEventEntity(
     val photoId: String?,
     @ColumnInfo(name = "created_at")
     val createdAt: String,
+    /** Только у записей переноса; добавлено в схеме v5 ([GreenThumbMigrations.MIGRATION_4_5]). */
+    @ColumnInfo(name = "postpone_days")
+    val postponeDays: Int? = null,
+    @ColumnInfo(name = "soil_moist")
+    val soilMoist: Boolean? = null,
 )
 
 /**

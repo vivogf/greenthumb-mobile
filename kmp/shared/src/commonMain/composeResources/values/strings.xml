@@ -86,7 +86,7 @@
     <string name="dashboard_unsaved">not saved yet</string>
     <string name="dashboard_databaseError">Local database error</string>
     <string name="dashboard_loadFailed">Could not load your plants. Check your connection and try again.</string>
-    <string name="dashboard_bulkScope">Both buttons act on every plant that needs water, including plants hidden by search. “Postpone All” sets their last watering to yesterday.</string>
+    <string name="dashboard_bulkScope">Both buttons act on every plant that needs water, including plants hidden by search. “Postpone All” reminds you about them tomorrow and keeps their watering date.</string>
     <string name="plant_water">Water</string>
     <string name="plant_watered">Watered!</string>
     <string name="plant_needsWater">Needs water</string>
@@ -613,4 +613,18 @@
     <string name="smartcam_plantCare">The care history of “%1$s” is taken into account</string>
     <string name="smartcam_zoomReset">Zoom %1$s. Tap to return to 1×</string>
     <string name="a11y_smartCamera">Smart camera</string>
+    <!-- Перенос полива (0.9 M4): одно растение, записи журнала, «Отложить все» без сети. -->
+    <string name="plantDetails_postpone">Postpone</string>
+    <string name="plantDetails_postponeA11y">Postpone watering</string>
+    <string name="plantDetails_postponeTitle">Is the soil still moist?</string>
+    <string name="plantDetails_postponeMoist">Yes, postpone 2 days</string>
+    <string name="plantDetails_postponeTomorrow">No, remind me tomorrow</string>
+    <string name="journal_typePostpone">Postponed</string>
+    <plurals name="journal_postponed">
+        <item quantity="one">Postponed %1$d day</item>
+        <item quantity="other">Postponed %1$d days</item>
+    </plurals>
+    <string name="journal_postponeSoilMoist">soil moist</string>
+    <string name="journal_deletePostponeMessage">The watering date will go back to what it was.</string>
+    <string name="dashboard_postponeAllNetworkRequired">Postpone needs a network connection. Nothing was postponed. Try again when you are online.</string>
 </resources>

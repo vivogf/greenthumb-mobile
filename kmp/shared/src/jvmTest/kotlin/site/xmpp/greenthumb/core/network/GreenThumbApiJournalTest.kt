@@ -46,7 +46,7 @@ class GreenThumbApiJournalTest {
         val (api, client) = apiFor(captured, response = """{"events":[$eventJson],"nextCursor":"abc_-1"}""")
         val page = api.listEvents("p1")
         assertEquals("GET", captured.method)
-        assertEquals("https://greenthumb.xmpp.site/api/plants/p1/events?limit=100", captured.url)
+        assertEquals("https://greenthumb.xmpp.site/api/plants/p1/events?limit=100&include=postpone", captured.url)
         assertEquals("abc_-1", page.nextCursor)
         val event = page.events.single()
         assertEquals("e1", event.id)
@@ -65,7 +65,7 @@ class GreenThumbApiJournalTest {
         val captured = Captured()
         val (api, client) = apiFor(captured, response = """{"events":[],"nextCursor":null}""")
         val page = api.listEvents("p1", before = "WyIyMDI2LTEwLTIwIl0")
-        assertEquals("https://greenthumb.xmpp.site/api/plants/p1/events?limit=100&before=WyIyMDI2LTEwLTIwIl0", captured.url)
+        assertEquals("https://greenthumb.xmpp.site/api/plants/p1/events?limit=100&before=WyIyMDI2LTEwLTIwIl0&include=postpone", captured.url)
         assertNull(page.nextCursor)
         client.close()
     }

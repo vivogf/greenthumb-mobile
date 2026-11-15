@@ -16,6 +16,9 @@ import site.xmpp.greenthumb.season.SeasonContext
  * Интервал — сезонный ([SeasonContext], architecture §2.9): в спящий месяц
  * последнего полива он ×1,5 с округлением вверх. [SeasonContext.Off] —
  * прежний интервал без поправки.
+ *
+ * Отложенный полив ([snoozedUntil], architecture §3.2): срок — позднейшая из
+ * дат «сезонный срок» и `snoozed_until`; кривая дата отсрочки игнорируется.
  */
 public enum class WateringStatus {
     Overdue,
@@ -32,8 +35,9 @@ public fun daysUntilWatering(
     frequencyDays: Int,
     today: LocalDate,
     season: SeasonContext = SeasonContext.Off,
+    snoozedUntil: String? = null,
 ): Int {
-    val next = season.nextWaterDueDate(lastWateredDate, frequencyDays)
+    val next = season.nextWaterDueDate(lastWateredDate, frequencyDays, snoozedUntil)
     return (next.toEpochDays() - today.toEpochDays()).toInt()
 }
 
@@ -42,8 +46,9 @@ public fun wateringStatus(
     frequencyDays: Int,
     today: LocalDate,
     season: SeasonContext = SeasonContext.Off,
+    snoozedUntil: String? = null,
 ): WateringStatus {
-    val days = daysUntilWatering(lastWateredDate, frequencyDays, today, season)
+    val days = daysUntilWatering(lastWateredDate, frequencyDays, today, season, snoozedUntil)
     return when {
         days < 0 -> WateringStatus.Overdue
         days == 0 -> WateringStatus.Today
@@ -64,7 +69,7 @@ public sealed interface WaterDue {
     public data class Overdue(public val days: Int) : WaterDue
 }
 
-/** [progress] is the share of the (seasonal) interval that has passed, 0..1. */
+/** [progress] — прошедшая доля интервала до даты полива (сезонной или отложенной), 0..1. */
 public data class WaterDueState(public val due: WaterDue, public val progress: Float) {
     public val status: WateringStatus
         get() = when (due) {
@@ -79,9 +84,14 @@ public fun waterDue(
     frequencyDays: Int,
     today: LocalDate,
     season: SeasonContext = SeasonContext.Off,
+    snoozedUntil: String? = null,
 ): WaterDueState {
-    val days = daysUntilWatering(lastWateredDate, frequencyDays, today, season)
-    val interval = season.effectiveWaterIntervalDays(frequencyDays, lastWateredDate)
+    val days = daysUntilWatering(lastWateredDate, frequencyDays, today, season, snoozedUntil)
+    val seasonal = season.effectiveWaterIntervalDays(frequencyDays, lastWateredDate)
+    // Отсрочка удлиняет текущий цикл: доля считается до фактического срока.
+    val untilDue = (season.nextWaterDueDate(lastWateredDate, frequencyDays, snoozedUntil).toEpochDays() -
+        LocalDate.parse(lastWateredDate.take(10)).toEpochDays()).toInt()
+    val interval = maxOf(seasonal, untilDue)
     val progress = if (interval <= 0 || days <= 0) 1f else ((interval - days).toFloat() / interval).coerceIn(0f, 1f)
     val due = when {
         days < 0 -> WaterDue.Overdue(-days)

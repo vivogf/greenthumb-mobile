@@ -39,17 +39,17 @@ public fun filterAndSortPlants(
     }
     when (filter) {
         DashboardFilter.NeedsWater -> result = result.filter { plant ->
-            wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season) !=
+            wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season, plant.snoozedUntil) !=
                 WateringStatus.Healthy
         }
         DashboardFilter.Healthy -> result = result.filter { plant ->
-            wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season) ==
+            wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season, plant.snoozedUntil) ==
                 WateringStatus.Healthy
         }
         DashboardFilter.All -> {}
     }
     return result.sortedBy { plant ->
-        daysUntilWatering(plant.lastWateredDate, plant.waterFrequencyDays, today, season)
+        daysUntilWatering(plant.lastWateredDate, plant.waterFrequencyDays, today, season, plant.snoozedUntil)
     }
 }
 
@@ -110,7 +110,7 @@ public fun needsWaterCount(
     season: SeasonContext = SeasonContext.Off,
 ): Int =
     plants.count { plant ->
-        wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season) !=
+        wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season, plant.snoozedUntil) !=
             WateringStatus.Healthy
     }
 

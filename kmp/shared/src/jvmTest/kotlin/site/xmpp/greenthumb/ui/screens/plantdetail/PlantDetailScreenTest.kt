@@ -369,7 +369,7 @@ class PlantDetailScreenTest {
                         ?.let { """"fertilize_frequency_days":30,"last_fertilized_date":$it,""" }
                         .orEmpty()
                     respond("""{"id":"det-1","user_id":"73","name":"$name","location":"Living Room",""" +
-                        """"photo_url":"","water_frequency_days":7,"last_watered_date":"2026-09-20",$fertilize""" +
+                        """"photo_url":"","water_frequency_days":$waterFrequencyDays,"last_watered_date":"$lastWateredDate",$fertilize""" +
                         """"notes":"$notes","created_at":"2026-09-01T10:00:00.000Z"}""", HttpStatusCode.OK, JSON_HEADERS)
                 }
                 path.startsWith("/api/plants/") && request.method == HttpMethod.Delete -> {
@@ -1657,6 +1657,8 @@ class PlantDetailScreenTest {
     fun careCardTap_offersUndo_thatRestoresThePreviousDate() {
         val graph = newHarness()
         val today = site.xmpp.greenthumb.ui.components.pickerToday()
+        // Здоровое растение: без кнопки «Отложить» карточка не уходит под снекбар у нижнего края окна.
+        graph.server.lastWateredDate = today.toString()
         runBlocking { graph.opener.open("73").refresh() }
         runSkikoComposeUiTest {
             showDetail(graph, "ru", fontScale = 1.3f)

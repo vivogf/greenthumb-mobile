@@ -54,6 +54,9 @@ data class PlantDto(
     /** Scientific name of the species (not a translated name). */
     @SerialName("species_name")
     val speciesName: String? = null,
+    /** Полив отложен до этой даты (YYYY-MM-DD); старый сервер поле не присылает. */
+    @SerialName("snoozed_until")
+    val snoozedUntil: String? = null,
 )
 
 /** Пользователь в ответах auth-эндпоинтов — порт `User` из RN `shared/schema.ts:14-21`. */

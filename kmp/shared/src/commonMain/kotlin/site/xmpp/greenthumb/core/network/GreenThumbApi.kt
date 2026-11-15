@@ -12,6 +12,9 @@ import site.xmpp.greenthumb.core.platform.PushSubscriptions
 /** Header that makes POST /api/plants idempotent per user (server migration 010). */
 public const val IDEMPOTENCY_KEY_HEADER: String = "Idempotency-Key"
 
+/** `mode` для postpone-all: snooze вместо поддельного полива до 0.9. */
+public const val POSTPONE_ALL_MODE_SNOOZE: String = "snooze"
+
 private val IDEMPOTENCY_KEY_PATTERN = Regex("^[A-Za-z0-9_-]{1,128}$")
 
 /** Same rule as the server; it answers 400 to any other value instead of creating the plant. */
@@ -142,9 +145,20 @@ class GreenThumbApi(private val client: ApiClient) {
     suspend fun waterAll(): MassActionResult =
         request<MassActionResult>(HttpMethod.Post, "/api/plants/water-all")
 
-    /** POST /api/plants/postpone-all — сервер ставит растениям, которым нужен полив, last_watered_date = вчера; БЕЗ оптимистичности (parity). */
+    /**
+     * POST /api/plants/postpone-all {"mode":"snooze"} — сервер откладывает полив должных растений до завтра
+     * (snoozed_until + запись журнала), дата полива не меняется. Без тела сервер ведёт себя по-старому.
+     */
     suspend fun postponeAll(): MassActionResult =
-        request<MassActionResult>(HttpMethod.Post, "/api/plants/postpone-all")
+        request<MassActionResult, PostponeAllRequest>(
+            HttpMethod.Post,
+            "/api/plants/postpone-all",
+            PostponeAllRequest(mode = POSTPONE_ALL_MODE_SNOOZE),
+        )
+
+    /** POST /api/plants/:id/postpone {days, soil_moist, on} → { plant, event }. */
+    suspend fun postponePlant(plantId: String, body: PostponeRequest): PostponeResponse =
+        request<PostponeResponse, PostponeRequest>(HttpMethod.Post, "/api/plants/$plantId/postpone", body)
 
     // ------------------------------------------------------------------
     // Care journal (architecture §5.5)
@@ -157,7 +171,8 @@ class GreenThumbApi(private val client: ApiClient) {
         before: String? = null,
     ): CareEventsPage {
         val cursor = if (before == null) "" else "&before=$before"
-        return request<CareEventsPage>(HttpMethod.Get, "/api/plants/$plantId/events?limit=$limit$cursor")
+        // Записи переноса сервер отдаёт только тем клиентам, кто их просит.
+        return request<CareEventsPage>(HttpMethod.Get, "/api/plants/$plantId/events?limit=$limit$cursor&include=postpone")
     }
 
     /** POST /api/plants/:id/events { type: "note", note } → 201 created event. */
@@ -339,6 +354,9 @@ class GreenThumbApi(private val client: ApiClient) {
         val note: String,
         @kotlinx.serialization.SerialName("occurred_on") val occurredOn: String? = null,
     )
+
+    @kotlinx.serialization.Serializable
+    private data class PostponeAllRequest(val mode: String)
 
     @kotlinx.serialization.Serializable
     private data class PhotoRequest(val photo: String, val caption: String? = null)

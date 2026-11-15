@@ -24,6 +24,12 @@ public data class CareEventDto(
     val photoId: String? = null,
     @SerialName("created_at")
     val createdAt: String,
+    /** Только у записей переноса (`?include=postpone`): на сколько дней сдвинут полив. */
+    @SerialName("postpone_days")
+    val postponeDays: Int? = null,
+    /** Только у записей переноса: ответ на «Почва ещё влажная?»; null — вопроса не было. */
+    @SerialName("soil_moist")
+    val soilMoist: Boolean? = null,
 )
 
 /** `GET /api/plants/:id/events` page, newest first. */
@@ -41,7 +47,26 @@ public object CareEventType {
     public const val PRUNE: String = "prune"
     public const val NOTE: String = "note"
     public const val PHOTO: String = "photo"
+
+    /** Перенос полива; приходит только клиентам, которые просят `?include=postpone`. */
+    public const val POSTPONE: String = "postpone"
 }
+
+/** Тело `POST /api/plants/:id/postpone`; [on] — дата нажатия, досылка после офлайна её не меняет. */
+@Serializable
+public data class PostponeRequest(
+    val days: Int,
+    @SerialName("soil_moist")
+    val soilMoist: Boolean?,
+    val on: String,
+)
+
+/** Ответ `POST /api/plants/:id/postpone`: растение с snooze и его новая запись журнала. */
+@Serializable
+public data class PostponeResponse(
+    val plant: PlantDto,
+    val event: CareEventDto,
+)
 
 /** Server limit of a note (`careEvents.ts`). */
 public const val CARE_NOTE_MAX_LENGTH: Int = 1000

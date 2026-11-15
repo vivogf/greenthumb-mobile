@@ -421,6 +421,16 @@ KMP_ONLY_KEYS = {
     "profile.notificationsEnabledHintLocalOnly",
     "profile.notificationsDisabledHintLocalOnly",
     "profile.iosPushNote",
+    # 0.9 M4 snooze: postpone sheet on plant detail, postpone journal rows, postpone-all offline.
+    "plantDetails.postpone",
+    "plantDetails.postponeA11y",
+    "plantDetails.postponeTitle",
+    "plantDetails.postponeMoist",
+    "plantDetails.postponeTomorrow",
+    "journal.typePostpone",
+    "journal.postponeSoilMoist",
+    "journal.deletePostponeMessage",
+    "dashboard.postponeAllNetworkRequired",
 }
 
 # KMP-only <plurals> (no RN key). Each must exist in both locales with the full CLDR set of
@@ -432,6 +442,8 @@ KMP_ONLY_PLURALS = frozenset({
     # Stepper unit words of the care settings sheet (M10 D§1 item 7a).
     "plantDetails.careDays",
     "plantDetails.careMonths",
+    # Postpone journal row (0.9 M4 snooze).
+    "journal.postponed",
 })
 
 # RN keys whose KMP text is deliberately rewritten (privacy wording of the KMP
