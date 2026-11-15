@@ -11,30 +11,46 @@ final class WidgetScheduleTests: XCTestCase {
         })
     }
 
-    func testEightDaySnapshotGivesEightEntriesAtLocalMidnight() {
-        // 2027-03-14 is the New York switch to summer time inside the snapshot.
-        for first in ["2026-11-14", "2027-03-10", "2026-12-28"] {
+    func testEightDaySnapshotGivesEightDayEntriesThenANeutralOneAtTheNextLocalMidnight() {
+        // 2027-03-14 is the New York switch to summer time inside the snapshot; 2026-11-01 (one day
+        // after the 2026-10-25..31 snapshot ends) is the switch back; 2026-12-28 runs over the year end.
+        for first in ["2026-11-14", "2027-03-10", "2026-12-28", "2026-10-25", "2027-03-07"] {
             let snapshot = eightDays(from: first)
             for zone in zones {
                 let calendar = Fixtures.calendar(zone)
                 let now = Fixtures.date(first, 10, 30, in: calendar)
                 let plan = WidgetSchedule.plan(snapshot: snapshot, now: now, timeZone: calendar.timeZone, deviceLanguage: "en")
-                XCTAssertEqual(plan.entries.count, 8, "\(first) \(zone)")
+                XCTAssertEqual(plan.entries.count, 9, "\(first) \(zone)")
+                let next = Fixtures.dates(from: first, count: 9)[8]
                 for (i, entry) in plan.entries.enumerated() {
-                    let day = snapshot.days[i]
-                    XCTAssertEqual(entry.date, Fixtures.date(day.date, 0, 0, in: calendar), "\(zone) entry \(i)")
+                    let date = i < 8 ? snapshot.days[i].date : next
+                    XCTAssertEqual(entry.date, Fixtures.date(date, 0, 0, in: calendar), "\(zone) entry \(i)")
                     let c = calendar.dateComponents([.hour, .minute, .second], from: entry.date)
                     XCTAssertEqual([c.hour, c.minute, c.second], [0, 0, 0], "\(zone) entry \(i)")
-                    XCTAssertEqual(WidgetSchedule.localDate(entry.date, timeZone: calendar.timeZone), day.date)
-                    XCTAssertEqual(entry.content, .day(day, language: "en"))
+                    XCTAssertEqual(WidgetSchedule.localDate(entry.date, timeZone: calendar.timeZone), date)
+                    XCTAssertEqual(entry.content, i < 8 ? .day(snapshot.days[i], language: "en") : .openApp(language: "en"),
+                                   "\(first) \(zone) entry \(i)")
                 }
                 let reload = try! XCTUnwrap(plan.reloadAfter)
-                XCTAssertGreaterThanOrEqual(reload, plan.entries.last!.date)
-                XCTAssertEqual(reload, Fixtures.date(Fixtures.dates(from: first, count: 9)[8], 0, 0, in: calendar))
+                XCTAssertGreaterThanOrEqual(reload, plan.entries[7].date)
+                XCTAssertEqual(reload, Fixtures.date(next, 0, 0, in: calendar))
             }
         }
     }
 
+    func testOneDaySnapshotGivesTheDayAndThenTheNeutralEntry() {
+        for zone in zones {
+            let calendar = Fixtures.calendar(zone)
+            let day = Fixtures.rowsDay(date: "2026-12-31", language: "ru", count: 2)
+            let snapshot = Fixtures.snapshot(language: "ru", days: [day])
+            let now = Fixtures.date("2026-12-31", 18, 0, in: calendar)
+            let plan = WidgetSchedule.plan(snapshot: snapshot, now: now, timeZone: calendar.timeZone, deviceLanguage: "en")
+            XCTAssertEqual(plan, WidgetPlan(entries: [
+                .init(date: Fixtures.date("2026-12-31", 0, 0, in: calendar), content: .day(day, language: "ru")),
+                .init(date: Fixtures.date("2027-01-01", 0, 0, in: calendar), content: .openApp(language: "ru")),
+            ], reloadAfter: Fixtures.date("2027-01-01", 0, 0, in: calendar)), zone)
+        }
+    }
     func testMidnightSwitchesToTheNextDay() {
         let dates = Fixtures.dates(from: "2026-11-14")
         let today = Fixtures.rowsDay(date: dates[0], language: "en", count: 1)
@@ -94,9 +110,10 @@ final class WidgetScheduleTests: XCTestCase {
         let calendar = Fixtures.calendar("UTC")
         let now = Fixtures.date("2026-11-13", 22, 0, in: calendar)
         let plan = WidgetSchedule.plan(snapshot: snapshot, now: now, timeZone: calendar.timeZone, deviceLanguage: "en")
-        XCTAssertEqual(plan.entries.count, 9)
+        XCTAssertEqual(plan.entries.count, 10)
         XCTAssertEqual(plan.entries[0], .init(date: now, content: .openApp(language: "en")))
         XCTAssertEqual(plan.entries[1].date, Fixtures.date("2026-11-14", 0, 0, in: calendar))
+        XCTAssertEqual(plan.entries[9], .init(date: Fixtures.date("2026-11-22", 0, 0, in: calendar), content: .openApp(language: "en")))
     }
 
     func testInvalidDatesAreSkipped() {
@@ -114,7 +131,7 @@ final class WidgetScheduleTests: XCTestCase {
         let gregorian = Fixtures.calendar("Asia/Bangkok")
         let now = Fixtures.date("2026-11-16", 10, 0, in: gregorian)
         let plan = WidgetSchedule.plan(snapshot: snapshot, now: now, timeZone: gregorian.timeZone, deviceLanguage: "en")
-        XCTAssertEqual(plan.entries.count, 8)
+        XCTAssertEqual(plan.entries.count, 9)
         XCTAssertEqual(plan.entries[0].date, Fixtures.date("2026-11-16", 0, 0, in: gregorian))
         XCTAssertEqual(WidgetSchedule.content(snapshot: snapshot, at: now, timeZone: gregorian.timeZone, deviceLanguage: "en"),
                        .day(snapshot.days[0], language: "en"))

@@ -434,10 +434,30 @@ check_crash_seams() {
   fi
   return "$failed"
 }
+# widget_app_groups <binary>: the App Groups of the binary's __TEXT,__entitlements section, one per line.
+# Simulator builds keep the entitlements plist there (codesign -d prints an empty dict for them), and the
+# gate builds only for the simulator. segedit -extract copies exactly that section (otool -s prints it as
+# hex). A missing section, a fat or unreadable binary, or a section that is not a plist returns 1, so a
+# group string elsewhere in the binary never counts.
+widget_app_groups() {
+  local bin="$1" dir rc=0 i=0 group
+  dir=$(mktemp -d) || return 1
+  if ! segedit "$bin" -extract __TEXT __entitlements "$dir/entitlements.plist" >/dev/null 2>&1 \
+    || ! plutil -lint -s "$dir/entitlements.plist" >/dev/null 2>&1; then
+    rc=1
+  else
+    while group=$(/usr/libexec/PlistBuddy -c "Print :com.apple.security.application-groups:${i}" "$dir/entitlements.plist" 2>/dev/null); do
+      printf '%s\n' "$group"
+      i=$((i + 1))
+    done
+  fi
+  rm -rf "$dir"
+  return "$rc"
+}
 # check_widget_appex <Debug|Release> <app> <app bundle id>: the embedded widget extension has its
 # configuration's bundle id, App Group and link scheme, and does not link the Kotlin framework.
 check_widget_appex() {
-  local config="$1" app="$2" app_id="$3" appex="$2/PlugIns/GreenThumbWidget.appex" bins=() f actual failed=0 own other n
+  local config="$1" app="$2" app_id="$3" appex="$2/PlugIns/GreenThumbWidget.appex" bins=() f actual failed=0 own other n libs syms
   if [ ! -d "$appex" ]; then
     echo "  FAIL: no ${appex} (the app must embed the widget extension)"
     return 1
@@ -462,12 +482,13 @@ check_widget_appex() {
       failed=1
     fi
   done
-  # Simulator builds keep the entitlements plist in the executable's __TEXT,__entitlements section
-  # (codesign -d prints an empty dict there); device builds keep it in the signature.
-  if { codesign -d --entitlements - --xml "$appex" 2>/dev/null; grep -a -o "<string>group\.[^<]*</string>" "$appex/GreenThumbWidget"; } | grep -q -F "<string>group.${app_id}</string>"; then
-    echo "  widget entitlements App Group=group.${app_id}"
+  if ! actual=$(widget_app_groups "$appex/GreenThumbWidget"); then
+    echo "  FAIL: no readable __TEXT,__entitlements section in ${appex}/GreenThumbWidget"
+    failed=1
+  elif [ "$actual" = "group.${app_id}" ]; then
+    echo "  widget entitlements (__TEXT,__entitlements) App Group=${actual}"
   else
-    echo "  FAIL: widget entitlements lack group.${app_id}"
+    echo "  FAIL: widget entitlements App Group=$(printf '%s' "${actual:-<missing>}" | tr '\n' ' '), expected group.${app_id}"
     failed=1
   fi
   for f in "$appex/GreenThumbWidget" "$appex"/*.dylib; do
@@ -569,6 +590,11 @@ widget_tests() {
   echo "OK: widget Swift tests, ${executed} test(s), ** TEST SUCCEEDED **"
 }
 xcode_release() { xcode_build Release; }
+
+# Sourced with GT_CHECK_IOS_LIB=1 (check-ios-selftest.sh): define the functions, run no step.
+if [ "${GT_CHECK_IOS_LIB:-0}" = "1" ] && [ "${BASH_SOURCE[0]}" != "$0" ]; then
+  return 0
+fi
 
 run_step "iOS grep rules (K1i, K6i)" ios_grep_rules
 run_step "InfoPlist.strings parity (en = ru, anchor ${INFOPLIST_ANCHOR})" infoplist_strings_parity

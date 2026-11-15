@@ -18,8 +18,9 @@ struct WidgetPlan: Equatable {
     let reloadAfter: Date?
 }
 
-/// Timeline of the widget (architecture §7): one entry per snapshot day starting at its local midnight;
-/// from the midnight after the last day the widget shows "open the app".
+/// Timeline of the widget (architecture §7): one entry per snapshot day starting at its local midnight,
+/// then an "open the app" entry at the midnight after the last day. WidgetKit may honour the reload late,
+/// and without that entry the widget would keep showing the last day's plants.
 enum WidgetSchedule {
     static func plan(snapshot: WidgetSnapshot?, now: Date, timeZone: TimeZone, deviceLanguage: String) -> WidgetPlan {
         let language = WidgetTexts.language(snapshot?.language ?? deviceLanguage)
@@ -35,6 +36,7 @@ enum WidgetSchedule {
               let end = calendar.date(byAdding: .day, value: 1, to: last.start),
               now < end else { return neutral }
         var entries = days.map { Entry(date: $0.start, content: .day($0.day, language: language)) }
+        entries.append(.init(date: end, content: .openApp(language: language)))
         if now < first.start {
             entries.insert(.init(date: now, content: .openApp(language: language)), at: 0)
         }

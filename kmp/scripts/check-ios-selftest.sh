@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Самопроверка grep-правил scripts/check-ios.sh (VAL-GATE-002, VAL-GATE-003) и паритета
-# InfoPlist.strings (VAL-RELEASE-008).
+# InfoPlist.strings (VAL-RELEASE-008), проверка App Group виджета по секции __TEXT,__entitlements.
 #
 #   1. чистый прогон `check-ios.sh --grep-only` — exit 0;
 #   2. для каждого правила — одна подставка в iosMain, должно упасть ровно это правило;
@@ -228,6 +228,68 @@ else
   bad "InfoPlist.strings не восстановлены"
 fi
 drop_probes
+echo
+echo "== 5c. App Group виджета читается только из секции __TEXT,__entitlements =="
+# Фикстуры — крошечные Mach-O (clang) в поддельном GreenThumb.app во временной папке; в дереве ничего.
+# Строка <string>group…</string> лежит в __cstring каждого бинаря; засчитываться должна только секция.
+FIXTURE_DIR=$(mktemp -d)
+make_fixture_app() {
+  # make_fixture_app <name> [<group в секции __entitlements>] → путь к .app
+  local app="$FIXTURE_DIR/$1/GreenThumb.app" appex src
+  appex="$app/PlugIns/GreenThumbWidget.appex"
+  mkdir -p "$appex"
+  for plist in "$app/Info.plist" "$appex/Info.plist"; do
+    plutil -create xml1 "$plist"
+    plutil -insert CFBundleShortVersionString -string 1.0 "$plist"
+    plutil -insert CFBundleVersion -string 1 "$plist"
+  done
+  plutil -insert CFBundleIdentifier -string com.greenthumbplantcare.debug.widget "$appex/Info.plist"
+  plutil -insert GTAppGroup -string group.com.greenthumbplantcare.debug "$appex/Info.plist"
+  src="$FIXTURE_DIR/$1/main.c"
+  printf '%s\n' 'const char *s[] = {"<string>group.com.greenthumbplantcare.debug</string>", "greenthumbdebug://plant/"};' \
+    'int main(void) { return s[0][0] + s[1][0]; }' > "$src"
+  if [ "$#" -ge 2 ]; then
+    # Ключ с точками: plutil -insert читает его как путь, поэтому plist пишется текстом.
+    printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<plist version="1.0"><dict>' \
+      '<key>com.apple.security.application-groups</key>' "<array><string>$2</string></array>" '</dict></plist>' \
+      > "$FIXTURE_DIR/$1/e.plist"
+    clang -o "$appex/GreenThumbWidget" "$src" -Wl,-sectcreate,__TEXT,__entitlements,"$FIXTURE_DIR/$1/e.plist"
+  else
+    clang -o "$appex/GreenThumbWidget" "$src"
+  fi
+  echo "$app"
+}
+run_widget_check() {
+  # set -- пустой: check-ios.sh разбирает "$@" как свои опции.
+  local app="$1"
+  ( set --; GT_CHECK_IOS_LIB=1; source scripts/check-ios.sh; check_widget_appex Debug "$app" com.greenthumbplantcare.debug ) 2>&1
+}
+expect_widget() {
+  # expect_widget <desc> <ожидаемый rc: 0|1> <строка вывода>
+  local desc="$1" want="$2" needle="$3" app="$4" out rc
+  out=$(run_widget_check "$app"); rc=$?
+  echo "$out" | sed 's/^/  | /'
+  if [ "$want" = "0" ] && [ "$rc" -ne 0 ]; then
+    bad "$desc: ожидался exit 0, получен $rc"
+  elif [ "$want" != "0" ] && [ "$rc" -eq 0 ]; then
+    bad "$desc: ожидался ненулевой exit, получен 0"
+  elif ! printf '%s\n' "$out" | grep -q -F -- "$needle"; then
+    bad "$desc: exit $rc, но нет строки '$needle'"
+  else
+    ok "$desc: exit $rc"
+  fi
+}
+if command -v clang >/dev/null && command -v segedit >/dev/null; then
+  expect_widget "группа есть в секции" 0 "widget entitlements (__TEXT,__entitlements) App Group=group.com.greenthumbplantcare.debug" \
+    "$(make_fixture_app good group.com.greenthumbplantcare.debug)"
+  expect_widget "секции нет, строка группы только в __cstring" 1 "FAIL: no readable __TEXT,__entitlements section" \
+    "$(make_fixture_app nosection)"
+  expect_widget "в секции чужая группа, нужная — только в __cstring" 1 "FAIL: widget entitlements App Group=group.com.example.other" \
+    "$(make_fixture_app othergroup group.com.example.other)"
+else
+  bad "нет clang или segedit: фикстуры виджета не собрать"
+fi
+rm -rf "$FIXTURE_DIR"
 echo
 echo "== 6. чистый прогон после уборки =="
 out=$(run_grep); rc=$?

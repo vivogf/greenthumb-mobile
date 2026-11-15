@@ -25,13 +25,14 @@ final class WidgetRenderTests: XCTestCase {
             return .day(Fixtures.emptyDay(date: date, message: Fixtures.signedOut(language), language: language, state: .signedOut),
                         language: language)
         case .pastSnapshot:
-            // What WidgetSchedule picks one second after the last snapshot day ends.
+            // The last timeline entry, which WidgetKit shows from the midnight after the last snapshot day.
             let snapshot = Fixtures.snapshot(language: language, days: Fixtures.dates(from: date).map {
                 Fixtures.rowsDay(date: $0, language: language, count: 7)
             })
             let calendar = Fixtures.calendar("Europe/Moscow")
-            return WidgetSchedule.content(snapshot: snapshot, at: Fixtures.date("2026-11-22", 0, 0, 1, in: calendar),
-                                          timeZone: calendar.timeZone, deviceLanguage: "en")
+            let plan = WidgetSchedule.plan(snapshot: snapshot, now: Fixtures.date(date, 10, 0, in: calendar),
+                                           timeZone: calendar.timeZone, deviceLanguage: "en")
+            return plan.entries.last!.content
         }
     }
 
