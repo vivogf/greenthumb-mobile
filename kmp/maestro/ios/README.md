@@ -237,3 +237,25 @@ Cyrillic works with Maestro `inputText` on iOS; no pasteboard step is needed.
 | 7 | `catalog-care.yaml -e "PLANT=Swiss cheese plant" -e STEP=change`; `$ GET /api/plants` → dracaena-trifasciata | VAL-CATALOG-006 |
 | 8 | `catalog-care.yaml -e "PLANT=Swiss cheese plant" -e STEP=remove`; `$ GET /api/plants` → `species_id` null | VAL-CATALOG-007 |
 | 9 | `$ curl DELETE /api/auth/account`, login → 401 | cleanup |
+
+## Milestone 2 shell sweep (`shell-m2-*.yaml`, `smartcam-another-photo.yaml`, m2-ios-ui-sweep)
+
+Setup: a throwaway account through the API with plant `SweepFern` (a cover photo set by `PATCH photo_url` and one
+diary photo by `POST /api/plants/<id>/photos`) and a second plant, `auth-signin-plain.yaml`, English UI, software
+keyboard on, `xcrun simctl addmedia <UDID> fixtures/f-plant.jpg fixtures/f-leaf.jpg` (f-plant is `pick 3 4`, f-leaf
+`pick 3 1` on GT-Mission-A; check a picker screenshot first). Keyboard steps end with the keyboard up: read the
+frames with `axe describe-ui` (keyboard top y = 546).
+
+| Step | Flow / command | Covers |
+|---|---|---|
+| 1 | `shell-m2-close-controls.yaml -e PLANT=SweepFern` | VAL-SHELL-012: M1-P1 rows 6-10 (QR by Maestro only), M1-P2 rows 7-10 and 12 |
+| 2 | `axe describe-ui` on Progress and on the smart camera (`smartcam-open.yaml -e LAUNCH=yes -e MODE=plant -e ACTION=none`) | VAL-SHELL-011 safe areas (y ∈ [62, 840]) |
+| 3 | `smartcam-open.yaml -e LAUNCH=yes -e MODE=plant -e ACTION=gallery`, `photo-pick.sh <UDID> pick 3 4`, `smartcam-another-photo.yaml -e STEP=plant -e PLANT=SweepFern` | VAL-AI-003 (plant, "Choose another photo" on the after-shot and the result), M1-P1 rows 8 (`smartcam_back` shown) and 11 (draft route Back) |
+| 4 | `smartcam-open.yaml -e LAUNCH=yes -e MODE=disease -e ACTION=gallery`, `pick 3 1`, `STEP=disease`; `pick 3 1`, `STEP=diagnose`; `pick 3 1`, `STEP=note` + `axe describe-ui` | VAL-AI-003 (disease), M1-P2 row 14 (pick-plant Cancel), smart camera note above the keyboard |
+| 5 | `shell-m2-keyboard.yaml -e FIELD=journal` / `species` / `search` (+ `axe describe-ui` each) | VAL-SHELL-011 journal note + "Add note", species search, "No plants found" above the keyboard |
+| 6 | `photo-diary-open.yaml -e NAME=SweepFern -e ACTION=gallery`, `pick 3 4`, `shell-m2-keyboard.yaml -e FIELD=caption` + `axe describe-ui`, `shell-m2-close-picked.yaml -e SHEET=caption`; photo count unchanged | VAL-SHELL-011 caption + "Save photo", M1-P2 row 11 |
+| 7 | `photo-add-open.yaml -e ACTION=gallery`, `pick 3 4`, `addplant-identify.yaml`, `shell-m2-close-picked.yaml -e SHEET=identify` | M1-P2 row 13 |
+| 8 | `$ curl DELETE /api/auth/account`, login → 401 | cleanup |
+
+"Add to my plants" replaces the smart camera in the back stack (as on Android): Back on that Add Plant returns to
+the screen the smart camera was opened from.

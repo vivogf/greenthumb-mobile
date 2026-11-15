@@ -1,0 +1,103 @@
+# VAL-SHELL-011 (m2-ios-ui-sweep): Milestone 2 text fields above the software keyboard. Each FIELD ends with
+# the keyboard up and "abc" typed; read the frames with `axe describe-ui` (keyboard top y = 546 on iPhone 17)
+# or check the screenshot. Start signed in, English UI, plant PLANT. FIELD (-e):
+#   journal  journal_noteInput on PLANT's detail; journal_addNote must show above the keyboard
+#   species  the species picker search field (Add Plant → More → Choose species)
+#   search   Dashboard search with a query that matches nothing: "No plants found" must sit above the keyboard
+#   caption  continues photo-diary-open.yaml (ACTION=gallery) after photo-pick.sh: crop "Done", then the
+#            caption field of "New photo"; "Save photo" must show above the keyboard
+appId: com.greenthumbplantcare.debug
+name: iOS shell — Milestone 2 keyboard (${FIELD})
+---
+- runFlow:
+    when:
+      true: ${FIELD != 'caption'}
+    commands:
+      - launchApp:
+          stopApp: true
+      - extendedWaitUntil:
+          visible: "My Plants"
+          timeout: 30000
+- runFlow:
+    when:
+      true: ${FIELD == 'journal'}
+    commands:
+      - tapOn: "Open plant card ${PLANT}.*"
+      - extendedWaitUntil:
+          visible:
+            id: "plantDetail_name"
+          timeout: 20000
+      - scrollUntilVisible:
+          element:
+            id: "journal_noteInput"
+          direction: DOWN
+          centerElement: true
+      - tapOn:
+          id: "journal_noteInput"
+      - waitForAnimationToEnd
+      - inputText: "abc"
+      - waitForAnimationToEnd
+      - assertVisible:
+          id: "journal_addNote"
+      - takeScreenshot: keyboard-journal-note
+- runFlow:
+    when:
+      true: ${FIELD == 'species'}
+    commands:
+      - tapOn: "Add a new plant"
+      - extendedWaitUntil:
+          visible:
+            id: "addPlant_form"
+          timeout: 10000
+      - scrollUntilVisible:
+          element:
+            id: "addPlant_more"
+          direction: DOWN
+      - tapOn:
+          id: "addPlant_more"
+      - scrollUntilVisible:
+          element:
+            id: "addPlant_pickSpecies"
+          direction: DOWN
+      - tapOn:
+          id: "addPlant_pickSpecies"
+      - extendedWaitUntil:
+          visible: "Name or scientific name"
+          timeout: 10000
+      - tapOn: "Name or scientific name"
+      - waitForAnimationToEnd
+      - inputText: "abc"
+      - waitForAnimationToEnd
+      - takeScreenshot: keyboard-species-search
+- runFlow:
+    when:
+      true: ${FIELD == 'search'}
+    commands:
+      - tapOn: "Search plants..."
+      - waitForAnimationToEnd
+      - inputText: "zzqx"
+      - extendedWaitUntil:
+          visible: "No plants found"
+          timeout: 5000
+      - waitForAnimationToEnd
+      - takeScreenshot: keyboard-search-empty
+- runFlow:
+    when:
+      true: ${FIELD == 'caption'}
+    commands:
+      - extendedWaitUntil:
+          visible: "Crop photo"
+          timeout: 15000
+      - tapOn: "Done"
+      - extendedWaitUntil:
+          visible:
+            id: "timeline_captionDialog"
+          timeout: 10000
+      - tapOn:
+          id: "timeline_captionInput"
+      - waitForAnimationToEnd
+      - inputText: "abc"
+      - waitForAnimationToEnd
+      - assertVisible:
+          id: "timeline_save"
+      - takeScreenshot: keyboard-caption

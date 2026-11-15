@@ -1,0 +1,216 @@
+# VAL-SHELL-011/012 (m2-ios-ui-sweep), the part that needs no photo pick: every Milestone 2 route opens and
+# its visible Back/Close control returns to the screen it came from; every M2 sheet closes with its
+# Cancel/Close control without saving. English UI. Start signed in with plant PLANT, which has a cover photo
+# and one photo diary entry (the account is made through the API, see README).
+# KEY-SAFE: no screenshot on Profile or on the QR screen (assertions only there).
+appId: com.greenthumbplantcare.debug
+name: iOS shell — Milestone 2 Back and Close controls
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+
+# M1-P1 #8: Dashboard "Smart camera" → smartcam_close.
+- tapOn: "Smart camera"
+- extendedWaitUntil:
+    visible:
+      id: "smartcam_screen"
+    timeout: 10000
+- assertVisible:
+    id: "smartcam_close"
+- takeScreenshot: route-smartcam
+- tapOn:
+    id: "smartcam_close"
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 10000
+
+# M1-P1 #9: Detail → plantDetail_diagnosis → smartcam_close.
+- tapOn: "Open plant card ${PLANT}.*"
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_diagnosis"
+    timeout: 20000
+- tapOn:
+    id: "plantDetail_diagnosis"
+- extendedWaitUntil:
+    visible:
+      id: "smartcam_screen"
+    timeout: 10000
+- assertVisible:
+    id: "smartcam_plantChip"
+- takeScreenshot: route-plant-camera
+- tapOn:
+    id: "smartcam_close"
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_diagnosis"
+    timeout: 10000
+
+# M1-P2 #9 cover sheet: Cancel; then M1-P1 #10: cover sheet → plantDetail_photoCheck → smartcam_close.
+- tapOn:
+    id: "plantDetail_headerPhoto"
+- extendedWaitUntil:
+    visible: "Choose from gallery"
+    timeout: 5000
+- assertVisible:
+    id: "plantDetail_photoCheck"
+- takeScreenshot: sheet-cover
+- tapOn: "Cancel"
+- assertNotVisible: "Choose from gallery"
+- tapOn:
+    id: "plantDetail_headerPhoto"
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_photoCheck"
+    timeout: 5000
+- tapOn:
+    id: "plantDetail_photoCheck"
+- extendedWaitUntil:
+    visible:
+      id: "smartcam_close"
+    timeout: 15000
+- takeScreenshot: route-cover-check
+- tapOn:
+    id: "smartcam_close"
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_diagnosis"
+    timeout: 10000
+
+# M1-P2 #10 photo diary sheet: Cancel.
+- scrollUntilVisible:
+    element:
+      id: "timeline_addPhoto"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "timeline_addPhoto"
+- extendedWaitUntil:
+    visible: "Gallery"
+    timeout: 5000
+- takeScreenshot: sheet-diary-source
+- tapOn: "Cancel"
+- assertNotVisible: "Gallery"
+
+# M1-P2 #12 viewer: "Close", the photo stays.
+- tapOn:
+    id: "timeline_photo_.*"
+- extendedWaitUntil:
+    visible:
+      id: "timeline_viewer"
+    timeout: 10000
+- assertVisible: "Close"
+- assertVisible: "Delete photo"
+- takeScreenshot: sheet-viewer
+- tapOn: "Close"
+- extendedWaitUntil:
+    notVisible:
+      id: "timeline_viewer"
+    timeout: 5000
+- assertVisible:
+    id: "timeline_photo_.*"
+- scrollUntilVisible:
+    element: "Back"
+    direction: UP
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 10000
+
+# M1-P2 #8 Add Plant photo sheet and #7 species picker: Cancel, nothing chosen.
+- tapOn: "Add a new plant"
+- extendedWaitUntil:
+    visible:
+      id: "addPlant_form"
+    timeout: 10000
+- tapOn: "Add photo"
+- extendedWaitUntil:
+    visible:
+      id: "addPlant_photo_cancel"
+    timeout: 5000
+- takeScreenshot: sheet-addplant-photo
+- tapOn:
+    id: "addPlant_photo_cancel"
+- assertNotVisible:
+    id: "addPlant_photo_gallery"
+- assertVisible: "Add photo"
+- scrollUntilVisible:
+    element:
+      id: "addPlant_more"
+    direction: DOWN
+- tapOn:
+    id: "addPlant_more"
+- scrollUntilVisible:
+    element:
+      id: "addPlant_pickSpecies"
+    direction: DOWN
+- tapOn:
+    id: "addPlant_pickSpecies"
+- extendedWaitUntil:
+    visible:
+      id: "modal_header_trailing"
+    timeout: 10000
+- takeScreenshot: sheet-species-picker
+- tapOn:
+    id: "modal_header_trailing"
+- extendedWaitUntil:
+    notVisible:
+      id: "modal_header_trailing"
+    timeout: 5000
+- assertNotVisible: ".*filled in from the species.*"
+- scrollUntilVisible:
+    element: "Back"
+    direction: UP
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 10000
+
+# M1-P1 #6 progress: progress_back.
+- tapOn: "Profile"
+- extendedWaitUntil:
+    visible: "My Profile"
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      id: "profile_progress"
+    direction: DOWN
+- tapOn:
+    id: "profile_progress"
+- extendedWaitUntil:
+    visible:
+      id: "progress_back"
+    timeout: 10000
+- takeScreenshot: route-progress
+- tapOn:
+    id: "progress_back"
+- extendedWaitUntil:
+    visible:
+      id: "profile_progress"
+    timeout: 10000
+
+# M1-P1 #7 key QR (KEY-SAFE: no screenshot): "Back" returns to Profile.
+- scrollUntilVisible:
+    element:
+      id: "profile_showKeyQr"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "profile_showKeyQr"
+- extendedWaitUntil:
+    visible:
+      id: "keyQr_screen"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Back"
+    direction: UP
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: "profile_showKeyQr"
+    timeout: 10000
+- assertNotVisible:
+    id: "keyQr_screen"

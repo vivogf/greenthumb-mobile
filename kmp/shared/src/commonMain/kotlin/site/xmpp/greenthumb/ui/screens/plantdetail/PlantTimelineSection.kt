@@ -64,6 +64,7 @@ import site.xmpp.greenthumb.ui.components.GtCard
 import site.xmpp.greenthumb.ui.components.GtGalleryMark
 import site.xmpp.greenthumb.ui.components.GtInputField
 import site.xmpp.greenthumb.ui.components.GtModal
+import site.xmpp.greenthumb.ui.components.GtModalHeaderLeadingTag
 import site.xmpp.greenthumb.ui.components.GtPlantPhoto
 import site.xmpp.greenthumb.ui.components.GtSheetRow
 import site.xmpp.greenthumb.ui.components.GtSheetRowRole
@@ -414,7 +415,8 @@ private fun CaptionDialog(
                     color = scheme.onSurfaceVariant,
                     modifier = Modifier
                         .clickable(enabled = !uploading, role = Role.Button, onClick = onClose)
-                        .padding(Spacing.sm),
+                        .padding(Spacing.sm)
+                        .testTag(GtModalHeaderLeadingTag),
                 )
                 PrimaryButton(
                     text = stringResource(if (uploading) Res.string.timeline_uploading else Res.string.timeline_save),
