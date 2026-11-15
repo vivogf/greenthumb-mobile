@@ -201,3 +201,23 @@ reboot; restore `'("en-US","ru-US")'` and `en_US` afterwards.
 | 13 | `$ curl DELETE /api/auth/account`, login → 401 | cleanup |
 
 `language-pick.yaml` ends on Profile and `language-datepicker.yaml` on Add Plant: RELAUNCH before the next flow.
+
+## Progress and species catalog flows (`progress-open.yaml`, `catalog-*.yaml`, m2-progress-catalog)
+
+Setup: a throwaway account through the API, `auth-signin-plain.yaml`, English UI. The plant is added in the
+app with a species (step 4); it gives `first_plant`. Server checks use the account's session:
+`GET /api/plants` (`species_id`) and `GET /api/progress` (`streak.current`). None of these flows has
+`launchApp`: start each after a plain `simctl launch --terminate-running-process` (online) or OFFLINE-LAUNCH.
+Cyrillic works with Maestro `inputText` on iOS; no pasteboard step is needed.
+
+| Step | Flow / command | Covers |
+|---|---|---|
+| 1 | OFFLINE-LAUNCH, `catalog-search.yaml -e "QUERY=Swiss cheese" -e "EXPECT=Monstera deliciosa" -e SHOT=catalog-en-offline` | VAL-CATALOG-001 |
+| 2 | OFFLINE-LAUNCH, `catalog-search.yaml -e QUERY=zzqxv -e EXPECT=none -e SHOT=catalog-no-match` | VAL-CATALOG-003 |
+| 3 | `language-pick.yaml -e TO=ru`; OFFLINE-LAUNCH, `catalog-search.yaml -e QUERY=тещин -e "EXPECT=Dracaena trifasciata" -e SHOT=catalog-ru-yo`; then `language-pick.yaml -e TO=en` | VAL-CATALOG-002 |
+| 4 | `catalog-add.yaml`; `$ GET /api/plants` → `species_id` monstera-deliciosa | VAL-CATALOG-004, 005 |
+| 5 | `$ PATCH last_watered_date` to yesterday (a plant added today is already watered today, so "Water Plant" sends nothing new and the server records no watering); `progress-open.yaml -e "WATER=Swiss cheese plant" -e STATE=loaded -e CURRENT=<streak.current> -e SHOT=progress-loaded`; `$ GET /api/progress` | VAL-PROGRESS-001..004 |
+| 6 | OFFLINE-LAUNCH, `progress-open.yaml -e WATER=none -e STATE=saved -e CURRENT=<same> -e SHOT=progress-offline` | VAL-PROGRESS-005 (see the note in the flow: the seam keeps the path monitor online, so the note reads "Couldn’t update. Showing saved progress from …") |
+| 7 | `catalog-care.yaml -e "PLANT=Swiss cheese plant" -e STEP=change`; `$ GET /api/plants` → dracaena-trifasciata | VAL-CATALOG-006 |
+| 8 | `catalog-care.yaml -e "PLANT=Swiss cheese plant" -e STEP=remove`; `$ GET /api/plants` → `species_id` null | VAL-CATALOG-007 |
+| 9 | `$ curl DELETE /api/auth/account`, login → 401 | cleanup |

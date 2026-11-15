@@ -1,0 +1,128 @@
+# VAL-PROGRESS-001..005: Profile → «Прогресс и достижения» (profile_progress). No launchApp: run it after
+# a plain `simctl launch` (online) or after OFFLINE-LAUNCH. Start signed in on the Dashboard, en or ru UI.
+# Parameters (-e):
+#   WATER    a plant name to water first on its detail (first_water), or "none"
+#   STATE    loaded (online, no offline note) | offline (saved copy + the no-network note) |
+#            saved (saved copy + "Couldn’t update" note). Under OFFLINE-LAUNCH the iOS path monitor still
+#            reports the simulator online (library § Offline simulation), so the screen takes the
+#            refresh-failed branch: use saved there; offline needs a real network loss.
+#   CURRENT  the expected current streak (compare with GET /api/progress)
+#   SHOT     screenshot name prefix
+# KEY-SAFE: no screenshot on Profile (the masked key card is there); only on the Progress screen.
+appId: com.greenthumbplantcare.debug
+name: iOS progress — ${STATE}
+---
+- extendedWaitUntil:
+    visible: "(My Plants|Мои растения)"
+    timeout: 30000
+- runFlow:
+    when:
+      true: ${WATER != 'none'}
+    commands:
+      - tapOn: "(Open plant card|Открыть карточку растения) ${WATER}.*"
+      - extendedWaitUntil:
+          visible:
+            id: "plantDetail_waterDue"
+          timeout: 20000
+      - tapOn: "(Water Plant|Полить)"
+      - waitForAnimationToEnd:
+          timeout: 5000
+      - extendedWaitUntil:
+          visible:
+            id: "plantDetail_lastWatered"
+            text: "(Last watered: Today|Последний полив: Сегодня).*"
+          timeout: 15000
+      - scrollUntilVisible:
+          element: "(Back|Назад)"
+          direction: UP
+      - tapOn: "(Back|Назад)"
+- extendedWaitUntil:
+    visible: "(My Plants|Мои растения)"
+    timeout: 10000
+- tapOn: "(Profile|Профиль)"
+- extendedWaitUntil:
+    visible: "(My Profile|Мой профиль)"
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      id: "profile_progress"
+    direction: DOWN
+- tapOn:
+    id: "profile_progress"
+- extendedWaitUntil:
+    visible:
+      id: "progress_screen"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "(Current streak|Текущая серия)"
+    timeout: 10000
+- extendedWaitUntil:
+    notVisible: "(Loading progress…|Загружаем прогресс…)"
+    timeout: 10000
+- assertVisible: "(Best streak|Лучшая серия)"
+- assertVisible: "(Achievements|Достижения)"
+- assertVisible:
+    id: "progress_current"
+    text: "${CURRENT}"
+- runFlow:
+    when:
+      true: ${STATE == 'offline'}
+    commands:
+      - assertVisible: "(No network\\. Showing saved progress from|Нет сети\\. Показан сохранённый прогресс на) .*"
+- runFlow:
+    when:
+      true: ${STATE == 'saved'}
+    commands:
+      - assertVisible: "(Couldn’t update\\. Showing saved progress from|Не удалось обновить\\. Показан сохранённый прогресс на) .*"
+- runFlow:
+    when:
+      true: ${STATE == 'loaded'}
+    commands:
+      - assertNotVisible: "(No network|Нет сети).*"
+- takeScreenshot: ${SHOT}-top
+# Population D: nine cells, in catalog order.
+- assertVisible:
+    id: "progress_cell_first_plant"
+    text: ".*(Получено|Unlocked).*"
+- assertVisible:
+    id: "progress_cell_first_water"
+    text: ".*(Получено|Unlocked).*"
+- assertVisible:
+    id: "progress_cell_plants_5"
+- assertVisible:
+    id: "progress_cell_waterings_25"
+- scrollUntilVisible:
+    element:
+      id: "progress_cell_waterings_100"
+    direction: DOWN
+- assertVisible:
+    id: "progress_cell_waterings_100"
+    text: ".*(Не получено|Locked).*"
+- scrollUntilVisible:
+    element:
+      id: "progress_cell_streak_7"
+    direction: DOWN
+- scrollUntilVisible:
+    element:
+      id: "progress_cell_streak_30"
+    direction: DOWN
+- scrollUntilVisible:
+    element:
+      id: "progress_cell_first_note"
+    direction: DOWN
+- scrollUntilVisible:
+    element:
+      id: "progress_cell_first_photo"
+    direction: DOWN
+- takeScreenshot: ${SHOT}-cells
+# The back control scrolls with the page.
+- scrollUntilVisible:
+    element:
+      id: "progress_back"
+    direction: UP
+- tapOn:
+    id: "progress_back"
+- extendedWaitUntil:
+    visible:
+      id: "profile_progress"
+    timeout: 10000

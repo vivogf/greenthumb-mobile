@@ -1,0 +1,83 @@
+# VAL-CATALOG-006/007: change or remove the species of a saved plant from its Care Settings sheet.
+# Online, signed in, Dashboard, en or ru UI. No launchApp (run after a plain `simctl launch`).
+# Parameters (-e):
+#   PLANT  plant name on the Dashboard card
+#   STEP   change (→ «Dracaena trifasciata», detail shows "Light: Low light") | remove (no light line, no tip)
+# Afterwards check GET /api/plants: species_id dracaena-trifasciata / null.
+appId: com.greenthumbplantcare.debug
+name: iOS species catalog — ${STEP} the species of ${PLANT}
+---
+- extendedWaitUntil:
+    visible: "(My Plants|Мои растения)"
+    timeout: 30000
+- tapOn: "(Open plant card|Открыть карточку растения) ${PLANT}.*"
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_waterDue"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "(Care Settings|Настройки ухода)"
+    direction: DOWN
+- tapOn: "(Care Settings|Настройки ухода)"
+- extendedWaitUntil:
+    visible:
+      id: "care_title"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "(Species|Вид)"
+    direction: DOWN
+- runFlow:
+    when:
+      true: ${STEP == 'change'}
+    commands:
+      - tapOn: "(Change|Сменить|Choose species|Выбрать вид)"
+      - extendedWaitUntil:
+          visible: "(Name or scientific name|Название или латинское имя)"
+          timeout: 10000
+      - tapOn: "(Name or scientific name|Название или латинское имя)"
+      - waitForAnimationToEnd
+      - inputText: "Snake"
+      - extendedWaitUntil:
+          visible: "Dracaena trifasciata"
+          timeout: 5000
+      - tapOn: "Dracaena trifasciata"
+      - extendedWaitUntil:
+          visible: "(Snake plant|Драцена трёхполосная)"
+          timeout: 5000
+- runFlow:
+    when:
+      true: ${STEP == 'remove'}
+    commands:
+      - tapOn: "(Remove|Убрать)"
+      - extendedWaitUntil:
+          visible: "(Not chosen|Не выбран)"
+          timeout: 5000
+- tapOn:
+    id: "care_save"
+- extendedWaitUntil:
+    notVisible:
+      id: "care_title"
+    timeout: 15000
+- runFlow:
+    when:
+      true: ${STEP == 'change'}
+    commands:
+      - scrollUntilVisible:
+          element: "(Light: Low light|Освещение: Тень)"
+          direction: DOWN
+      - assertVisible: "Dracaena trifasciata"
+      - assertNotVisible: "Monstera deliciosa"
+      - takeScreenshot: detail-species-changed
+- runFlow:
+    when:
+      true: ${STEP == 'remove'}
+    commands:
+      # After the sheet closes the page can sit anywhere; the species card was right above Care Settings.
+      - scrollUntilVisible:
+          element: "(Care Settings|Настройки ухода)"
+          direction: UP
+          centerElement: true
+      - assertNotVisible: "(Light|Освещение):.*"
+      - assertNotVisible: "(Care tip|Совет по уходу)"
+      - assertNotVisible: "Dracaena trifasciata"
+      - takeScreenshot: detail-species-cleared
