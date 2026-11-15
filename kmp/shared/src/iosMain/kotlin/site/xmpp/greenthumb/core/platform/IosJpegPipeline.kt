@@ -28,7 +28,6 @@ import platform.CoreGraphics.CGContextDrawImage
 import platform.CoreGraphics.CGContextRelease
 import platform.CoreGraphics.CGContextSetInterpolationQuality
 import platform.CoreGraphics.CGImageAlphaInfo
-import platform.CoreGraphics.CGImageCreateWithImageInRect
 import platform.CoreGraphics.CGImageGetHeight
 import platform.CoreGraphics.CGImageGetWidth
 import platform.CoreGraphics.CGImageRef
@@ -141,25 +140,32 @@ internal object IosJpegPipeline {
         }
     }
 
-    /** Draws [region] of [image] into a [width]×[height] sRGB bitmap and encodes it as JPEG. */
+    /**
+     * Draws [region] of [image] into a [width]×[height] sRGB bitmap and encodes it as JPEG.
+     * The whole image is drawn scaled and shifted so that only [region] lands in the bitmap:
+     * CGImageCreateWithImageInRect on a downsampled HEIC thumbnail returns the wrong part on the simulator.
+     */
     private fun render(image: CGImageRef, region: PixelRect, width: Int, height: Int, quality: Double): ByteArray {
-        val part = CGImageCreateWithImageInRect(
-            image,
-            CGRectMake(region.x.toDouble(), region.y.toDouble(), region.width.toDouble(), region.height.toDouble()),
-        ) ?: throw unsupported()
+        val imageWidth = CGImageGetWidth(image).toDouble()
+        val imageHeight = CGImageGetHeight(image).toDouble()
+        val scaleX = width.toDouble() / max(1, region.width)
+        val scaleY = height.toDouble() / max(1, region.height)
+        // CoreGraphics puts y = 0 at the bottom; the region's y counts from the top.
+        val drawRect = CGRectMake(
+            -region.x * scaleX,
+            -(imageHeight - region.y - region.height) * scaleY,
+            imageWidth * scaleX,
+            imageHeight * scaleY,
+        )
         val space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB)
         val context = CGBitmapContextCreate(
             null, width.toULong(), height.toULong(), 8u, 0u, space,
             CGImageAlphaInfo.kCGImageAlphaNoneSkipLast.value,
         )
         CGColorSpaceRelease(space)
-        if (context == null) {
-            CGImageRelease(part)
-            throw unsupported()
-        }
+        if (context == null) throw unsupported()
         CGContextSetInterpolationQuality(context, kCGInterpolationHigh)
-        CGContextDrawImage(context, CGRectMake(0.0, 0.0, width.toDouble(), height.toDouble()), part)
-        CGImageRelease(part)
+        CGContextDrawImage(context, drawRect, image)
         val output = CGBitmapContextCreateImage(context)
         CGContextRelease(context)
         if (output == null) throw unsupported()

@@ -77,6 +77,36 @@ class ImagePipelineIosTest {
     }
 
     @Test
+    fun cropOfALargeHeicTakesTheCentreSquare() {
+        // iPhone-sized HEIC: the crop decodes a downsampled thumbnail, which once cut the wrong region.
+        val upright = markedFixture(4032, 3024, "public.heic", orientation = 1, withGps = true)
+        val pixels = decodePixels(cropSquareJpeg(upright, CropRect.centerSquare(4032, 3024)))
+        assertEquals(800 to 800, pixels.width to pixels.height)
+        assertTrue(pixels.isRedAt(0.25, 0.25), "red block is top-left")
+        assertTrue(pixels.isGreenAt(0.75, 0.25), "top-right is green")
+        assertTrue(pixels.isGreenAt(0.25, 0.75), "bottom-left is green")
+        assertTrue(pixels.isGreenAt(0.75, 0.75), "bottom-right is green")
+
+        val rotated = markedFixture(4032, 3024, "public.heic", orientation = 6, withGps = true)
+        val turned = decodePixels(cropSquareJpeg(rotated, CropRect.centerSquare(3024, 4032)))
+        assertEquals(800 to 800, turned.width to turned.height)
+        assertTrue(turned.isRedAt(0.75, 0.25), "stored top-left is now top-right")
+        assertTrue(turned.isGreenAt(0.25, 0.25), "top-left is green")
+        assertTrue(turned.isGreenAt(0.25, 0.75), "bottom-left is green")
+        assertTrue(turned.isGreenAt(0.75, 0.75), "bottom-right is green")
+    }
+
+    @Test
+    fun cropQuartersOfARotatedHeic() {
+        // Upright 900×1200, red block x in [450, 900], y in [0, 600].
+        val rotated = markedFixture(1200, 900, "public.heic", orientation = 6, withGps = true)
+        val topRight = decodePixels(cropSquareJpeg(rotated, CropRect(0.5f, 0f, 1f, 0.375f)))
+        assertTrue(topRight.isRedAt(0.25, 0.25) && topRight.isRedAt(0.75, 0.75), "top-right quarter is red")
+        val bottomLeft = decodePixels(cropSquareJpeg(rotated, CropRect(0f, 0.625f, 0.5f, 1f)))
+        assertTrue(bottomLeft.isGreenAt(0.25, 0.25) && bottomLeft.isGreenAt(0.75, 0.75), "bottom-left quarter is green")
+    }
+
+    @Test
     fun undecodableBytesThrowUnsupportedImageException() {
         assertFailsWith<UnsupportedImageException> { resizeJpeg(byteArrayOf(1, 2, 3, 4)) }
         assertFailsWith<UnsupportedImageException> { cropSquareJpeg(byteArrayOf(1, 2, 3, 4), CropRect(0f, 0f, 1f, 1f)) }
