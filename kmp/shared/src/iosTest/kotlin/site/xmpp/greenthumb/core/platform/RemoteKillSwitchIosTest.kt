@@ -23,13 +23,19 @@ class RemoteKillSwitchIosTest {
     @AfterTest
     fun restoreBridges() = IosBridges.resetForTest()
 
-    private class FakeBridge(private val answer: ((Long?, String?) -> Unit) -> Unit) : IosFirebaseBridge {
+    /** [lastActivated] null makes the last-activated getter throw. */
+    private class FakeBridge(
+        private val lastActivated: Long? = 0L,
+        private val answer: ((Long?, String?) -> Unit) -> Unit,
+    ) : IosFirebaseBridge {
         var fetches = 0
 
         override fun fetchMinSupportedBuild(callback: (Long?, String?) -> Unit) {
             fetches++
             answer(callback)
         }
+
+        override fun lastActivatedMinSupportedBuild(): Long = lastActivated ?: error("Firebase is not configured")
 
         override fun recordFatal(message: String, stack: String) = Unit
 
@@ -91,6 +97,36 @@ class RemoteKillSwitchIosTest {
         val minimum = switchWith(FakeBridge { late = it }).fetchMinimumSupportedBuild()
         late?.invoke(11L, null)
         assertEquals(DEFAULT_MIN_SUPPORTED_BUILD, minimum)
+    }
+
+    @Test
+    fun neverAnsweringFetchUsesTheLastActivatedValueAtTheDeadline() = runTest {
+        val start = currentTime
+        val minimum = switchWith(FakeBridge(lastActivated = 11L) { /* never calls back */ }).fetchMinimumSupportedBuild()
+        assertEquals(11L, minimum)
+        assertEquals(8_000L, currentTime - start)
+        assertEquals(KillSwitchVerdict.Blocked(11L), evaluateKillSwitch(CURRENT_BUILD, minimum))
+    }
+
+    @Test
+    fun missingBridgeAtTheDeadlineGivesTheDefault() = runTest {
+        IosBridges.resetForTest()
+        assertEquals(DEFAULT_MIN_SUPPORTED_BUILD, IosBridges.firebase.lastActivatedMinSupportedBuild())
+        val minimum = RemoteKillSwitch(bridge = { IosBridges.firebase }, debugOverride = { null })
+            .fetchMinimumSupportedBuild()
+        assertEquals(DEFAULT_MIN_SUPPORTED_BUILD, minimum)
+    }
+
+    @Test
+    fun answerWithoutAValueUsesTheLastActivatedValue() = runTest {
+        val minimum = switchWith(FakeBridge(lastActivated = 11L) { it(null, "fetch failed") }).fetchMinimumSupportedBuild()
+        assertEquals(11L, minimum)
+    }
+
+    @Test
+    fun throwingLastActivatedGetterFailsOpen() = runTest {
+        val bridge = FakeBridge(lastActivated = null) { /* never calls back */ }
+        assertEquals(DEFAULT_MIN_SUPPORTED_BUILD, switchWith(bridge).fetchMinimumSupportedBuild())
     }
 
     @Test

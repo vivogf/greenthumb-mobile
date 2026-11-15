@@ -28,8 +28,10 @@
 #   4. xcodegen generate + xcodebuild Debug (scripts/ios-build.sh); в собранном Info.plist —
 #      bundle id конфигурации и версии из шага 2; в собранном .app — иконка AppIcon, цвет
 #      LaunchBackground, CFBundleLocalizations [en, ru], InfoPlist.strings en/ru (как в 1b) и
-#      PrivacyInfo.xcprivacy (NSPrivacyTracking=false, причины UserDefaults/FileTimestamp/SystemBootTime/DiskSpace).
-#   5. (--release) то же для Release.
+#      PrivacyInfo.xcprivacy (NSPrivacyTracking=false, причины UserDefaults/FileTimestamp/SystemBootTime/DiskSpace);
+#      тексты Debug-швов Crashlytics (GTTestCrash, GTCrashlyticsCollection) есть в Debug-бинаре.
+#   5. (--release) то же для Release; тексты Debug-швов в Release-бинаре отсутствуют, есть
+#      GreenThumb.app.dSYM, в логе сборки прошла фаза Crashlytics upload-symbols.
 #
 # Симулятор: iosTest идёт внутри загруженного GT_IOS_SIM_UDID (shared/build.gradle.kts:
 # standalone = false) — в `simctl spawn --standalone` нет Metal, и CoreImage (QR) не работает.
@@ -380,6 +382,53 @@ check_release_bundle() {
   done
   return "$failed"
 }
+# Debug-only seams of the Swift shell (-GTTestCrash, -GTCrashlyticsCollection, architecture §10.6):
+# their texts are in the Debug binaries and absent from the Release ones. A Release build also has
+# the app dSYM and runs the Crashlytics upload-symbols phase.
+DEBUG_ONLY_TEXTS=("GTTestCrash" "GTCrashlyticsCollection" "GT test crash")
+
+# check_crash_seams <Debug|Release> <app>
+check_crash_seams() {
+  local config="$1" app="$2" log="iosApp/build/logs/xcodebuild-$1.log" bins=() f text failed=0 dsym
+  for f in "$app/GreenThumb" "$app"/*.dylib; do
+    [ -f "$f" ] && bins+=("$f")
+  done
+  if [ "${#bins[@]}" -eq 0 ]; then
+    echo "  FAIL: no app binary in ${app}"
+    return 1
+  fi
+  for text in "${DEBUG_ONLY_TEXTS[@]}"; do
+    if grep -a -q -F "$text" "${bins[@]}"; then
+      if [ "$config" = "Debug" ]; then
+        echo "  Debug binary has the test seam text \"${text}\""
+      else
+        echo "  FAIL: Release binary contains the Debug-only text \"${text}\""
+        failed=1
+      fi
+    elif [ "$config" = "Debug" ]; then
+      echo "  FAIL: Debug binary lacks \"${text}\" (the Release check would prove nothing)"
+      failed=1
+    else
+      echo "  Release binary has no \"${text}\""
+    fi
+  done
+  [ "$config" = "Release" ] || return "$failed"
+  dsym="$(dirname "$app")/GreenThumb.app.dSYM"
+  if [ -d "$dsym" ]; then
+    echo "  Release dSYM: ${dsym#iosApp/build/DerivedData/}"
+  else
+    echo "  FAIL: no ${dsym} (DEBUG_INFORMATION_FORMAT must be dwarf-with-dsym)"
+    failed=1
+  fi
+  if grep -q 'PhaseScriptExecution Crashlytics' "$log"; then
+    echo "  Crashlytics upload-symbols phase ran:"
+    grep -E '^(warning: )?Crashlytics upload-symbols|Successfully uploaded' "$log" | head -5 | sed 's/^/    /'
+  else
+    echo "  FAIL: the Crashlytics upload-symbols phase did not run in ${log}"
+    failed=1
+  fi
+  return "$failed"
+}
 # xcode_build <Debug|Release>: build, then check the built Info.plist.
 xcode_build() {
   local config="$1" plist xcent expected_id expected_name expected_scheme actual check key want failed=0
@@ -418,6 +467,7 @@ xcode_build() {
     failed=1
   fi
   check_release_bundle "iosApp/build/DerivedData/Build/Products/${config}-iphonesimulator/GreenThumb.app" || failed=1
+  check_crash_seams "$config" "iosApp/build/DerivedData/Build/Products/${config}-iphonesimulator/GreenThumb.app" || failed=1
   return "$failed"
 }
 

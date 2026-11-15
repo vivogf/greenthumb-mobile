@@ -19,8 +19,10 @@ import site.xmpp.greenthumb.ios.IosFirebaseBridge
 /**
  * iOS kill-switch source: Remote Config `min_supported_build` through the Swift
  * [IosFirebaseBridge] (the Firebase SDK is Swift-only). Swift applies the 5 s fetch timeout;
- * this side adds the 8 s deadline in case the SDK never calls back. Fail-open: an error, a
- * missing bridge, a throw or the deadline give [DEFAULT_MIN_SUPPORTED_BUILD].
+ * this side adds the 8 s deadline in case the SDK never calls back. Without a fresh value (an
+ * error, a throw or the deadline) the last activated value applies, like Android: a blocked build
+ * stays blocked offline. Fail-open: a missing bridge or nothing activated yet give
+ * [DEFAULT_MIN_SUPPORTED_BUILD].
  *
  * Debug framework binary only: `Documents/debug_min_supported_build` (a decimal number) wins
  * over Firebase, like the Android `files/debug_min_supported_build`. A Release binary never
@@ -38,8 +40,15 @@ public actual open class RemoteKillSwitch internal constructor(
 
     public actual open suspend fun fetchMinimumSupportedBuild(): Long {
         debugOverride()?.let { return it }
-        return withTimeoutOrNull(deadlineMillis) { fetchFromBridge() } ?: DEFAULT_MIN_SUPPORTED_BUILD
+        return withTimeoutOrNull(deadlineMillis) { fetchFromBridge() } ?: lastActivated()
     }
+
+    private fun lastActivated(): Long =
+        try {
+            bridge().lastActivatedMinSupportedBuild()
+        } catch (_: Throwable) {
+            DEFAULT_MIN_SUPPORTED_BUILD
+        }
 
     private suspend fun fetchFromBridge(): Long? = suspendCancellableCoroutine { continuation ->
         try {

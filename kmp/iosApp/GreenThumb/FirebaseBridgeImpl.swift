@@ -1,10 +1,11 @@
 import FirebaseCore
+import FirebaseCrashlytics
 import FirebaseRemoteConfig
 import Foundation
 import Shared
 
-/// Firebase work for Kotlin (architecture §4.1, §8). The kill-switch decision stays in Kotlin;
-/// this class only reads Remote Config.
+/// Firebase work for Kotlin (architecture §4.1, §8). The kill-switch decision and the crash text
+/// stay in Kotlin; this class only reads Remote Config and writes to Crashlytics.
 final class FirebaseBridgeImpl: NSObject, IosFirebaseBridge {
     private static let minSupportedBuildKey = "min_supported_build"
 
@@ -29,16 +30,34 @@ final class FirebaseBridgeImpl: NSObject, IosFirebaseBridge {
             callback(nil, "Firebase is not configured")
             return
         }
-        let config = remoteConfig
-        config.fetchAndActivate { _, error in
+        remoteConfig.fetchAndActivate { [self] _, error in
             // Also after a failed fetch, like Android: the last activated value keeps a blocked
             // build blocked offline; with nothing activated yet it is the default 0 (fail-open).
-            let value = config.configValue(forKey: Self.minSupportedBuildKey).numberValue.int64Value
+            let value = lastActivatedMinSupportedBuild()
             DispatchQueue.main.async { callback(KotlinLong(longLong: value), error?.localizedDescription) }
         }
     }
 
-    func recordFatal(message: String, stack: String) {}
+    func lastActivatedMinSupportedBuild() -> Int64 {
+        guard FirebaseApp.app() != nil else { return 0 }
+        return remoteConfig.configValue(forKey: Self.minSupportedBuildKey).numberValue.int64Value
+    }
 
-    func crashlyticsLog(text: String) {}
+    /// The Kotlin stack becomes the frames of a Crashlytics exception, so the report shows the
+    /// Kotlin functions. The process ends right after this call.
+    func recordFatal(message: String, stack: String) {
+        guard FirebaseApp.app() != nil else { return }
+        let model = ExceptionModel(name: "KotlinUncaughtException", reason: message)
+        model.stackTrace = stack
+            .split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .map { StackFrame(symbol: $0, file: "", line: 0) }
+        Crashlytics.crashlytics().record(exceptionModel: model)
+    }
+
+    func crashlyticsLog(text: String) {
+        guard FirebaseApp.app() != nil else { return }
+        Crashlytics.crashlytics().log(text)
+    }
 }

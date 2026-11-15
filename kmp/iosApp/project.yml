@@ -52,6 +52,8 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations: [en, ru]
+        # Crashlytics collection before AppDelegate first sets it (a fresh install); see AppDelegate.
+        FirebaseCrashlyticsCollectionEnabled: $(GT_CRASHLYTICS_COLLECTION)
         LSRequiresIPhoneOS: true
         ITSAppUsesNonExemptEncryption: false
         # Compose Multiplatform refuses to start without it (120 Hz frame pacing).
@@ -90,6 +92,34 @@ targets:
           cd "$SRCROOT/.."
           ./gradlew :shared:embedAndSignAppleFrameworkForXcode
         basedOnDependencyAnalysis: false
+    postBuildScripts:
+      # Release only. Needs DEBUG_INFORMATION_FORMAT = dwarf-with-dsym; the Kotlin framework is
+      # static, so its code is in the app binary and in the app dSYM. A failed upload (offline,
+      # no plist) is a warning: the build itself does not depend on Firebase.
+      - name: "Crashlytics upload-symbols"
+        script: |
+          if [ "$CONFIGURATION" != "Release" ]; then
+            echo "Crashlytics upload-symbols: skipped for $CONFIGURATION"
+            exit 0
+          fi
+          plist="$SRCROOT/GreenThumb/Firebase/GoogleService-Info-Release.plist"
+          dsym="$DWARF_DSYM_FOLDER_PATH/$DWARF_DSYM_FILE_NAME"
+          tool=""
+          for dir in "$SRCROOT/build/SPM" "$BUILD_DIR/../../SourcePackages"; do
+            if [ -x "$dir/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols" ]; then
+              tool="$dir/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols"
+              break
+            fi
+          done
+          if [ -z "$tool" ] || [ ! -f "$plist" ] || [ ! -d "$dsym" ]; then
+            echo "warning: Crashlytics upload-symbols skipped (tool: ${tool:-missing}, plist present: $([ -f "$plist" ] && echo yes || echo no), dSYM: $dsym)"
+            exit 0
+          fi
+          echo "Crashlytics upload-symbols: $dsym"
+          "$tool" -gsp "$plist" -p ios "$dsym" || echo "warning: Crashlytics upload-symbols failed (exit $?)"
+        inputFiles:
+          - "$(DWARF_DSYM_FOLDER_PATH)/$(DWARF_DSYM_FILE_NAME)/Contents/Resources/DWARF/$(TARGET_NAME)"
+        basedOnDependencyAnalysis: false
     settings:
       base:
         # Equal to Android versionName / versionCode in androidApp/build.gradle.kts
@@ -111,11 +141,13 @@ targets:
           GT_DISPLAY_NAME: "GreenThumb Debug"
           GT_APP_GROUP: group.com.greenthumbplantcare.debug
           GT_URL_SCHEME: greenthumbdebug
+          GT_CRASHLYTICS_COLLECTION: "NO"
         Release:
           PRODUCT_BUNDLE_IDENTIFIER: com.greenthumbplantcare
           GT_DISPLAY_NAME: GreenThumb
           GT_APP_GROUP: group.com.greenthumbplantcare
           GT_URL_SCHEME: greenthumb
+          GT_CRASHLYTICS_COLLECTION: "YES"
           DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
 schemes:
   GreenThumb:

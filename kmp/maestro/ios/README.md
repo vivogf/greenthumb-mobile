@@ -320,3 +320,43 @@ Release fetches at most once an hour (Android parity), so use a fresh Release in
 | 8 | Release, override `99`, `kill-not-blocked.yaml -e APP=com.greenthumbplantcare -e SHOT=kill-release-ignores-override` | VAL-KILL-013 |
 
 The fail-open cases (fetch error, no bridge, a fetch that never answers) are the iosTest `RemoteKillSwitchIosTest`.
+Without a fresh value (error, throw, 8 s deadline) the last activated value applies, like Android.
+
+## Crashlytics checks (`crashlytics-grep.sh`, m3-crashlytics)
+
+No Maestro flow: the checks are launches with arguments, the simulator log and file greps.
+Debug collection is off unless the launch has `-GTCrashlyticsCollection YES`; Release is always on.
+`-GTTestCrash swift|kotlin` crashes the Debug app 3 s after launch (Swift `fatalError`, or a Kotlin
+`IllegalStateException` thrown in a main-queue block). Both arguments are compiled out of Release;
+`check-ios.sh` checks their texts are in the Debug binary and absent from the Release binary.
+Log: stream with the predicate above during a `-FIRDebugEnabled` launch. Crash reports:
+`~/Library/Logs/DiagnosticReports/GreenThumb*.ips`.
+
+Crashlytics stores the collection setting, and the stored value decides at the next start. So the
+first Debug launch without the flag after a flagged launch still logs `Automatic data collection is
+enabled`; the launch after it logs `disabled`. A fresh install starts disabled (Info.plist
+`FirebaseCrashlyticsCollectionEnabled = NO` in Debug).
+
+Crashlytics writes exception names, reasons, frames and log lines **hex-encoded**, so a plain
+`grep` of its files never finds message text. `crashlytics-grep.sh` counts each pattern as plain
+text and as hex in the Crashlytics folders under the data container's `Library`, plus plain text in
+the `.ips` files after `--`. It prints counts only:
+
+```bash
+bash kmp/maestro/ios/crashlytics-grep.sh <UDID> com.greenthumbplantcare.debug \
+  -e IllegalStateException -e 'GT test crash (kotlin)' -e 'kfun:' -e site.xmpp.greenthumb   # VAL-CRASH-005
+bash kmp/maestro/ios/crashlytics-grep.sh <UDID> com.greenthumbplantcare.debug \
+  -f "$MD/test-accounts/<label>.key" -- <new .ips files>                                    # VAL-CRASH-011: total=0
+```
+
+| # | Steps | Checks |
+|---|---|---|
+| 1 | uninstall + install Debug; launch `-FIRDebugEnabled -GTTestCrash swift`; relaunch `-FIRDebugEnabled`, stream 60 s | VAL-CRASH-001: 0 `Completed report submission` |
+| 2 | launch `-FIRDebugEnabled -GTCrashlyticsCollection YES -GTTestCrash swift`; new `.ips` has `DebugTestCrash` frames | VAL-CRASH-002 |
+| 3 | relaunch `-FIRDebugEnabled -GTCrashlyticsCollection YES`, stream 60 s | VAL-CRASH-003: `Packaged report with id`, `Completed report submission` |
+| 4 | launch `… -GTTestCrash kotlin`; new `.ips` has `kotlin::TerminateWithUnhandledException`, `TerminateHandler`, `kfun:site.xmpp.greenthumb.ios.IosCrashHook` | VAL-CRASH-004 |
+| 5 | before relaunch: the VAL-CRASH-005 helper call above (hex counts > 0) | VAL-CRASH-005 |
+| 6 | relaunch with the flag, stream 60 s | VAL-CRASH-006 |
+| 7 | Release: launch `-GTTestCrash swift`, then `kotlin`; app alive after 20 s, no new `.ips` | VAL-CRASH-007 |
+| 8 | Release: launch `-FIRDebugEnabled` | VAL-CRASH-008: `Version 13.2.0`, `Automatic data collection is enabled` |
+| 9 | `bash kmp/scripts/check-ios.sh --release`: Release dSYM and the `Crashlytics upload-symbols` phase lines in its summary | VAL-CRASH-009/010 |
