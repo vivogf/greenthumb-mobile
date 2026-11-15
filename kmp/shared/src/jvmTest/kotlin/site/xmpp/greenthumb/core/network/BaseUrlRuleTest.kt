@@ -36,6 +36,13 @@ class BaseUrlRuleTest {
     }
 
     @Test
+    fun debugWithNonUrlOverrideIsProd() {
+        // -PgtBaseUrl=@string/in_progress компилируется в ссылку: getString вернёт текст ресурса.
+        assertEquals(prod, resolveBaseUrl(debuggable = true, override = "In progress"))
+        assertEquals(prod, resolveBaseUrl(debuggable = true, override = "10.0.2.2:5100"))
+    }
+
+    @Test
     fun missingResourceOrContextIsProd() {
         assertEquals(prod, resolveBaseUrl(debuggable = true, override = null))
         assertEquals(prod, resolveBaseUrl(debuggable = false, override = null))

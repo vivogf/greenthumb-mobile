@@ -20,6 +20,21 @@ Prod (`https://greenthumb.xmpp.site`) and prod accounts are never used here.
   deletes the key on a 401 from staging. `install_debug_samsung` in the mission
   `services.yaml` refuses any APK with a non-empty `gt_base_url_override`.
 
+## Prod-host references that stay in the app
+
+`grep -rn "greenthumb.xmpp.site" kmp/shared/src/commonMain kmp/shared/src/androidMain kmp/androidApp/src`
+finds three lines. None of them sends app traffic to prod in a staging build:
+
+| Where | Why it stays |
+|---|---|
+| `shared/.../core/network/BaseUrlRule.kt` `PROD_BASE_URL` | The default of the base URL rule: release builds and debug builds without `-PgtBaseUrl`. |
+| `androidApp/src/main/res/values/asset_statements.xml` | Credential Manager asset links. The site's `assetlinks.json` lists the app certificates, so the saved recovery key is shared with the prod domain. A staging server has no such file, and the link is about identity, not API calls. |
+| `androidApp/src/main/AndroidManifest.xml` (comment) | Explains the `asset_statements` meta-data above. |
+
+FCM needs no host of ours: the token comes from Firebase (`google-services.json`) and is
+registered with the server through `API_BASE_URL`, so a staging build registers it on
+staging. Photo URLs come from the server response (`photo_url`), not from a hard-coded host.
+
 ## 1. Start staging
 
 ```sh

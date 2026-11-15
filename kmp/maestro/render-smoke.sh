@@ -27,7 +27,8 @@ set -euo pipefail
 SRC="$(cd "$(dirname "$0")" && pwd)/${GT_FLOW:-smoke.yaml}"
 # GT_KEY_FILE — путь к key-файлу throwaway-аккаунта (путь, не ключ); для
 # staging — /Users/ray/.greenthumb-staging/test-accounts/<name>.key.
-KEY_FILE="${GT_KEY_FILE:-/tmp/gt-utval/m8ut.key}"
+# Без умолчания: прежний путь по умолчанию вёл к ключу прод-аккаунта.
+KEY_FILE="${GT_KEY_FILE:-}"
 OUT_DIR="/tmp/gt-m11"
 OUT_FLOW="$OUT_DIR/smoke.rendered.yaml"
 DEBUG_OUT="$OUT_DIR/maestro-debug"
@@ -47,6 +48,7 @@ cleanup() {
 
 render() {
     [ -f "$SRC" ] || { echo "FATAL: нет исходного флоу $SRC" >&2; exit 1; }
+    [ -n "$KEY_FILE" ] || { echo "FATAL: задайте GT_KEY_FILE (key-файл staging-аккаунта, см. STAGING.md)" >&2; exit 1; }
     [ -r "$KEY_FILE" ] || { echo "FATAL: key-файл не читаем: $KEY_FILE" >&2; exit 1; }
     mkdir -p "$OUT_DIR"
     chmod 700 "$OUT_DIR"
