@@ -1,0 +1,70 @@
+# VAL-LOCALE-001..004: the Dashboard title in LANG after a launch, and with ROW=yes the Profile row
+# "Language" / «Язык» showing that language and a picker with only English / Русский.
+# Start: the app was just launched (simctl). No launchApp. Parameters (-e):
+#   LANG  en | ru
+#   ROW   yes | no
+#   SHOT  screenshot name of the Dashboard
+# KEY-SAFE: the only screenshot is of the Dashboard.
+appId: com.greenthumbplantcare.debug
+name: iOS language — Dashboard in ${LANG}
+---
+- runFlow:
+    when:
+      true: ${LANG == 'en'}
+    commands:
+      - extendedWaitUntil:
+          visible: "My Plants"
+          timeout: 30000
+      - assertNotVisible: "Мои растения"
+      - assertVisible: "Plants"
+- runFlow:
+    when:
+      true: ${LANG == 'ru'}
+    commands:
+      - extendedWaitUntil:
+          visible: "Мои растения"
+          timeout: 30000
+      - assertNotVisible: "My Plants"
+      - assertVisible: "Растения"
+- waitForAnimationToEnd
+- takeScreenshot: ${SHOT}
+- runFlow:
+    when:
+      true: ${ROW == 'yes'}
+    commands:
+      - tapOn: "(Profile|Профиль)"
+      - extendedWaitUntil:
+          visible: "(My Profile|Мой профиль)"
+          timeout: 20000
+      - scrollUntilVisible:
+          element:
+            text: "(Language|Язык)"
+          direction: DOWN
+      - runFlow:
+          when:
+            true: ${LANG == 'en'}
+          commands:
+            - assertVisible: "Language"
+            - assertVisible: "English"
+            - assertNotVisible: "Русский"
+      - runFlow:
+          when:
+            true: ${LANG == 'ru'}
+          commands:
+            - assertVisible: "Язык"
+            - assertVisible: "Русский"
+            - assertNotVisible: "English"
+      - tapOn: "(Language|Язык)"
+      - extendedWaitUntil:
+          visible: "(Choose Language|Выберите язык)"
+          timeout: 10000
+      - runFlow: language-options.yaml
+      - tapOn:
+          id: "profile_languagePicker_cancel"
+      - extendedWaitUntil:
+          notVisible: "(Choose Language|Выберите язык)"
+          timeout: 5000
+      - tapOn: "(Plants|Растения)"
+      - extendedWaitUntil:
+          visible: "(My Plants|Мои растения)"
+          timeout: 10000

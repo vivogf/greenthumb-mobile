@@ -171,3 +171,33 @@ UI language ("Swiss cheese plant" in English, «Монстера…» in Russian
 | 10 | the same offline launch, `smartcam-open.yaml -e LAUNCH=no -e MODE=disease -e ACTION=gallery`, `photo-pick.sh <UDID> pick 3 1`, `smartcam-after.yaml -e RESULT=picked -e MODE=disease`, `smartcam-diagnose.yaml -e EXPECT=offline` | VAL-AI-012 |
 | 11 | `plutil -extract NSCameraUsageDescription raw -o - <app>/Info.plist` and `NSPhotoLibraryUsageDescription` for the Debug and Release builds: both exit 1 | VAL-PHOTO-004 |
 | 12 | `$ curl DELETE /api/auth/account`, `/me` and login → 401 | cleanup |
+
+## Theme and language flows (`theme-*.yaml`, `language-*.yaml`, m2-theme-locale)
+
+Setup: a throwaway account through the API with plant `DiaryFern` and one diary photo captioned
+"Diary RU" (`POST /api/plants`, then `POST /api/plants/<id>/photos {photo, caption}`), signed in with
+`auth-signin-plain.yaml`. These flows have no `launchApp`: start each one right after
+`xcrun simctl terminate <UDID> com.greenthumbplantcare.debug; xcrun simctl launch <UDID> com.greenthumbplantcare.debug`
+(RELAUNCH below). `pixel.sh <UDID> <out.png>` is the PIXEL check of the validation contract: it takes a
+screenshot and prints the luminance of a 30×30 patch of empty page at (24, 1800) px. Run it only on the
+Plants tab. The device language is changed with
+`xcrun simctl spawn <UDID> defaults write -g AppleLanguages '("ru-RU")'` and `… AppleLocale ru_RU` plus a
+reboot; restore `'("en-US","ru-US")'` and `en_US` afterwards.
+
+| Step | Flow / command | Covers |
+|---|---|---|
+| 1 | fresh install, `theme-pick.yaml -e OPTION=none -e VALUE=Automatic -e SHOT=theme-default` | VAL-THEME-001 |
+| 2 | `simctl ui appearance light`, `theme-pick.yaml -e OPTION=Dark -e VALUE=Dark -e SHOT=plants-dark`, `pixel.sh` | VAL-THEME-002 (dark) |
+| 3 | RELAUNCH, `pixel.sh` | VAL-THEME-003 (dark) |
+| 4 | `appearance dark`, `theme-pick.yaml -e OPTION=Light -e VALUE=Light -e SHOT=plants-light`, `pixel.sh`; RELAUNCH, `pixel.sh` | VAL-THEME-004 (light twice) |
+| 5 | `theme-pick.yaml -e OPTION=Automatic -e VALUE=Automatic -e SHOT=auto-start`; `appearance light`, 3 s, `pixel.sh`; `appearance dark`, 3 s, `pixel.sh` | VAL-THEME-005 |
+| 6 | fresh install (English device), `language-dashboard.yaml -e LANG=en -e ROW=yes -e SHOT=dashboard-en` | VAL-LOCALE-001 (a) |
+| 7 | `language-pick.yaml -e TO=ru`; RELAUNCH; `language-dashboard.yaml -e LANG=ru -e ROW=yes -e SHOT=dashboard-ru-relaunch` | VAL-LOCALE-002 |
+| 8 | `language-pick.yaml -e TO=en`; RELAUNCH; `language-dashboard.yaml -e LANG=en -e ROW=yes -e SHOT=dashboard-en-relaunch` | VAL-LOCALE-003 |
+| 9 | RELAUNCH, `language-datepicker.yaml -e LANG=en`; `language-pick.yaml -e TO=ru`; RELAUNCH; `language-datepicker.yaml -e LANG=ru` | VAL-LOCALE-005 |
+| 10 | Russian UI, RELAUNCH, `language-diary.yaml -e NAME=DiaryFern -e "CAPTION=Diary RU"` | VAL-LOCALE-006 |
+| 11 | `language-pick.yaml -e TO=en`; Russian device + reboot; launch; `language-dashboard.yaml -e LANG=en -e ROW=yes -e SHOT=dashboard-en-on-ru-device` | VAL-LOCALE-004 |
+| 12 | still the Russian device: uninstall + install + launch (the Keychain signs in by itself); `language-dashboard.yaml -e LANG=ru -e ROW=yes -e SHOT=dashboard-ru`; restore the device language | VAL-LOCALE-001 (b) |
+| 13 | `$ curl DELETE /api/auth/account`, login → 401 | cleanup |
+
+`language-pick.yaml` ends on Profile and `language-datepicker.yaml` on Add Plant: RELAUNCH before the next flow.
