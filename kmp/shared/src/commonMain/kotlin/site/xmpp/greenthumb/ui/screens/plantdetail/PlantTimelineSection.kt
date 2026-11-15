@@ -416,6 +416,7 @@ private fun CaptionDialog(
                     modifier = Modifier
                         .clickable(enabled = !uploading, role = Role.Button, onClick = onClose)
                         .padding(Spacing.sm)
+                        // Same id as the leading Cancel of other dialogs, so shell checks find every Cancel alike.
                         .testTag(GtModalHeaderLeadingTag),
                 )
                 PrimaryButton(

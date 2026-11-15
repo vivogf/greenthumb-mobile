@@ -10,7 +10,7 @@
 #             "Check again" returns to the gallery screen and opens the picker again
 #   note      after picking F-LEAF again: types "abc" into the question field and ends with the keyboard up
 #             (read the frames of smartcam_note and smartcam_send with axe describe-ui)
-#   back      on any smart camera result: smartcam_back returns to the Dashboard
+#   back      on the after-shot (sends it first) or on any result: smartcam_back returns to the Dashboard
 appId: com.greenthumbplantcare.debug
 name: iOS smart camera — another photo, routes and sheets (${STEP})
 ---
@@ -162,6 +162,17 @@ name: iOS smart camera — another photo, routes and sheets (${STEP})
     when:
       true: ${STEP == 'back'}
     commands:
+      - runFlow:
+          when:
+            visible:
+              id: "smartcam_send"
+          commands:
+            - tapOn:
+                id: "smartcam_send"
+      - extendedWaitUntil:
+          visible:
+            id: "smartcam_back"
+          timeout: 90000
       - scrollUntilVisible:
           element:
             id: "smartcam_back"

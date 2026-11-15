@@ -37,6 +37,7 @@ name: iOS shell — Milestone 2 keyboard (${FIELD})
       - waitForAnimationToEnd
       - inputText: "abc"
       - waitForAnimationToEnd
+      - assertVisible: "abc"
       - assertVisible:
           id: "journal_addNote"
       - takeScreenshot: keyboard-journal-note
@@ -68,6 +69,7 @@ name: iOS shell — Milestone 2 keyboard (${FIELD})
       - waitForAnimationToEnd
       - inputText: "abc"
       - waitForAnimationToEnd
+      - assertVisible: "abc"
       - takeScreenshot: keyboard-species-search
 - runFlow:
     when:
