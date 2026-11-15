@@ -17,7 +17,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.makeKeyAndVisible()
         self.window = window
         // Cold start from a link or a notification tap. The notification center may also deliver the
-        // same tap to NotificationDelegate; the second hand-over of the same id changes nothing.
+        // same tap to NotificationDelegate, which ignores the repeat.
         openUrls(connectionOptions.urlContexts)
         if let response = connectionOptions.notificationResponse {
             NotificationDelegate.open(response)

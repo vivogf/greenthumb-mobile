@@ -21,11 +21,19 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
         completionHandler()
     }
 
+    /// The request id of the last tap handed over. On a cold start the same tap can come both from the
+    /// scene's connection options and from `didReceive`; after the first copy was used it would open the plant twice.
+    private static var lastOpenedRequest: String?
+
     /// Only a tap opens a plant; a dismissed notification does not.
     static func open(_ response: UNNotificationResponse) {
         guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
-        let userInfo = response.notification.request.content.userInfo
-        onMain { IosLaunchLinks.shared.handleNotification(userInfo: userInfo) }
+        let request = response.notification.request
+        onMain {
+            guard lastOpenedRequest != request.identifier else { return }
+            lastOpenedRequest = request.identifier
+            IosLaunchLinks.shared.handleNotification(userInfo: request.content.userInfo)
+        }
     }
 }
 
