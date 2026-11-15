@@ -32,9 +32,11 @@ enum WidgetSchedule {
             .compactMap { day in startOfDay(day.date, timeZone: timeZone).map { ($0, day) } }
             .sorted { $0.start < $1.start }
             .filter { seen.insert($0.day.date).inserted }
+        // startOfDay again: a last day that begins in a DST gap starts at 01:00, and adding a day keeps 01:00.
         guard let first = days.first, let last = days.last,
-              let end = calendar.date(byAdding: .day, value: 1, to: last.start),
-              now < end else { return neutral }
+              let next = calendar.date(byAdding: .day, value: 1, to: last.start) else { return neutral }
+        let end = calendar.startOfDay(for: next)
+        guard now < end else { return neutral }
         var entries = days.map { Entry(date: $0.start, content: .day($0.day, language: language)) }
         entries.append(.init(date: end, content: .openApp(language: language)))
         if now < first.start {

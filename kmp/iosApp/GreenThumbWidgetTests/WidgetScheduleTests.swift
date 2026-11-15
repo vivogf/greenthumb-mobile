@@ -12,8 +12,9 @@ final class WidgetScheduleTests: XCTestCase {
     }
 
     func testEightDaySnapshotGivesEightDayEntriesThenANeutralOneAtTheNextLocalMidnight() {
-        // 2027-03-14 is the New York switch to summer time inside the snapshot; 2026-11-01 (one day
-        // after the 2026-10-25..31 snapshot ends) is the switch back; 2026-12-28 runs over the year end.
+        // 2027-03-14 is the New York switch to summer time inside the snapshot; in the 2026-10-25 and
+        // 2027-03-07 snapshots the switch back and forward is the last day, so the neutral entry follows a
+        // 25-hour or 23-hour day; 2026-12-28 runs over the year end.
         for first in ["2026-11-14", "2027-03-10", "2026-12-28", "2026-10-25", "2027-03-07"] {
             let snapshot = eightDays(from: first)
             for zone in zones {
@@ -51,6 +52,21 @@ final class WidgetScheduleTests: XCTestCase {
             ], reloadAfter: Fixtures.date("2027-01-01", 0, 0, in: calendar)), zone)
         }
     }
+
+    /// In Santiago 2026-09-06 has no 00:00 (the day starts at 01:00), so adding a day to its start
+    /// keeps 01:00; the neutral entry must still come at 00:00 of 2026-09-07.
+    func testNeutralEntryComesAtMidnightAfterALastDayThatStartsInADstGap() {
+        let calendar = Fixtures.calendar("America/Santiago")
+        let snapshot = Fixtures.snapshot(days: ["2026-09-05", "2026-09-06"].map { Fixtures.rowsDay(date: $0, language: "en", count: 1) })
+        let plan = WidgetSchedule.plan(snapshot: snapshot, now: Fixtures.date("2026-09-05", 10, 0, in: calendar),
+                                       timeZone: calendar.timeZone, deviceLanguage: "en")
+        let next = Fixtures.date("2026-09-07", 0, 0, in: calendar)
+        XCTAssertEqual(calendar.dateComponents([.hour, .minute], from: next), DateComponents(hour: 0, minute: 0))
+        XCTAssertEqual(plan.entries.count, 3)
+        XCTAssertEqual(plan.entries[2], .init(date: next, content: .openApp(language: "en")))
+        XCTAssertEqual(plan.reloadAfter, next)
+    }
+
     func testMidnightSwitchesToTheNextDay() {
         let dates = Fixtures.dates(from: "2026-11-14")
         let today = Fixtures.rowsDay(date: dates[0], language: "en", count: 1)
