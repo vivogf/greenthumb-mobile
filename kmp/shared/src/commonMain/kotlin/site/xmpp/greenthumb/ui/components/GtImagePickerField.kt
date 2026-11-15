@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import coil3.compose.AsyncImage
+import site.xmpp.greenthumb.core.platform.platformHasCamera
 import site.xmpp.greenthumb.ui.theme.Radii
 import site.xmpp.greenthumb.ui.theme.Spacing
 
@@ -158,8 +159,8 @@ fun GtImagePickerField(
 
 /**
  * Camera / gallery (/ remove) / cancel sheet of a photo, built from [GtSheetRow]s.
- * [removeLabel] null hides the remove row. With [tagPrefix] the rows get the tags
- * `<prefix>_camera`, `_gallery`, `_remove` and `_cancel`.
+ * [removeLabel] null hides the remove row; [showCamera] false (iOS) hides the camera row. With
+ * [tagPrefix] the rows get the tags `<prefix>_camera`, `_gallery`, `_remove` and `_cancel`.
  */
 @Composable
 fun GtPhotoSourceSheet(
@@ -172,16 +173,19 @@ fun GtPhotoSourceSheet(
     removeLabel: String? = null,
     onRemove: () -> Unit = {},
     tagPrefix: String? = null,
+    showCamera: Boolean = platformHasCamera,
 ) {
     fun tag(part: String): String = if (tagPrefix == null) GtSheetTags.ROW else tagPrefix + part
     GtModal(onDismissRequest = onDismiss) {
         GtSheetTitle(title)
-        GtSheetRow(
-            label = cameraLabel,
-            icon = { GtCameraMark(it) },
-            onClick = { onPick(GtImageSource.Camera) },
-            tag = tag("_camera"),
-        )
+        if (showCamera) {
+            GtSheetRow(
+                label = cameraLabel,
+                icon = { GtCameraMark(it) },
+                onClick = { onPick(GtImageSource.Camera) },
+                tag = tag("_camera"),
+            )
+        }
         GtSheetRow(
             label = galleryLabel,
             icon = { GtGalleryMark(it) },

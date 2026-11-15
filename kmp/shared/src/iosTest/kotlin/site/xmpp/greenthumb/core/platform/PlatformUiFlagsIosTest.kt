@@ -1,6 +1,7 @@
 package site.xmpp.greenthumb.core.platform
 
 import kotlin.test.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PlatformUiFlagsIosTest {
@@ -9,5 +10,10 @@ class PlatformUiFlagsIosTest {
         assertTrue(platformNeedsVisibleBack)
         assertTrue(platformPadsTabBarForHomeIndicator)
         assertTrue(platformKeepsFormActionsAboveKeyboard)
+    }
+
+    @Test
+    fun iosPhotoSheetsHaveNoCamera() {
+        assertFalse(platformHasCamera)
     }
 }

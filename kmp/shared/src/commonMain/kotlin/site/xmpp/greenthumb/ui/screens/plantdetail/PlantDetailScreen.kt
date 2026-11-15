@@ -79,6 +79,7 @@ import site.xmpp.greenthumb.core.platform.LocalAppLocale
 import site.xmpp.greenthumb.core.platform.PickSource
 import site.xmpp.greenthumb.core.platform.ScreenReader
 import site.xmpp.greenthumb.core.platform.photoDataUri
+import site.xmpp.greenthumb.core.platform.platformHasCamera
 import site.xmpp.greenthumb.data.PlantRepositoryOpener
 import site.xmpp.greenthumb.data.SaveOutcome
 import site.xmpp.greenthumb.data.waterDue
@@ -1092,14 +1093,16 @@ public fun PlantDetailScreen(
                 }
                 GtModal(onDismissRequest = closePhotoSheet) {
                     GtSheetTitle(photoSheetTitle)
-                    GtSheetRow(
-                        label = photoNewText,
-                        icon = { GtCameraMark(it) },
-                        onClick = {
-                            closePhotoSheet()
-                            photoPicker.launch(scope, PickSource.Camera)
-                        },
-                    )
+                    if (platformHasCamera) {
+                        GtSheetRow(
+                            label = photoNewText,
+                            icon = { GtCameraMark(it) },
+                            onClick = {
+                                closePhotoSheet()
+                                photoPicker.launch(scope, PickSource.Camera)
+                            },
+                        )
+                    }
                     GtSheetRow(
                         label = photoGalleryText,
                         icon = { GtGalleryMark(it) },

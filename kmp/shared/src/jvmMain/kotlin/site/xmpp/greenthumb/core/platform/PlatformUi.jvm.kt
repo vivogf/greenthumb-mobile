@@ -5,3 +5,5 @@ public actual val platformNeedsVisibleBack: Boolean = false
 public actual val platformPadsTabBarForHomeIndicator: Boolean = false
 
 public actual val platformKeepsFormActionsAboveKeyboard: Boolean = false
+
+public actual val platformHasCamera: Boolean = true

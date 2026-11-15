@@ -1,8 +1,8 @@
 package site.xmpp.greenthumb.core.platform
 
 /**
- * iOS-only UI adaptations (architecture §6). Android and desktop keep today's layout: all three are
- * false there, and jvmTest / androidApp tests pin those values.
+ * iOS-only UI adaptations (architecture §6). Android and desktop keep today's layout: the adaptation
+ * flags are false there and [platformHasCamera] is true, and jvmTest / androidApp tests pin those values.
  */
 
 /**
@@ -20,3 +20,9 @@ public expect val platformPadsTabBarForHomeIndicator: Boolean
  * message also moves above the search keyboard.
  */
 public expect val platformKeepsFormActionsAboveKeyboard: Boolean
+
+/**
+ * The photo sheets (Add Plant photo, plant cover, photo diary) offer a camera row. False on iOS: photos
+ * come from the gallery only there. Desktop keeps its row, which opens the file dialog.
+ */
+public expect val platformHasCamera: Boolean

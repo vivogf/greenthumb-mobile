@@ -53,6 +53,7 @@ import site.xmpp.greenthumb.core.network.PHOTO_CAPTION_MAX_LENGTH
 import site.xmpp.greenthumb.core.network.TimelinePhotoDto
 import site.xmpp.greenthumb.core.platform.PickSource
 import site.xmpp.greenthumb.core.platform.photoDataUri
+import site.xmpp.greenthumb.core.platform.platformHasCamera
 import site.xmpp.greenthumb.data.PlantTimeline
 import site.xmpp.greenthumb.data.isHeldForReplay
 import site.xmpp.greenthumb.ui.components.GtAlertButton
@@ -234,10 +235,12 @@ internal fun PlantTimelineSection(
     if (sourceSheet) {
         GtModal(onDismissRequest = { sourceSheet = false }) {
             GtSheetTitle(stringResource(Res.string.timeline_addPhoto))
-            GtSheetRow(label = stringResource(Res.string.common_camera), icon = { GtCameraMark(it) }, onClick = {
-                sourceSheet = false
-                picker.launch(scope, PickSource.Camera)
-            })
+            if (platformHasCamera) {
+                GtSheetRow(label = stringResource(Res.string.common_camera), icon = { GtCameraMark(it) }, onClick = {
+                    sourceSheet = false
+                    picker.launch(scope, PickSource.Camera)
+                })
+            }
             GtSheetRow(label = stringResource(Res.string.common_gallery), icon = { GtGalleryMark(it) }, onClick = {
                 sourceSheet = false
                 picker.launch(scope, PickSource.Gallery)
