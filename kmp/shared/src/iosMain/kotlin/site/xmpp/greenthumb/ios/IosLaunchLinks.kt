@@ -44,6 +44,19 @@ public object IosLaunchLinks {
         links.handleNotification(userInfo)
     }
 
+    /**
+     * A tapped notification with its request identifier. [coldStart] is true for the response in the
+     * scene's connection options, false for `didReceive`. See [PendingPlantLink.handleNotificationTap].
+     */
+    public fun handleNotificationTap(requestId: String, userInfo: Map<Any?, *>, coldStart: Boolean) {
+        links.handleNotificationTap(requestId, userInfo, coldStart)
+    }
+
+    /** The scene resigned active: the next tap on any notification is a new tap. */
+    public fun appLeftForeground() {
+        links.appLeftForeground()
+    }
+
     public fun handleUrl(url: String) {
         links.handleUrl(url, appUrlSchemes)
     }
@@ -64,6 +77,30 @@ internal class PendingPlantLink {
 
     fun handleNotification(userInfo: Map<Any?, *>) {
         plantIdFromNotification(userInfo)?.let(::open)
+    }
+
+    private var lastTapRequestId: String? = null
+    private var lastTapColdStart = false
+
+    /**
+     * A cold start can hand the same tap over twice, once from the scene's connection options and once
+     * from `didReceive`, in either order; the second copy may come after the first was consumed. Only
+     * that copy is skipped: the same identifier from the same channel, or after [appLeftForeground], is
+     * a new tap and opens the plant again (Android `onNewIntent` parity, VAL-LINK-018).
+     */
+    fun handleNotificationTap(requestId: String, userInfo: Map<Any?, *>, coldStart: Boolean) {
+        if (requestId == lastTapRequestId && coldStart != lastTapColdStart) {
+            lastTapRequestId = null
+            return
+        }
+        lastTapRequestId = requestId
+        lastTapColdStart = coldStart
+        handleNotification(userInfo)
+    }
+
+    /** A re-tap from Notification Center needs the app to leave the foreground first. */
+    fun appLeftForeground() {
+        lastTapRequestId = null
     }
 
     fun handleUrl(url: String, schemes: List<String>) {
