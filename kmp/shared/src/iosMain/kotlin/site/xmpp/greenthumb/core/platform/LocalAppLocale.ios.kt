@@ -23,18 +23,20 @@ private const val APPLE_LANGUAGES = "AppleLanguages"
 public actual object LocalAppLocale {
     private var applied: String? = null
 
-    private val LocalAppLocale = staticCompositionLocalOf { deviceLanguageTag() }
+    private val LocalAppLocale = staticCompositionLocalOf { preferredLanguageTag() }
 
     public actual val current: String
         @Composable get() = LocalAppLocale.current
 
     @Composable
     public actual infix fun provides(value: String?): ProvidedValue<*> {
+        // Written during composition: harmless if the composition is discarded, the value is the
+        // saved choice and writing it again changes nothing.
         if (value != null && value != applied) {
             applyAppLanguage(NSUserDefaults.standardUserDefaults, value)
             applied = value
         }
-        return LocalAppLocale.provides(value ?: deviceLanguageTag())
+        return LocalAppLocale.provides(value ?: preferredLanguageTag())
     }
 }
 
@@ -43,4 +45,5 @@ internal fun applyAppLanguage(defaults: NSUserDefaults, tag: String?) {
     defaults.setObject(listOf(tag), forKey = APPLE_LANGUAGES)
 }
 
-private fun deviceLanguageTag(): String = NSLocale.preferredLanguages.firstOrNull() as? String ?: "en"
+/** The device language before any choice, the chosen tag after one (the app default overrides). */
+private fun preferredLanguageTag(): String = NSLocale.preferredLanguages.firstOrNull() as? String ?: "en"

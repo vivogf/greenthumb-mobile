@@ -21,6 +21,8 @@ while pos < len(data):
         idat += body
     pos += 12 + n
 assert depth == 8 and ctype in (2, 6), f"unsupported PNG depth={depth} type={ctype}"
+if x0 + 30 > w or y0 + 30 > h:
+    sys.exit(f"patch ({x0},{y0}) is outside the {w}x{h} screenshot: pass x y for this device")
 bpp = 4 if ctype == 6 else 3
 raw, stride = zlib.decompress(idat), w * bpp
 rows, prev, i = [], bytearray(stride), 0

@@ -38,7 +38,7 @@ class LocalAppLocaleIosTest {
     }
 
     @Test
-    fun stringResourcesReadTheChosenLanguageAtOnce() {
+    fun localeCurrentReadsTheChosenLanguageAtOnce() {
         applyAppLanguage(standard, "ru")
         assertEquals("ru", NSLocale.preferredLanguages.firstOrNull())
         assertEquals("ru", Locale.current.language)
