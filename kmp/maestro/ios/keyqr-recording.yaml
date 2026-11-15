@@ -1,0 +1,36 @@
+# VAL-QR-005: run while `xcrun simctl io <UDID> recordVideo` records. The QR screen opens with the notice
+# in place of the code. Start the recording BEFORE this flow (the QR must never be on screen unhidden while
+# recording); stop it and run keyqr-recording-stopped.yaml right after. Starts signed in.
+# KEY-SAFE: no screenshot; the video is deleted unopened.
+# Known limit: the iOS 27 simulator does not report `recordVideo` to the app (UIScreen.isCaptured stays false),
+# so this flow fails at the notice step there; delete the video at once. ScreenCaptureIosTest covers the decision.
+appId: com.greenthumbplantcare.debug
+name: iOS QR — hidden while the screen is recorded
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- tapOn: "Profile"
+- extendedWaitUntil:
+    visible: "My Profile"
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      id: "profile_showKeyQr"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "profile_showKeyQr"
+- extendedWaitUntil:
+    visible:
+      id: "keyQr_screen"
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: "keyQr_captureNotice"
+    timeout: 5000
+- assertVisible: "The code is hidden while the screen is being recorded or shared."
+- assertNotVisible:
+    id: "keyQr_code"

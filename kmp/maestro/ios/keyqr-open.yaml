@@ -1,0 +1,48 @@
+# VAL-QR-001, VAL-QR-002: Profile → "Show key as QR code" → QR screen with the code and the iOS advice
+# note (not the Android "Screenshots are blocked" text) → Back returns to Profile.
+# Starts signed in (relaunches to the Dashboard).
+# KEY-SAFE: assertions only, no screenshot while the QR screen is open.
+appId: com.greenthumbplantcare.debug
+name: iOS QR — open the key QR screen
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- tapOn: "Profile"
+- extendedWaitUntil:
+    visible: "My Profile"
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      id: "profile_showKeyQr"
+    direction: DOWN
+    centerElement: true
+- assertVisible: "Show key as QR code"
+- tapOn:
+    id: "profile_showKeyQr"
+- extendedWaitUntil:
+    visible:
+      id: "keyQr_screen"
+    timeout: 10000
+- assertVisible: "Recovery key QR code"
+- assertVisible:
+    id: "keyQr_code"
+- assertNotVisible:
+    id: "keyQr_captureNotice"
+- scrollUntilVisible:
+    element: "Do not take screenshots of this code."
+    direction: DOWN
+- assertNotVisible: "Screenshots are blocked on this screen."
+- scrollUntilVisible:
+    element: "Back"
+    direction: UP
+- tapOn: "Back"
+# Profile keeps its scroll position, so its title may be off screen; the QR row is not.
+- extendedWaitUntil:
+    visible:
+      id: "profile_showKeyQr"
+    timeout: 10000
+- assertNotVisible:
+    id: "keyQr_screen"
