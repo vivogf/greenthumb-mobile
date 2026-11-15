@@ -110,8 +110,10 @@ import site.xmpp.greenthumb.ui.components.GtWaterButton
 import site.xmpp.greenthumb.ui.components.GtWaterDropMark
 import site.xmpp.greenthumb.ui.components.PrimaryButton
 import site.xmpp.greenthumb.ui.components.borderHairline
+import site.xmpp.greenthumb.ui.components.measureKeyboardOverlapArea
 import site.xmpp.greenthumb.ui.components.padAboveKeyboard
 import site.xmpp.greenthumb.ui.components.pickerToday
+import site.xmpp.greenthumb.ui.components.rememberKeyboardOverlapArea
 import site.xmpp.greenthumb.ui.res.Res
 import site.xmpp.greenthumb.ui.res.a11y_addPlant
 import site.xmpp.greenthumb.ui.res.a11y_smartCamera
@@ -500,6 +502,9 @@ public fun DashboardScreen(
         scope.launch { settings.setLayoutMode(mode) }
     }
 
+    // The list and the "no plants found" state share one slot; the list measures it first.
+    val resultsArea = rememberKeyboardOverlapArea()
+
     // ── Поверхность ──
     Box(
         modifier = Modifier
@@ -792,7 +797,7 @@ public fun DashboardScreen(
                             isRefreshing = isManualRefreshing,
                             onRefresh = { refreshManual() },
                             // The search keyboard stays up while this shows.
-                            modifier = Modifier.weight(1f).padAboveKeyboard(),
+                            modifier = Modifier.weight(1f).padAboveKeyboard(resultsArea),
                         ) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -832,7 +837,7 @@ public fun DashboardScreen(
                         PullToRefreshBox(
                             isRefreshing = isManualRefreshing,
                             onRefresh = { refreshManual() },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).measureKeyboardOverlapArea(resultsArea),
                         ) {
                             // Карточки в снап-наборе досиживают в списке, даже когда
                             // данные уже обновлены и фильтр их больше не отдаёт
