@@ -1,0 +1,3 @@
+/* Localization anchor: en and ru carry the same keys (scripts/check-ios.sh). The display name
+   comes from Info.plist per configuration and must not be overridden here. */
+"NSHumanReadableCopyright" = "© 2026 GreenThumb. All rights reserved.";

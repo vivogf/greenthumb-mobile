@@ -3,7 +3,7 @@
 #
 # Использование:
 #   bash scripts/check-ios.sh               полный гейт (грепы, версии, Kotlin/Native, iosTest, сборка Debug)
-#   bash scripts/check-ios.sh --grep-only   только iOS grep-правила (быстро, без gradle)
+#   bash scripts/check-ios.sh --grep-only   только iOS grep-правила и паритет InfoPlist.strings (быстро, без gradle)
 #   bash scripts/check-ios.sh --release     полный гейт + сборка Release для симулятора
 #   GT_IOS_SIM_UDID=<udid> bash scripts/check-ios.sh
 #                                           iosTest и сборки на этом симуляторе (обязателен для
@@ -19,11 +19,16 @@
 #      K6i — лог ключеподобных значений: NSLog / NSLogv / println / print / debugPrint /
 #            os_log / dump в одной строке со словом recovery / secret / passw / token / key
 #            (iosMain + Swift). Ключ восстановления никогда не попадает в лог.
+#   1b. InfoPlist.strings parity: iosApp/GreenThumb/{en,ru}.lproj/InfoPlist.strings — одинаковые
+#      ключи (недостающий ключ назван), якорь NSHumanReadableCopyright, без CFBundleDisplayName
+#      (имя конфигурации даёт Info.plist) и без NS*UsageDescription.
 #   2. version parity: MARKETING_VERSION / CURRENT_PROJECT_VERSION в iosApp/project.yml равны
 #      versionName / versionCode в androidApp/build.gradle.kts (общая шкала kill-switch).
 #   3. gradle: :shared:compileKotlinIosArm64 :shared:iosSimulatorArm64Test
 #   4. xcodegen generate + xcodebuild Debug (scripts/ios-build.sh); в собранном Info.plist —
-#      bundle id конфигурации и версии из шага 2.
+#      bundle id конфигурации и версии из шага 2; в собранном .app — иконка AppIcon, цвет
+#      LaunchBackground, CFBundleLocalizations [en, ru], InfoPlist.strings en/ru (как в 1b) и
+#      PrivacyInfo.xcprivacy (NSPrivacyTracking=false, причины UserDefaults/FileTimestamp/SystemBootTime).
 #   5. (--release) то же для Release.
 #
 # Симулятор: iosTest идёт внутри загруженного GT_IOS_SIM_UDID (shared/build.gradle.kts:
@@ -247,6 +252,132 @@ version_parity() {
   echo "OK: version parity."
 }
 
+# Keys of a plist-like file (.strings, .plist, .xcprivacy), one per line, sorted; top-level keys of a
+# .strings file are all its keys. Empty output when plutil cannot read the file.
+plist_keys() {
+  plutil -convert xml1 -o - "$1" 2>/dev/null | sed -n 's/^[[:space:]]*<key>\(.*\)<\/key>[[:space:]]*$/\1/p' | sort -u
+}
+
+INFOPLIST_LANGS=(en ru)
+INFOPLIST_ANCHOR=NSHumanReadableCopyright
+
+# check_infoplist_strings <dir>: <dir>/<lang>.lproj/InfoPlist.strings exist for en and ru with the same
+# keys, carry the anchor key, and do not override CFBundleDisplayName or add permission texts.
+check_infoplist_strings() {
+  local dir="$1" lang other file keys failed=0 missing
+  for lang in "${INFOPLIST_LANGS[@]}"; do
+    file="${dir}/${lang}.lproj/InfoPlist.strings"
+    if [ ! -f "$file" ] || ! plutil -lint "$file" > /dev/null 2>&1; then
+      echo "  FAIL: ${file} is missing or not a valid .strings file"
+      failed=1
+      continue
+    fi
+    keys=$(plist_keys "$file")
+    echo "  ${lang}.lproj/InfoPlist.strings keys: $(printf '%s' "$keys" | tr '\n' ' ')"
+    if ! printf '%s\n' "$keys" | grep -qx "$INFOPLIST_ANCHOR"; then
+      echo "  FAIL: ${lang}.lproj/InfoPlist.strings has no ${INFOPLIST_ANCHOR}"
+      failed=1
+    fi
+    if printf '%s\n' "$keys" | grep -qx 'CFBundleDisplayName'; then
+      echo "  FAIL: ${lang}.lproj/InfoPlist.strings overrides CFBundleDisplayName (Info.plist names each configuration)"
+      failed=1
+    fi
+    if printf '%s\n' "$keys" | grep -q '^NS.*UsageDescription$'; then
+      echo "  FAIL: ${lang}.lproj/InfoPlist.strings has a permission text: $(printf '%s\n' "$keys" | grep '^NS.*UsageDescription$' | tr '\n' ' ')"
+      failed=1
+    fi
+  done
+  [ "$failed" = "0" ] || return 1
+  for lang in "${INFOPLIST_LANGS[@]}"; do
+    for other in "${INFOPLIST_LANGS[@]}"; do
+      [ "$lang" = "$other" ] && continue
+      missing=$(comm -23 <(plist_keys "${dir}/${lang}.lproj/InfoPlist.strings") <(plist_keys "${dir}/${other}.lproj/InfoPlist.strings"))
+      if [ -n "$missing" ]; then
+        echo "  FAIL: ${other}.lproj/InfoPlist.strings lacks key(s) of ${lang}: $(printf '%s' "$missing" | tr '\n' ' ')"
+        failed=1
+      fi
+    done
+  done
+  return "$failed"
+}
+
+infoplist_strings_parity() {
+  echo "== InfoPlist.strings parity (en, ru) =="
+  if check_infoplist_strings iosApp/GreenThumb; then
+    echo "OK: InfoPlist.strings en and ru have the same keys."
+    return 0
+  fi
+  echo "FAIL: InfoPlist.strings parity."
+  return 1
+}
+
+# Required-reason API categories the app declares (architecture §11); a missing one fails the build check.
+PRIVACY_REASONS=(
+  "NSPrivacyAccessedAPICategoryUserDefaults=CA92.1"
+  "NSPrivacyAccessedAPICategoryFileTimestamp=C617.1"
+  "NSPrivacyAccessedAPICategorySystemBootTime=35F9.1"
+)
+
+# check_release_bundle <app>: icon, launch colour, localizations, privacy manifest in the built app.
+check_release_bundle() {
+  local app="$1" plist="$1/Info.plist" privacy="$1/PrivacyInfo.xcprivacy" failed=0 actual entry category reason i n found
+  actual=$(plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw "$plist" 2>/dev/null)
+  if [ "$actual" = "AppIcon" ] && [ -f "$app/Assets.car" ]; then
+    echo "  built app icon=${actual} (Assets.car)"
+  else
+    echo "  FAIL: built app icon=${actual:-<missing>}, expected AppIcon in Assets.car"
+    failed=1
+  fi
+  actual=$(plutil -extract UILaunchScreen.UIColorName raw "$plist" 2>/dev/null)
+  if [ "$actual" = "LaunchBackground" ]; then
+    echo "  built UILaunchScreen.UIColorName=${actual}"
+  else
+    echo "  FAIL: built UILaunchScreen.UIColorName=${actual:-<missing>}, expected LaunchBackground"
+    failed=1
+  fi
+  actual=$(plutil -extract CFBundleLocalizations json -o - "$plist" 2>/dev/null)
+  if [ "$actual" = '["en","ru"]' ]; then
+    echo "  built CFBundleLocalizations=${actual}"
+  else
+    echo "  FAIL: built CFBundleLocalizations=${actual:-<missing>}, expected [\"en\",\"ru\"]"
+    failed=1
+  fi
+  if plist_keys "$plist" | grep -q '^NS.*UsageDescription$'; then
+    echo "  FAIL: built Info.plist has permission texts: $(plist_keys "$plist" | grep '^NS.*UsageDescription$' | tr '\n' ' ')"
+    failed=1
+  fi
+  check_infoplist_strings "$app" || failed=1
+  if [ ! -f "$privacy" ] || ! plutil -lint "$privacy" > /dev/null 2>&1; then
+    echo "  FAIL: ${privacy} is missing or not a valid plist"
+    return 1
+  fi
+  actual=$(plutil -extract NSPrivacyTracking raw "$privacy" 2>/dev/null)
+  if [ "$actual" = "false" ]; then
+    echo "  built PrivacyInfo.xcprivacy NSPrivacyTracking=false"
+  else
+    echo "  FAIL: built PrivacyInfo.xcprivacy NSPrivacyTracking=${actual:-<missing>}, expected false"
+    failed=1
+  fi
+  n=$(plutil -extract NSPrivacyAccessedAPITypes raw "$privacy" 2>/dev/null)
+  for entry in "${PRIVACY_REASONS[@]}"; do
+    category="${entry%%=*}"
+    reason="${entry#*=}"
+    found=0
+    for (( i = 0; i < ${n:-0}; i++ )); do
+      [ "$(plutil -extract "NSPrivacyAccessedAPITypes.$i.NSPrivacyAccessedAPIType" raw "$privacy" 2>/dev/null)" = "$category" ] || continue
+      if plutil -extract "NSPrivacyAccessedAPITypes.$i.NSPrivacyAccessedAPITypeReasons" json -o - "$privacy" 2>/dev/null | grep -qF "\"${reason}\""; then
+        found=1
+      fi
+    done
+    if [ "$found" = "1" ]; then
+      echo "  built PrivacyInfo.xcprivacy ${category}=${reason}"
+    else
+      echo "  FAIL: built PrivacyInfo.xcprivacy lacks ${category} with ${reason}"
+      failed=1
+    fi
+  done
+  return "$failed"
+}
 # xcode_build <Debug|Release>: build, then check the built Info.plist.
 xcode_build() {
   local config="$1" plist xcent expected_id expected_name expected_scheme actual check key want failed=0
@@ -284,6 +415,7 @@ xcode_build() {
     echo "  FAIL: built entitlements App Group=${actual:-<missing>}, expected group.${expected_id}"
     failed=1
   fi
+  check_release_bundle "iosApp/build/DerivedData/Build/Products/${config}-iphonesimulator/GreenThumb.app" || failed=1
   return "$failed"
 }
 
@@ -291,6 +423,7 @@ xcode_debug() { xcode_build Debug; }
 xcode_release() { xcode_build Release; }
 
 run_step "iOS grep rules (K1i, K6i)" ios_grep_rules
+run_step "InfoPlist.strings parity (en = ru, anchor ${INFOPLIST_ANCHOR})" infoplist_strings_parity
 if [ "$GREP_ONLY" = "1" ]; then
   print_summary
   exit 0

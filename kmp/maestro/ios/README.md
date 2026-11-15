@@ -260,3 +260,18 @@ frames with `axe describe-ui` (keyboard top y = 546).
 
 "Add to my plants" replaces the smart camera in the back stack (as on Android): Back on that Add Plant returns to
 the screen the smart camera was opened from.
+
+## Release prep flows (`release-*.yaml`, `photo-viewer-edge.yaml`, m2-release-prep)
+
+Release app id `com.greenthumbplantcare`, name "GreenThumb"; build with `bash scripts/ios-build.sh Release <UDID>`
+and install `iosApp/build/DerivedData/Build/Products/Release-iphonesimulator/GreenThumb.app`.
+
+| # | Steps | Checks |
+|---|---|---|
+| 1 | fresh install, `simctl launch <UDID> com.greenthumbplantcare`, `release-first-screen.yaml`; no `GreenThumb*.ips` newer than the launch in `~/Library/Logs/DiagnosticReports` | VAL-RELEASE-003 |
+| 2 | `simctl terminate`, `simctl launch … com.greenthumbplantcare -GTBaseURL http://127.0.0.1:9`, `release-first-screen.yaml`, `release-create.yaml`, then `pbpaste` into a 600 key file; login-recovery with that key answers 200 on production; delete the account | VAL-RELEASE-004 (KEY-SAFE) |
+| 3 | Debug app signed in with plant NAME that has one diary photo (seed by API: `POST /api/plants/:id/photos {photo, caption}`), `photo-viewer-edge.yaml -e NAME=… -e CAPTION=…`; the bottom 102 px (34 pt at 3x) of `viewer-full.png` are black, Close / Delete photo sit below the status bar | viewer covers the home-indicator strip |
+| 4 | `axe button home`, swipe to the page with "GreenThumb Debug" (`axe describe-ui`), screenshot | VAL-RELEASE-005 (Home Screen icon) |
+
+`check-ios.sh` checks the built bundles (icon, launch colour, localizations, InfoPlist.strings, privacy manifest);
+`check-ios-selftest.sh` section 5b proves the InfoPlist.strings parity step (VAL-RELEASE-008).

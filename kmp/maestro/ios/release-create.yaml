@@ -1,0 +1,27 @@
+# VAL-RELEASE-004: `-GTBaseURL` is inert in Release. Start on the Login choose screen of the Release
+# app launched with `-GTBaseURL http://127.0.0.1:9` (release-first-screen.yaml); the account is
+# created on the production server, so "Account Created!" shows. Ends right after "Copy key":
+# capture the key with `xcrun simctl pbpaste` within 60 s and delete the account.
+# KEY-SAFE: no screenshot in this flow; the key is on screen from "Account Created!" on.
+appId: com.greenthumbplantcare
+name: iOS release — create an account with -GTBaseURL set
+---
+- tapOn: "Create New Account"
+- extendedWaitUntil:
+    visible: "Anonymous account for your privacy"
+    timeout: 10000
+- tapOn: "How should we call you\\?"
+- inputText: "Release Check"
+- scrollUntilVisible:
+    element:
+      text: "Create Account"
+      index: 1
+    direction: DOWN
+- tapOn:
+    text: "Create Account"
+    index: 1
+- extendedWaitUntil:
+    visible: "Account Created!"
+    timeout: 30000
+- assertVisible: "Your Recovery Key"
+- tapOn: "Copy key"

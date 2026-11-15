@@ -1,0 +1,20 @@
+# VAL-RELEASE-003: the Release build (com.greenthumbplantcare) opens on Welcome or the Login choose
+# screen. No launchApp: start after `xcrun simctl launch <UDID> com.greenthumbplantcare` on a fresh
+# install (optionally with `-GTBaseURL http://127.0.0.1:9`, which Release ignores). With START=login
+# the flow also skips the intro, so release-create.yaml can follow.
+appId: com.greenthumbplantcare
+name: iOS release — first screen
+---
+- extendedWaitUntil:
+    visible: "Your plants, organized|I Have a Key"
+    timeout: 30000
+- takeScreenshot: release-first-screen
+- runFlow:
+    when:
+      visible: "Your plants, organized"
+    commands:
+      - tapOn: "Skip"
+- extendedWaitUntil:
+    visible: "I Have a Key"
+    timeout: 10000
+- assertVisible: "Create New Account"

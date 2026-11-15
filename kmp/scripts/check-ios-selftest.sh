@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Самопроверка grep-правил scripts/check-ios.sh (VAL-GATE-002, VAL-GATE-003).
+# Самопроверка grep-правил scripts/check-ios.sh (VAL-GATE-002, VAL-GATE-003) и паритета
+# InfoPlist.strings (VAL-RELEASE-008).
 #
 #   1. чистый прогон `check-ios.sh --grep-only` — exit 0;
 #   2. для каждого правила — одна подставка в iosMain, должно упасть ровно это правило;
@@ -24,12 +25,19 @@ PASS=0
 FAIL=0
 CREATED=""
 
+STRINGS_BACKUP=""
+restore_strings() {
+  [ -n "$STRINGS_BACKUP" ] || return 0
+  cp "$STRINGS_BACKUP/en.strings" iosApp/GreenThumb/en.lproj/InfoPlist.strings
+  cp "$STRINGS_BACKUP/ru.strings" iosApp/GreenThumb/ru.lproj/InfoPlist.strings
+}
+
 cleanup() {
   local f
   while IFS= read -r f; do [ -n "$f" ] && rm -f "$f"; done <<< "$CREATED"
   rmdir "$PROBE_DIR" "$SWIFT_DIR/Preview Content" "$SWIFT_DIR/iosApp" "$SWIFT_DIR" 2>/dev/null || true
 }
-trap cleanup EXIT INT TERM
+trap 'cleanup; restore_strings; [ -n "$STRINGS_BACKUP" ] && rm -rf "$STRINGS_BACKUP"' EXIT INT TERM
 
 write_probe() {
   if [ -e "$1" ]; then
@@ -183,7 +191,42 @@ import io.ktor.client.HttpClientConfig
 fun legal(n: Int) = println("The monkey ate a turkey; Tokenizer done: $n entries")
 EOF
 expect_clean "monkey / turkey / Tokenizer — не ключи; import HttpClientConfig — не клиент"
+echo
+echo "== 5b. паритет InfoPlist.strings (VAL-RELEASE-008) =="
+# Файлы правятся на время случая; копии в STRINGS_BACKUP, cleanup возвращает их на место.
+STRINGS_BACKUP=$(mktemp -d)
+cp iosApp/GreenThumb/en.lproj/InfoPlist.strings "$STRINGS_BACKUP/en.strings"
+cp iosApp/GreenThumb/ru.lproj/InfoPlist.strings "$STRINGS_BACKUP/ru.strings"
 
+expect_strings_fail() {
+  desc="$1"; needle="$2"
+  out=$(run_grep); rc=$?
+  echo "$out" | sed 's/^/  | /'
+  restore_strings
+  if [ "$rc" -eq 0 ]; then
+    bad "$desc: ожидался ненулевой exit, получен 0"
+  elif ! printf '%s\n' "$out" | grep -q "FAIL: .*${needle}"; then
+    bad "$desc: exit $rc, но в FAIL-строке нет '${needle}'"
+  else
+    ok "$desc: exit $rc, назван ${needle}"
+  fi
+}
+
+grep -v 'NSHumanReadableCopyright' "$STRINGS_BACKUP/ru.strings" > iosApp/GreenThumb/ru.lproj/InfoPlist.strings
+expect_strings_fail "ru без якоря" "NSHumanReadableCopyright"
+
+printf '"GTProbeOnlyInEn" = "x";\n' >> iosApp/GreenThumb/en.lproj/InfoPlist.strings
+expect_strings_fail "ключ только в en" "ru.lproj/InfoPlist.strings lacks key(s) of en: GTProbeOnlyInEn"
+
+for lang in en ru; do printf '"CFBundleDisplayName" = "GreenThumb";\n' >> "iosApp/GreenThumb/$lang.lproj/InfoPlist.strings"; done
+expect_strings_fail "CFBundleDisplayName в .strings" "overrides CFBundleDisplayName"
+
+if cmp -s "$STRINGS_BACKUP/en.strings" iosApp/GreenThumb/en.lproj/InfoPlist.strings \
+  && cmp -s "$STRINGS_BACKUP/ru.strings" iosApp/GreenThumb/ru.lproj/InfoPlist.strings; then
+  ok "InfoPlist.strings восстановлены байт в байт"
+else
+  bad "InfoPlist.strings не восстановлены"
+fi
 drop_probes
 echo
 echo "== 6. чистый прогон после уборки =="
