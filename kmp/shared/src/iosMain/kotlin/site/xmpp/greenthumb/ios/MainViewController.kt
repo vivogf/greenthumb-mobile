@@ -1,6 +1,8 @@
 package site.xmpp.greenthumb.ios
 
 import androidx.compose.ui.window.ComposeUIViewController
+import platform.Foundation.NSBundle
+import platform.Foundation.NSUserDefaults
 import platform.UIKit.UIViewController
 import site.xmpp.greenthumb.App
 import site.xmpp.greenthumb.ui.screens.diagnosis.ApiPlantDiagnoser
@@ -14,6 +16,9 @@ import site.xmpp.greenthumb.ui.screens.species.ApiSpeciesIdentifier
 public fun MainViewController(): UIViewController {
     val graph = IosAppGraph
     val session = graph.sessionGraph
+    NSBundle.mainBundle.bundleIdentifier?.let { bundleId ->
+        adoptSettingsPaneLanguage(NSUserDefaults.standardUserDefaults, bundleId, session.settings)
+    }
     val speciesIdentifier = ApiSpeciesIdentifier(session.api)
     val plantDiagnoser = ApiPlantDiagnoser(session.api)
     return ComposeUIViewController {

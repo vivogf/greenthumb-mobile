@@ -196,11 +196,25 @@ reboot; restore `'("en-US","ru-US")'` and `en_US` afterwards.
 | 8 | `language-pick.yaml -e TO=en`; RELAUNCH; `language-dashboard.yaml -e LANG=en -e ROW=yes -e SHOT=dashboard-en-relaunch` | VAL-LOCALE-003 |
 | 9 | RELAUNCH, `language-datepicker.yaml -e LANG=en`; `language-pick.yaml -e TO=ru`; RELAUNCH; `language-datepicker.yaml -e LANG=ru` | VAL-LOCALE-005 |
 | 10 | Russian UI, RELAUNCH, `language-diary.yaml -e NAME=DiaryFern -e "CAPTION=Diary RU"` | VAL-LOCALE-006 |
+| 10b | RELAUNCH, `language-pick.yaml -e TO=en` (English chosen in the app, app running); `settings-language.sh <UDID> Русский`; READ-LANG → `("ru-US", "en-US")`; RELAUNCH, `language-dashboard.yaml -e LANG=ru -e ROW=yes -e SHOT=dashboard-ru-settings-relaunch`; RELAUNCH, `language-dashboard.yaml -e LANG=ru -e ROW=no -e SHOT=dashboard-ru-settings-relaunch-2`; `language-pick.yaml -e TO=en`; RELAUNCH, `language-dashboard.yaml -e LANG=en -e ROW=yes -e SHOT=dashboard-en-after-settings` | VAL-LOCALE-007 |
 | 11 | `language-pick.yaml -e TO=en`; Russian device + reboot; launch; `language-dashboard.yaml -e LANG=en -e ROW=yes -e SHOT=dashboard-en-on-ru-device` | VAL-LOCALE-004 |
 | 12 | still the Russian device: uninstall + install + launch (the Keychain signs in by itself); `language-dashboard.yaml -e LANG=ru -e ROW=yes -e SHOT=dashboard-ru`; restore the device language | VAL-LOCALE-001 (b) |
 | 13 | `$ curl DELETE /api/auth/account`, login → 401 | cleanup |
 
 `language-pick.yaml` ends on Profile and `language-datepicker.yaml` on Add Plant: RELAUNCH before the next flow.
+
+iOS Settings language (VAL-LOCALE-007): `settings-language.sh <UDID> <Русский|English>` drives Settings → Apps →
+GreenThumb Debug → Language with AXe (English device; ends on the Home Screen). The pane writes the app's own
+preferences file in its data container, and iOS terminates the running app. READ-LANG =
+`xcrun simctl spawn <UDID> defaults read "$(xcrun simctl get_app_container <UDID> com.greenthumbplantcare.debug data)/Library/Preferences/com.greenthumbplantcare.debug.plist" AppleLanguages`
+(`gt_app_language_written` in the same file is the tag the app itself last wrote). Do not use
+`simctl spawn … defaults write com.greenthumbplantcare.debug …`: it writes a file outside the container that the
+app never reads (`defaults read` of that domain answers "Domain … not found"). The pane's first row (the device
+language, "Default") removes the app's key; the app then adopts the device language.
+
+The calendar's first weekday comes from the device (region and Settings → General → Language & Region → First Day
+of Week), not from the app language: GT-Mission-A has `AppleFirstWeekday = {gregorian = 2}`, so it starts on Monday
+in both languages there.
 
 ## Progress and species catalog flows (`progress-open.yaml`, `catalog-*.yaml`, m2-progress-catalog)
 
