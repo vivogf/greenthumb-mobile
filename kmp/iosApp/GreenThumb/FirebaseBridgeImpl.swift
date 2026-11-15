@@ -9,8 +9,7 @@ final class FirebaseBridgeImpl: NSObject, IosFirebaseBridge {
     private static let minSupportedBuildKey = "min_supported_build"
 
     /// Settings and defaults are set once per process. Same fetch policy as Android: 5 s fetch
-    /// timeout; Debug fetches on every launch, Release at most once an hour (the last activated
-    /// value stays in use in between).
+    /// timeout; Debug fetches on every launch, Release at most once an hour.
     private lazy var remoteConfig: RemoteConfig = {
         let config = RemoteConfig.remoteConfig()
         let settings = RemoteConfigSettings()
@@ -32,10 +31,10 @@ final class FirebaseBridgeImpl: NSObject, IosFirebaseBridge {
         }
         let config = remoteConfig
         config.fetchAndActivate { _, error in
-            let value: KotlinLong? = error == nil
-                ? KotlinLong(longLong: config.configValue(forKey: Self.minSupportedBuildKey).numberValue.int64Value)
-                : nil
-            DispatchQueue.main.async { callback(value, error?.localizedDescription) }
+            // Also after a failed fetch, like Android: the last activated value keeps a blocked
+            // build blocked offline; with nothing activated yet it is the default 0 (fail-open).
+            let value = config.configValue(forKey: Self.minSupportedBuildKey).numberValue.int64Value
+            DispatchQueue.main.async { callback(KotlinLong(longLong: value), error?.localizedDescription) }
         }
     }
 

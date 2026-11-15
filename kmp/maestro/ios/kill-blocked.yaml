@@ -8,6 +8,11 @@
 appId: com.greenthumbplantcare.debug
 name: iOS kill-switch — update screen (${UI_LANG})
 ---
+- assertTrue: ${UI_LANG == 'en' || UI_LANG == 'ru'}
+- extendedWaitUntil:
+    visible:
+      id: "updateRequired_openStore"
+    timeout: 10000
 - runFlow:
     when:
       true: ${UI_LANG == 'en'}
