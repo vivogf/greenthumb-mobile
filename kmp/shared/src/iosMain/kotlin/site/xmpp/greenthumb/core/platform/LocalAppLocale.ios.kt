@@ -4,21 +4,43 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ProvidedValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import platform.Foundation.NSLocale
+import platform.Foundation.NSUserDefaults
 import platform.Foundation.preferredLanguages
 
+private const val APPLE_LANGUAGES = "AppleLanguages"
+
 /**
- * iOS placeholder until m2-theme-locale: publishes the chosen tag (or the device language) to
- * Compose readers but does not switch the resource language. It never writes `AppleLanguages`.
+ * iOS-actual: the chosen language becomes the app's own `AppleLanguages` default (`[tag]`).
+ * `NSLocale.preferredLanguages` reads it live, and Compose's `Locale.current` and the string
+ * resources read `preferredLanguages`, so the next composition of [AppLocalizedContent] (its key is
+ * the provided tag) resolves the chosen language without a relaunch. The default persists, so the
+ * first frame of the next launch is already in that language, before the settings store loads.
+ *
+ * `null` means "nothing chosen yet" (there is no "system" choice in the picker): the app default is
+ * left alone, so before the first choice the app follows the device language, and the first
+ * frames of a relaunch (settings not read yet) keep the saved choice.
  */
 public actual object LocalAppLocale {
+    private var applied: String? = null
+
     private val LocalAppLocale = staticCompositionLocalOf { deviceLanguageTag() }
 
     public actual val current: String
         @Composable get() = LocalAppLocale.current
 
     @Composable
-    public actual infix fun provides(value: String?): ProvidedValue<*> =
-        LocalAppLocale.provides(value ?: deviceLanguageTag())
+    public actual infix fun provides(value: String?): ProvidedValue<*> {
+        if (value != null && value != applied) {
+            applyAppLanguage(NSUserDefaults.standardUserDefaults, value)
+            applied = value
+        }
+        return LocalAppLocale.provides(value ?: deviceLanguageTag())
+    }
+}
+
+internal fun applyAppLanguage(defaults: NSUserDefaults, tag: String?) {
+    if (tag == null) return
+    defaults.setObject(listOf(tag), forKey = APPLE_LANGUAGES)
 }
 
 private fun deviceLanguageTag(): String = NSLocale.preferredLanguages.firstOrNull() as? String ?: "en"
