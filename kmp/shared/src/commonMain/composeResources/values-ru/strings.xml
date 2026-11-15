@@ -428,6 +428,7 @@
     <string name="updateRequired_title">Обновите приложение</string>
     <string name="updateRequired_body">Эта версия GreenThumb больше не поддерживается. Обновите приложение, чтобы продолжить уход за растениями.</string>
     <string name="updateRequired_openStore">Обновить в Google Play</string>
+    <string name="updateRequired_openAppStore">Обновить в App Store</string>
     <string name="profile_deleteAccount">Удалить аккаунт</string>
     <string name="deleteAccount_title">Удаление аккаунта</string>
     <string name="deleteAccount_body">Это навсегда удалит ваш аккаунт GreenThumb на сервере. Действие нельзя отменить.</string>

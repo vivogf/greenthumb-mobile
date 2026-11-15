@@ -415,6 +415,7 @@
     <string name="updateRequired_title">Update required</string>
     <string name="updateRequired_body">This version of GreenThumb is no longer supported. Update the app to continue caring for your plants.</string>
     <string name="updateRequired_openStore">Update in Google Play</string>
+    <string name="updateRequired_openAppStore">Update in the App Store</string>
     <!-- Stage 12 п.4: удаление аккаунта в приложении (Play-требование). В RN
          ключей нет (в RN удаление — email-путь docs/account-deletion.html) —
          KMP_ONLY_KEYS в scripts/i18n_check.py. -->

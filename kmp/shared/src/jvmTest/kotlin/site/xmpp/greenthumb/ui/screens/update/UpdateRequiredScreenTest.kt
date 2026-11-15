@@ -62,4 +62,41 @@ class UpdateRequiredScreenTest {
         ).assertExists()
         onNodeWithText("Обновить в Google Play").assertExists()
     }
+
+    @Test
+    fun desktop_button_says_google_play() = runDesktopComposeUiTest {
+        setContent {
+            AppEnvironment(customAppLocale = "en") {
+                GreenThumbTheme(darkTheme = false) { UpdateRequiredScreen(onOpenStore = {}) }
+            }
+        }
+        onNodeWithText("Update in Google Play").assertExists()
+        onNodeWithText("Update in the App Store").assertDoesNotExist()
+    }
+
+    @Test
+    fun app_store_button_label_en() = runDesktopComposeUiTest {
+        var storeClicks = 0
+        setContent {
+            AppEnvironment(customAppLocale = "en") {
+                GreenThumbTheme(darkTheme = false) {
+                    UpdateRequiredScreen(onOpenStore = { storeClicks++ }, appStore = true)
+                }
+            }
+        }
+        onNodeWithText("Update in Google Play").assertDoesNotExist()
+        onNodeWithText("Update in the App Store").performClick()
+        assertEquals(1, storeClicks)
+    }
+
+    @Test
+    fun app_store_button_label_ru() = runDesktopComposeUiTest {
+        setContent {
+            AppEnvironment(customAppLocale = "ru") {
+                GreenThumbTheme(darkTheme = false) { UpdateRequiredScreen(onOpenStore = {}, appStore = true) }
+            }
+        }
+        onNodeWithText("Обновить в App Store").assertExists()
+        onNodeWithText("Обновить в Google Play").assertDoesNotExist()
+    }
 }

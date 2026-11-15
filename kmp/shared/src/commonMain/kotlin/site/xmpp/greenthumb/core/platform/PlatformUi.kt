@@ -33,3 +33,9 @@ public expect val platformHasCamera: Boolean
  * advises not to take any instead.
  */
 public expect val platformBlocksScreenshots: Boolean
+
+/**
+ * The kill-switch update button says "Update in the App Store" instead of "Update in Google Play". True on iOS; the
+ * link itself is [platformStoreUrl].
+ */
+public expect val platformUpdatesInAppStore: Boolean

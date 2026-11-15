@@ -115,6 +115,7 @@ kotlin {
         }
         iosTest.dependencies {
             implementation(libs.kotlinTest)
+            implementation(libs.kotlinxCoroutinesTest)
         }
         jvmTest.dependencies {
             implementation(libs.ktorClientMock)

@@ -36,7 +36,7 @@ public fun MainViewController(): UIViewController {
             graph.plantGate,
             session.settings,
             session.push,
-            killSwitch = session.killSwitch,
+            killSwitch = graph.killSwitch,
             apiClient = session.client,
             speciesIdentifier = speciesIdentifier,
             plantDiagnoser = plantDiagnoser,

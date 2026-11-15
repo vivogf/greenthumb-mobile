@@ -6,6 +6,10 @@ options:
   deploymentTarget:
     iOS: "15.0"
   createIntermediateGroups: true
+packages:
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk
+    exactVersion: 13.2.0
 settings:
   base:
     SWIFT_VERSION: "5.9"
@@ -29,6 +33,17 @@ targets:
         excludes:
           - Info.plist
           - GreenThumb.entitlements
+          - Firebase/**
+      # Both Firebase plists ship; AppDelegate picks one by configuration. Optional: without them the
+      # app still builds and Firebase stays unconfigured (the kill-switch fails open).
+      - path: GreenThumb/Firebase
+        buildPhase: resources
+        optional: true
+    dependencies:
+      - package: Firebase
+        product: FirebaseRemoteConfig
+      - package: Firebase
+        product: FirebaseCrashlytics
     info:
       path: GreenThumb/Info.plist
       properties:

@@ -1,0 +1,42 @@
+# VAL-KILL-004 / 005 / 006: the update screen is the only surface while the Debug override is above
+# CFBundleVersion (10). No launchApp: before the flow write the override and relaunch, e.g.
+#   DATA=$(xcrun simctl get_app_container <UDID> com.greenthumbplantcare.debug data)
+#   printf 11 > "$DATA/Documents/debug_min_supported_build"
+#   xcrun simctl launch --terminate-running-process <UDID> com.greenthumbplantcare.debug
+# UI_LANG (-e, required): en (device English, no in-app language) | ru (Russian chosen earlier in Profile →
+# Language). Flow `env:` defaults would override -e values, so there are none.
+appId: com.greenthumbplantcare.debug
+name: iOS kill-switch — update screen (${UI_LANG})
+---
+- runFlow:
+    when:
+      true: ${UI_LANG == 'en'}
+    commands:
+      - extendedWaitUntil:
+          visible: "Update required"
+          timeout: 10000
+      - assertVisible: "This version of GreenThumb is no longer supported. Update the app to continue caring for your plants."
+      - assertVisible:
+          id: "updateRequired_openStore"
+          text: "Update in the App Store"
+- runFlow:
+    when:
+      true: ${UI_LANG == 'ru'}
+    commands:
+      - extendedWaitUntil:
+          visible: "Обновите приложение"
+          timeout: 10000
+      - assertVisible: "Эта версия GreenThumb больше не поддерживается. Обновите приложение, чтобы продолжить уход за растениями."
+      - assertVisible:
+          id: "updateRequired_openStore"
+          text: "Обновить в App Store"
+      - assertNotVisible: "Update required"
+- assertNotVisible: ".*Google Play.*"
+# Nothing else is reachable: no dashboard, tab bar, plant detail, signed-out entry or Back/Close control.
+- assertNotVisible: "(My Plants|Мои растения)"
+- assertNotVisible: "(Plants|Растения|Profile|Профиль)"
+- assertNotVisible:
+    id: "plantDetail_name"
+- assertNotVisible: "(Your plants, organized|I Have a Key|Create New Account|Skip)"
+- assertNotVisible: "(Back|Close|Назад|Закрыть)"
+- takeScreenshot: kill-blocked-${UI_LANG}

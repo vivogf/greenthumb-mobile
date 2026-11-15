@@ -1,5 +1,6 @@
 package site.xmpp.greenthumb.ios
 
+import site.xmpp.greenthumb.KillSwitchGate
 import site.xmpp.greenthumb.SessionGraph
 import site.xmpp.greenthumb.core.platform.Connectivity
 import site.xmpp.greenthumb.core.storage.AppSettings
@@ -39,6 +40,12 @@ public object IosAppGraph {
     }
 
     public val connectivity: Connectivity by lazy { Connectivity(NO_CONTEXT) }
+
+    /**
+     * The process's kill-switch verdict: Remote Config through the Swift Firebase bridge, Debug override file
+     * (see the iOS `RemoteKillSwitch`).
+     */
+    public val killSwitch: KillSwitchGate get() = sessionGraph.killSwitch
 
     /** Read-only account data of the Home Screen widget (same DataStore and gate as the app). */
     public val widgetSource: PlantWidgetSource by lazy { AccountWidgetSource(sessionGraph.settings, plantGate) }

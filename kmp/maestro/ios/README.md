@@ -297,3 +297,26 @@ and install `iosApp/build/DerivedData/Build/Products/Release-iphonesimulator/Gre
 
 `check-ios.sh` checks the built bundles (icon, launch colour, localizations, InfoPlist.strings, privacy manifest);
 `check-ios-selftest.sh` section 5b proves the InfoPlist.strings parity step (VAL-RELEASE-008).
+
+## Kill-switch flows (`kill-*.yaml`, m3-firebase-killswitch)
+
+The blocked state comes only from the Debug override file; never change Remote Config.
+`DATA=$(xcrun simctl get_app_container <UDID> <app id> data)`, override = `$DATA/Documents/debug_min_supported_build`.
+Relaunch after each change: `xcrun simctl launch --terminate-running-process <UDID> <app id>` (no flow has `launchApp`).
+Maestro `env:` defaults override `-e` values, so these flows have none: always pass every `-e` value.
+Remote Config evidence: stream `log stream --level debug --predicate 'subsystem CONTAINS "firebase" OR process CONTAINS "GreenThumb"'`
+during a launch with `-FIRDebugEnabled`, then look for `[I-RCN000050] config fetch completed. Error: nil StatusCode: 200`.
+Release fetches at most once an hour (Android parity), so use a fresh Release install for the fetch line.
+
+| # | Steps | Checks |
+|---|---|---|
+| 1 | Debug, no override, launch with `-FIRDebugEnabled`, `kill-not-blocked.yaml -e APP=com.greenthumbplantcare.debug -e SHOT=kill-real-value-debug` | VAL-KILL-001/002 |
+| 2 | Release fresh install, launch `com.greenthumbplantcare -FIRDebugEnabled`, `kill-not-blocked.yaml -e APP=com.greenthumbplantcare -e SHOT=kill-real-value-release` | VAL-KILL-003 |
+| 3 | signed in with a plant, override `11`, `kill-blocked.yaml -e UI_LANG=en` | VAL-KILL-004/006 |
+| 4 | `kill-store.yaml`, then `axe describe-ui --udid <UDID> \| grep -o 'apps\.apple\.com[^"]*'` | VAL-KILL-008 (Safari, App Store search) |
+| 5 | override `10`, then `5`: `kill-not-blocked.yaml -e APP=… -e SHOT=kill-equal-10` / `kill-below-5` | VAL-KILL-009 |
+| 6 | override removed: `kill-not-blocked.yaml -e APP=… -e SHOT=kill-unblocked` | VAL-KILL-010 |
+| 7 | `language-pick.yaml -e TO=ru` (no override), override `11`, `kill-blocked.yaml -e UI_LANG=ru` | VAL-KILL-005 |
+| 8 | Release, override `99`, `kill-not-blocked.yaml -e APP=com.greenthumbplantcare -e SHOT=kill-release-ignores-override` | VAL-KILL-013 |
+
+The fail-open cases (fetch error, no bridge, a fetch that never answers) are the iosTest `RemoteKillSwitchIosTest`.

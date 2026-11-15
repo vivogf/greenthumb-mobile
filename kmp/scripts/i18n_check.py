@@ -243,6 +243,8 @@ KMP_ONLY_KEYS = {
     "updateRequired.title",
     "updateRequired.body",
     "updateRequired.openStore",
+    # iOS update button: the App Store instead of Google Play.
+    "updateRequired.openAppStore",
     # profile.deleteAccount + deleteAccount.* — Stage 12 п.4: удаление
     # аккаунта в приложении (Play-требование, VAL-REL-003). В RN нет — там
     # удаление email-путём (docs/account-deletion.html); KMP добавляет
