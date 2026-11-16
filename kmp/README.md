@@ -583,6 +583,7 @@ Checks on a real device (the Simulator cannot do them):
 - Maestro writes `device-simulator.log` and failure captures that can contain the recovery key:
   send `--test-output-dir` and `--debug-output` to `/tmp` and delete them after the run
   (`maestro/ios/README.md`).
+
 ## Rule: never suggest reinstalling
 
 > [!WARNING]

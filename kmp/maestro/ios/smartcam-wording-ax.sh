@@ -6,6 +6,7 @@
 # Also prints the label of smartcam_close when the screen has it.
 # Usage: smartcam-wording-ax.sh <UDID> <OUT dir> <NAME>
 #        smartcam-wording-ax.sh --check-file <describe-ui JSON> <NAME>   (no simulator; used by the selftest)
+# Exit: 0 no camera word, 1 camera word found, 2 the JSON cannot be read.
 # Selftest: smartcam-wording-ax-selftest.sh
 set -euo pipefail
 if [ "${1:-}" = "--check-file" ]; then
@@ -21,7 +22,11 @@ else
 fi
 python3 - "$JSON" "$NAME" <<'PY'
 import json, re, sys
-tree = json.load(open(sys.argv[1]))
+try:
+    tree = json.load(open(sys.argv[1]))
+except (OSError, ValueError) as e:
+    print(f"{sys.argv[2]}: cannot read describe-ui JSON: {e}")
+    sys.exit(2)
 name = sys.argv[2]
 words = re.compile(r"camera|take a new one|камер|снимите", re.IGNORECASE)
 exempt = {"smart camera", "умная камера"}
@@ -32,6 +37,8 @@ def walk(node):
         for child in node:
             walk(child)
         return
+    if not isinstance(node, dict):
+        return
     count += 1
     if node.get("AXUniqueId") == "smartcam_close":
         close.append(node.get("AXLabel"))
@@ -39,7 +46,7 @@ def walk(node):
         text = node.get(field)
         if isinstance(text, str) and words.search(text) and text.strip().lower() not in exempt:
             hits.append(f"{field}={text!r} ({node.get('AXUniqueId')})")
-    walk(node.get("children", []))
+    walk(node.get("children") or [])
 walk(tree)
 print(f"{name}: {count} elements; smartcam_close label: {close if close else 'not on this screen'}")
 for h in hits:

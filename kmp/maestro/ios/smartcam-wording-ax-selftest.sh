@@ -16,7 +16,10 @@ case_label() {
     "$TMP/$name.json" "$label"
   bash "$HERE/smartcam-wording-ax.sh" --check-file "$TMP/$name.json" "$name" > "$TMP/$name.out" 2>&1
   local got=$?
-  if [ "$got" = "$want" ]; then
+  # The verdict line must agree with the exit code, so a crash cannot pass as a found camera word.
+  local verdict=OK
+  [ "$want" = 1 ] && verdict=FAIL
+  if [ "$got" = "$want" ] && grep -q "^$name: $verdict (" "$TMP/$name.out"; then
     echo "PASS $name (exit $got)"
   else
     echo "FAIL $name: exit $got, want $want"; cat "$TMP/$name.out"; failed=1
@@ -32,6 +35,14 @@ case_label ru-zakryt-kameru  1 "Закрыть камеру"
 case_label en-close-camera   1 "Close the camera"
 case_label en-take-new-one   1 "Could not load the photo. Take a new one."
 case_label ru-kamera-upper   1 "КАМЕРА недоступна"
+
+bash "$HERE/smartcam-wording-ax.sh" --check-file "$TMP/missing.json" missing > "$TMP/missing.out" 2>&1
+got=$?
+if [ "$got" = 2 ]; then echo "PASS missing-file (exit 2)"; else echo "FAIL missing-file: exit $got, want 2"; failed=1; fi
+printf '[{"AXLabel":"Smart camera","children":null}]' > "$TMP/null-children.json"
+bash "$HERE/smartcam-wording-ax.sh" --check-file "$TMP/null-children.json" null-children > "$TMP/null-children.out" 2>&1
+got=$?
+if [ "$got" = 0 ]; then echo "PASS null-children (exit 0)"; else echo "FAIL null-children: exit $got, want 0"; cat "$TMP/null-children.out"; failed=1; fi
 
 [ "$failed" = 0 ] && echo "smartcam-wording-ax selftest: OK" || echo "smartcam-wording-ax selftest: FAIL"
 exit "$failed"

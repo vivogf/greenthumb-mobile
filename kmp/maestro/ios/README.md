@@ -185,7 +185,7 @@ API with plant `CwFern` whose cover the app cannot decode. The server accepts on
 `smartcam-wording-ax.sh <UDID> <out dir> <name>`: it saves the `axe describe-ui` dump, prints the `smartcam_close`
 label, and exits 1 on the VAL-AI-013 words "camera", "Take a new one", «камер» or «Снимите» (any case; the feature
 name "Smart camera" / «Умная камера» is exempt, and AI result text such as «на снимке» passes). Selftest without a
-simulator: `bash smartcam-wording-ax-selftest.sh` («на снимке» passes; «Снимите новое», «Закрыть камеру» fail).
+simulator: `bash smartcam-wording-ax-selftest.sh` («на снимке» passes; «Снимите новое», «Закрыть камеру» fail). Exit codes: 0 clean, 1 camera word, 2 unreadable JSON.
 
 | # | Steps, per language | Screen |
 |---|---|---|
