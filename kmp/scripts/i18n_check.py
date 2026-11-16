@@ -431,6 +431,10 @@ KMP_ONLY_KEYS = {
     "journal.postponeSoilMoist",
     "journal.deletePostponeMessage",
     "dashboard.postponeAllNetworkRequired",
+    # 0.9 M4 watering suggestion card on plant detail.
+    "plantDetails.suggestionText",
+    "plantDetails.suggestionChange",
+    "plantDetails.suggestionNotNow",
     # Home Screen widget texts for the iOS snapshot (architecture §7), the Android widget wording.
     "widget.title",
     "widget.all_watered",
@@ -452,6 +456,9 @@ KMP_ONLY_PLURALS = frozenset({
     "plantDetails.careMonths",
     # Postpone journal row (0.9 M4 snooze).
     "journal.postponed",
+    # Watering suggestion card (0.9 M4): the new and the current interval.
+    "plantDetails.suggestionEvery",
+    "plantDetails.suggestionInstead",
 })
 
 # RN keys whose KMP text is deliberately rewritten (privacy wording of the KMP

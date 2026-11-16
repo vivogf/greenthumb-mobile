@@ -627,6 +627,18 @@
     <string name="journal_postponeSoilMoist">soil moist</string>
     <string name="journal_deletePostponeMessage">The watering date will go back to what it was.</string>
     <string name="dashboard_postponeAllNetworkRequired">Postpone needs a network connection. Nothing was postponed. Try again when you are online.</string>
+    <!-- Подсказка частоты полива на детали (0.9 M4). -->
+    <string name="plantDetails_suggestionText">Looks like %1$s can be watered %2$s instead of %3$s.</string>
+    <plurals name="plantDetails_suggestionEvery">
+        <item quantity="one">every %1$d day</item>
+        <item quantity="other">every %1$d days</item>
+    </plurals>
+    <plurals name="plantDetails_suggestionInstead">
+        <item quantity="one">%1$d</item>
+        <item quantity="other">%1$d</item>
+    </plurals>
+    <string name="plantDetails_suggestionChange">Change</string>
+    <string name="plantDetails_suggestionNotNow">Not now</string>
     <!-- Home Screen widget (iOS snapshot): the Android widget wording, see data/WidgetStrings.kt. -->
     <string name="widget_title">Water today</string>
     <string name="widget_all_watered">All plants are watered</string>

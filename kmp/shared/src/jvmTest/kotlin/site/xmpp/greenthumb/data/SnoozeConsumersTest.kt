@@ -1,6 +1,7 @@
 package site.xmpp.greenthumb.data
 
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 import site.xmpp.greenthumb.ui.screens.dashboard.DashboardFilter
 import site.xmpp.greenthumb.ui.screens.dashboard.filterAndSortPlants
 import site.xmpp.greenthumb.ui.screens.dashboard.needsWaterCount
@@ -80,5 +81,29 @@ class SnoozeConsumersTest {
         assertEquals(listOf("d"), now.rows.map { it.plantId })
         val later = assertIs<WidgetUi.Due>(buildWidgetUi(snapshot, LocalDate.parse("2026-09-27"), off))
         assertEquals(listOf("d", "s"), later.rows.map { it.plantId })
+    }
+    /**
+     * Путь iOS-снимка виджета (`WidgetSnapshotFile`): PlantDto → toWidgetPlant → buildWidgetUi на сегодня и
+     * следующие 7 дат. Отложенного растения нет в датах до snoozed_until, с этой даты оно в списке.
+     */
+    @Test
+    fun widget_snapshot_dates_hide_a_snoozed_plant_until_the_snooze_ends() {
+        val snapshot = WidgetSnapshot(
+            language = null,
+            account = WidgetAccount("24", site.xmpp.greenthumb.season.SeasonMode.Off, listOf(snoozed.toWidgetPlant())),
+        )
+        val off: (site.xmpp.greenthumb.season.SeasonMode) -> site.xmpp.greenthumb.season.SeasonContext =
+            { site.xmpp.greenthumb.season.SeasonContext.Off }
+        val end = LocalDate.parse("2026-09-27")
+        for (offset in 0..7) {
+            val date = today.plus(offset, kotlinx.datetime.DateTimeUnit.DAY)
+            val ui = buildWidgetUi(snapshot, date, off)
+            if (date < end) {
+                assertEquals(WidgetUi.AllWatered, ui, "$date is inside the snooze")
+            } else {
+                val rows = assertIs<WidgetUi.Due>(ui, "$date is after the snooze").rows
+                assertEquals(listOf("s" to (end.toEpochDays() - date.toEpochDays()).toInt()), rows.map { it.plantId to it.daysUntil })
+            }
+        }
     }
 }

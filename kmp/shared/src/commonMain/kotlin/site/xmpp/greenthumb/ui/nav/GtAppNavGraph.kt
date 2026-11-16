@@ -394,6 +394,7 @@ public fun GtAppNavGraph(
                             season = season,
                             onOpenDiagnosis = plantDiagnoser?.let { { navController.navigate("plant/$plantId/camera") } },
                             onCheckPhoto = plantDiagnoser?.let { { navController.navigate("plant/$plantId/camera/cover") } },
+                            settings = settings,
                         )
                     }
                 }

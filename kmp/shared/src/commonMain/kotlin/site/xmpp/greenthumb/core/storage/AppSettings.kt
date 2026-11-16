@@ -100,6 +100,11 @@ public expect class AppSettings(appContext: Any) : AppPreferencesStore {
 
     override suspend fun setSessionEnded(ended: Boolean)
 
+    /** Отметка решения по подсказке полива для user + plant или null. */
+    override suspend fun getWateringSuggestionMark(userId: String, plantId: String): String?
+
+    override suspend fun setWateringSuggestionMark(userId: String, plantId: String, mark: String)
+
     /** Реактивное чтение (null = не задано) — без перезапуска процесса. */
     override val language: Flow<AppLanguage?>
     override val layoutMode: Flow<LayoutMode?>
@@ -145,6 +150,10 @@ public object AppSettingsKeys {
      * Не INTRO_SEEN: тот флаг ставит и handoff из Expo.
      */
     public const val SESSION_ENDED: String = "session_ended"
+
+    /** Отметка решения по подсказке полива одного растения одного пользователя. */
+    public fun wateringSuggestionMark(userId: String, plantId: String): String =
+        "watering_suggestion_mark:$userId:$plantId"
 }
 
 /**
@@ -283,6 +292,13 @@ public abstract class PreferencesAppSettingsCore : AppPreferencesStore {
                 if (ended) prefs[key] = SESSION_ENDED_VALUE else prefs.remove(key)
             }
         }
+    }
+
+    public override suspend fun getWateringSuggestionMark(userId: String, plantId: String): String? =
+        readString(AppSettingsKeys.wateringSuggestionMark(userId, plantId))
+
+    public override suspend fun setWateringSuggestionMark(userId: String, plantId: String, mark: String) {
+        writeString(AppSettingsKeys.wateringSuggestionMark(userId, plantId), mark)
     }
 
     // ------------------------------------------------------------------

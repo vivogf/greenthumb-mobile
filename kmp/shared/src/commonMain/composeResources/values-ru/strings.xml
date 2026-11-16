@@ -639,6 +639,22 @@
     <string name="journal_postponeSoilMoist">почва влажная</string>
     <string name="journal_deletePostponeMessage">Дата полива вернётся к прежней.</string>
     <string name="dashboard_postponeAllNetworkRequired">Для переноса нужна сеть. Ничего не отложено. Попробуйте снова, когда появится подключение.</string>
+    <!-- Подсказка частоты полива на детали (0.9 M4). -->
+    <string name="plantDetails_suggestionText">Похоже, %1$s можно поливать %2$s вместо %3$s.</string>
+    <plurals name="plantDetails_suggestionEvery">
+        <item quantity="one">раз в %1$d дн.</item>
+        <item quantity="few">раз в %1$d дн.</item>
+        <item quantity="many">раз в %1$d дн.</item>
+        <item quantity="other">раз в %1$d дн.</item>
+    </plurals>
+    <plurals name="plantDetails_suggestionInstead">
+        <item quantity="one">%1$d</item>
+        <item quantity="few">%1$d</item>
+        <item quantity="many">%1$d</item>
+        <item quantity="other">%1$d</item>
+    </plurals>
+    <string name="plantDetails_suggestionChange">Изменить</string>
+    <string name="plantDetails_suggestionNotNow">Не сейчас</string>
     <!-- Home Screen widget (iOS snapshot): the Android widget wording, see data/WidgetStrings.kt. -->
     <string name="widget_title">Полить сегодня</string>
     <string name="widget_all_watered">Все растения политы</string>

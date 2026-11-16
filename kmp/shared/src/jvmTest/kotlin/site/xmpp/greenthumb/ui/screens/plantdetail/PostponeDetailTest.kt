@@ -124,10 +124,10 @@ class PostponeDetailTest {
         }
     }
 
-    private fun ComposeUiTest.waitFor(condition: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + TIMEOUT
+    private fun ComposeUiTest.waitFor(timeout: Long = TIMEOUT, condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeout
         while (!condition()) {
-            check(System.currentTimeMillis() < deadline) { "condition not met in $TIMEOUT ms" }
+            check(System.currentTimeMillis() < deadline) { "condition not met in $timeout ms" }
             mainClock.advanceTimeByFrame()
             Thread.sleep(20)
         }
@@ -141,13 +141,11 @@ class PostponeDetailTest {
     private fun ComposeUiTest.exists(matcher: SemanticsMatcher): Boolean =
         onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
 
-    @Suppress("UNUSED_PARAMETER")
     private fun ComposeUiTest.waitUntilAtLeastOneExists(matcher: SemanticsMatcher, timeout: Long) =
-        waitFor { exists(matcher) }
+        waitFor(timeout) { exists(matcher) }
 
-    @Suppress("UNUSED_PARAMETER")
     private fun ComposeUiTest.waitUntilDoesNotExist(matcher: SemanticsMatcher, timeout: Long) =
-        waitFor { !exists(matcher) }
+        waitFor(timeout) { !exists(matcher) }
 
     private fun ComposeUiTest.openSheet() {
         waitUntilAtLeastOneExists(hasTestTag(PostponeTags.ACTION), TIMEOUT)

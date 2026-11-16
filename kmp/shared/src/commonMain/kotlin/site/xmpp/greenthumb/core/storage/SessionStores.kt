@@ -85,6 +85,15 @@ public interface AppPreferencesStore {
 
     public suspend fun setSessionEnded(ended: Boolean) {}
 
+    /**
+     * Отметка решения по подсказке полива (`SuggestionMark.encode`) для пары user + plant; null — решения
+     * не было. Лежит в настройках, а не в базе аккаунта: база стирается при выходе, а отметка должна
+     * пережить выход и вход тем же аккаунтом. Тела по умолчанию — для тестовых двойников.
+     */
+    public suspend fun getWateringSuggestionMark(userId: String, plantId: String): String? = null
+
+    public suspend fun setWateringSuggestionMark(userId: String, plantId: String, mark: String) {}
+
     public val language: Flow<AppLanguage?>
     public val layoutMode: Flow<LayoutMode?>
     public val theme: Flow<ThemePreference?>

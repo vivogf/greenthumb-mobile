@@ -82,6 +82,10 @@ import site.xmpp.greenthumb.core.platform.photoDataUri
 import site.xmpp.greenthumb.core.platform.platformHasCamera
 import site.xmpp.greenthumb.data.PlantRepositoryOpener
 import site.xmpp.greenthumb.data.SaveOutcome
+import site.xmpp.greenthumb.data.SuggestionMark
+import site.xmpp.greenthumb.data.WateringSuggestion
+import site.xmpp.greenthumb.data.suggestWatering
+import site.xmpp.greenthumb.core.storage.AppPreferencesStore
 import site.xmpp.greenthumb.data.WateringStatus
 import site.xmpp.greenthumb.data.waterDue
 import site.xmpp.greenthumb.ui.components.DestructiveButton
@@ -284,6 +288,11 @@ public fun PlantDetailScreen(
      * A parameter, not a direct [ScreenReader] read, so the harness can test both paths.
      */
     screenReaderOn: () -> Boolean = ScreenReader::isOn,
+    /**
+     * Where «Изменить» / «Не сейчас» of the watering suggestion are remembered per user and plant
+     * (survives restarts and sign-out). null keeps the decision only while the screen lives.
+     */
+    settings: AppPreferencesStore? = null,
 ) {
     val repo = remember(userId) { opener.open(userId) }
     // Наблюдение из кэша списка — pattern DashboardScreen: Flow один раз на
@@ -566,6 +575,49 @@ public fun PlantDetailScreen(
                     }
                 }
             }
+            // Подсказка частоты полива (architecture §3.4, §9): журнал из кэша Room + отметка решения.
+            // Пока отметка не прочитана, карточки нет — иначе она мелькнула бы у уже отклонённой подсказки.
+            val suggestionEvents by remember(repo, plant.id) { repo.journal.observe(plant.id).catch { emit(emptyList()) } }
+                .collectAsState(initial = null)
+            var suggestionMarkLoaded by remember(userId, plant.id) { mutableStateOf(false) }
+            var suggestionMark by remember(userId, plant.id) { mutableStateOf<SuggestionMark?>(null) }
+            var suggestionBusy by remember(userId, plant.id) { mutableStateOf(false) }
+            LaunchedEffect(settings, userId, plant.id) {
+                suggestionMark = SuggestionMark.decode(runCatching { settings?.getWateringSuggestionMark(userId, plant.id) }.getOrNull())
+                suggestionMarkLoaded = true
+            }
+            val suggestion = suggestionEvents?.takeIf { suggestionMarkLoaded }?.let { events ->
+                suggestWatering(plant.waterFrequencyDays, events, season, today, suggestionMark)
+            }
+            fun rememberSuggestionDecision(made: WateringSuggestion) {
+                suggestionMark = made.newestEvent
+                val store = settings ?: return
+                deleteScope.launch {
+                    runCatching { store.setWateringSuggestionMark(userId, plant.id, made.newestEvent.encode()) }
+                }
+            }
+            // «Изменить» — то же сохранение частоты, что в настройках ухода: офлайн в очередь с тем же
+            // «Сохранено на телефоне», отказ сервера — диалог ошибки, карточка остаётся.
+            fun acceptSuggestion(made: WateringSuggestion) {
+                if (suggestionBusy) return
+                suggestionBusy = true
+                scope.launch {
+                    try {
+                        val patch = PatchPlantDto(waterFrequencyDays = Patch.Value(made.suggestedDays))
+                        when (repo.updateOrQueue(plant.id, patch)) {
+                            is SaveOutcome.Saved -> journalRefreshKey++
+                            is SaveOutcome.Queued -> careQueuedNotice = true
+                        }
+                        rememberSuggestionDecision(made)
+                    } catch (cancellation: CancellationException) {
+                        throw cancellation
+                    } catch (error: Throwable) {
+                        errorDialogMessage = error.message ?: error.toString()
+                    } finally {
+                        suggestionBusy = false
+                    }
+                }
+            }
             val countdowns = plantCareCountdowns(plant, today, season)
             val waterDueState = waterDue(plant.lastWateredDate, plant.waterFrequencyDays, today, season, plant.snoozedUntil)
             val winterMode = season.isAdjusted(plant.lastWateredDate)
@@ -757,6 +809,16 @@ public fun PlantDetailScreen(
                                     if (!postponePending) postponeSheetOpen = true
                                 })
                             }
+                        }
+
+                        suggestion?.let { made ->
+                            WateringSuggestionCard(
+                                plantName = plant.name,
+                                suggestion = made,
+                                busy = suggestionBusy,
+                                onChange = { acceptSuggestion(made) },
+                                onNotNow = { if (!suggestionBusy) rememberSuggestionDecision(made) },
+                            )
                         }
 
                         // ── Продвинутый уход 2×N (только настроенные частоты) ──

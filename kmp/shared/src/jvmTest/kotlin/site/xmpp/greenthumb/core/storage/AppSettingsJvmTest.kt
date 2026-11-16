@@ -238,4 +238,21 @@ class AppSettingsJvmTest {
         assertEquals(LayoutMode.Grid, reader.getLayoutMode())
         assertTrue(reader.isIntroSeen())
     }
+    @Test
+    fun watering_suggestion_marks_are_per_user_and_plant_and_survive_restart_and_sign_out() = runBlocking {
+        val first = newStorage()
+        assertNull(first.getWateringSuggestionMark("24", "p1"))
+        first.setWateringSuggestionMark("24", "p1", "2026-11-16T09:00:00.000Z e5")
+        first.setCachedUser(testUser())
+        first.clearCachedUser()
+        assertNull(first.getWateringSuggestionMark("24", "p2"))
+        assertNull(first.getWateringSuggestionMark("25", "p1"))
+        first.close()
+        activeStores.remove(first)
+
+        val second = newStorage()
+        assertEquals("2026-11-16T09:00:00.000Z e5", second.getWateringSuggestionMark("24", "p1"))
+        second.setWateringSuggestionMark("24", "p1", "2026-11-20T09:00:00.000Z e9")
+        assertEquals("2026-11-20T09:00:00.000Z e9", second.getWateringSuggestionMark("24", "p1"))
+    }
 }

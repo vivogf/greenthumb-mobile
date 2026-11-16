@@ -1,0 +1,115 @@
+# Подсказка частоты полива на детали (VAL-WATER-031…033). Вход — widget.yaml STEP=signin через render-smoke.sh.
+#
+# STEP=open     PLANT=<имя>: открыть карточку растения с дашборда (с холодного старта: stopApp).
+# STEP=card     N, M: прокрутить к подсказке «… раз в N дн. вместо M.» и проверить обе кнопки.
+# STEP=nocard   прокрутить деталь до конца: подсказки нет.
+# STEP=change   «Изменить»: подсказка уходит.
+# STEP=notnow   «Не сейчас»: подсказка уходит.
+# STEP=care     открыть «Настройки ухода» (сверка частоты по скриншоту).
+# STEP=back     назад на список растений.
+# STEP=signout  Профиль → «Выйти» → подтверждение → экран входа.
+#
+# Селекторы двуязычные (ru|en). История для подсказки готовится на staging (curl + psql), не часами эмулятора.
+appId: com.greenthumbplantcare.debug
+name: GreenThumb watering suggestion
+---
+- runFlow:
+    when:
+      true: ${STEP == 'open'}
+    commands:
+      - launchApp:
+          stopApp: true
+      - extendedWaitUntil:
+          visible: "Мои растения|My Plants"
+          timeout: 30000
+      - tapOn: "Открыть карточку растения ${PLANT}|Open plant card ${PLANT}"
+      - extendedWaitUntil:
+          visible: "Назад|Back"
+          timeout: 10000
+
+- runFlow:
+    when:
+      true: ${STEP == 'card'}
+    commands:
+      - scrollUntilVisible:
+          element:
+            text: "Не сейчас|Not now"
+          direction: DOWN
+          timeout: 20000
+      - assertVisible: "Похоже, .+ можно поливать раз в ${N} дн\\. вместо ${M}\\.|Looks like .+ can be watered every ${N} days? instead of ${M}\\."
+      - assertVisible:
+          text: "Изменить|Change"
+          rightOf: "Не сейчас|Not now"
+
+- runFlow:
+    when:
+      true: ${STEP == 'nocard'}
+    commands:
+      - repeat:
+          times: 4
+          commands:
+            - scroll
+      - assertNotVisible: "Не сейчас|Not now"
+      - assertNotVisible: "Похоже, .+|Looks like .+"
+
+- runFlow:
+    when:
+      true: ${STEP == 'change'}
+    commands:
+      # «Изменить» есть и в блоке «О растении» — берём кнопку справа от «Не сейчас».
+      - tapOn:
+          text: "Изменить|Change"
+          rightOf: "Не сейчас|Not now"
+      - extendedWaitUntil:
+          notVisible: "Не сейчас|Not now"
+          timeout: 15000
+
+- runFlow:
+    when:
+      true: ${STEP == 'notnow'}
+    commands:
+      - tapOn: "Не сейчас|Not now"
+      - extendedWaitUntil:
+          notVisible: "Не сейчас|Not now"
+          timeout: 10000
+
+- runFlow:
+    when:
+      true: ${STEP == 'care'}
+    commands:
+      - tapOn: "Настройки ухода|Care Settings"
+      - extendedWaitUntil:
+          visible: "Отмена|Cancel"
+          timeout: 10000
+
+- runFlow:
+    when:
+      true: ${STEP == 'back'}
+    commands:
+      - tapOn: "Назад|Back"
+      - extendedWaitUntil:
+          visible: "Мои растения|My Plants"
+          timeout: 10000
+
+- runFlow:
+    when:
+      true: ${STEP == 'signout'}
+    commands:
+      - launchApp:
+          stopApp: true
+      - extendedWaitUntil:
+          visible: "Мои растения|My Plants"
+          timeout: 30000
+      - tapOn: "Профиль|Profile"
+      - scrollUntilVisible:
+          element:
+            text: "Выйти|Sign Out"
+          direction: DOWN
+      - tapOn: "Выйти|Sign Out"
+      - extendedWaitUntil:
+          visible: "Выйти из аккаунта\\?|Sign out\\?"
+          timeout: 10000
+      - tapOn: "Выйти|Sign Out"
+      - extendedWaitUntil:
+          visible: "У меня есть ключ|I Have a Key"
+          timeout: 30000
