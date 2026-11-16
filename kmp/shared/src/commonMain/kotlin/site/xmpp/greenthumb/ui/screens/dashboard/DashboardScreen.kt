@@ -1473,7 +1473,7 @@ private fun PlantListItem(
         if (bulk != null) {
             GtBulkCheckButton(
                 progress = { bulk.checkProgress(plant.id) },
-                queued = { bulk.offline },
+                queued = { bulk.queued(unsaved) },
                 compact = true,
                 contentDescription = waterLabel,
             )
@@ -1601,8 +1601,8 @@ private fun PlantCard(
                 // Кнопка остаётся до ухода с фильтра: карточка не укорачивается в конце хореографии.
                 GtBulkCheckButton(
                     progress = { bulk.checkProgress(plant.id) },
-                    queued = { bulk.offline },
-                    label = if (bulk.requestDone && !bulk.offline && bulk.finished) {
+                    queued = { bulk.queued(unsaved) },
+                    label = if (bulk.requestDone && bulk.finished && !bulk.queued(unsaved)) {
                         stringResource(Res.string.plant_watered)
                     } else {
                         stringResource(Res.string.plant_water)
@@ -1738,7 +1738,7 @@ private fun PlantGridCell(
             if (bulk != null) {
                 GtBulkCheckButton(
                     progress = { bulk.checkProgress(plant.id) },
-                    queued = { bulk.offline },
+                    queued = { bulk.queued(unsaved) },
                     compact = true,
                     contentDescription = waterLabel,
                     modifier = Modifier

@@ -71,6 +71,26 @@ class WaterAllTimingTest {
     }
 
     @Test
+    fun offline_clocks_turn_into_checks_once_the_replay_saved_the_plant() {
+        val r = WaterAllRun(
+            visibleDueIds = listOf("d0"),
+            allDueIds = setOf("d0"),
+            visibleOrder = listOf("d0"),
+            snapshot = emptyList(),
+            unsavedSnapshot = emptySet(),
+            reduceMotion = false,
+            startsOffline = true,
+        )
+        r.written = true
+        r.onFrame(0)
+        assertTrue(r.queued(unsaved = false), "clocks during the choreography offline")
+        r.onFrame(r.endMs)
+        assertTrue(r.queued(unsaved = true), "clocks while the journal holds the plant")
+        assertTrue(!r.queued(unsaved = false), "a check once the replay saved it")
+        assertTrue(!run(1).queued(unsaved = true), "online runs never draw clocks")
+    }
+
+    @Test
     fun a_write_before_the_end_switches_exactly_at_the_end() {
         val r = run(12)
         r.written = true

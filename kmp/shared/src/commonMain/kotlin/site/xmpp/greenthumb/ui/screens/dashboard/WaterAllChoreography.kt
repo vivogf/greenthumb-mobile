@@ -112,6 +112,13 @@ internal class WaterAllRun(
     fun checkProgress(plantId: String): Float =
         waterAllCheckProgress(elapsedMs, staggerIndex[plantId] ?: 0, reduceMotion)
 
+    /**
+     * Часы вместо галочки: полив строки лежит в журнале телефона. До конца хореографии — по
+     * признаку запуска; после — по живой метке «не сохранено» ([unsaved]), так что после досылки
+     * часы сменяются галочкой.
+     */
+    fun queued(unsaved: Boolean): Boolean = offline && (!finished || unsaved)
+
     fun pillAlpha(): Float =
         if (switchAtMs < 0) 1f else waterAllPillAlpha(elapsedMs, switchAtMs, reduceMotion)
 
