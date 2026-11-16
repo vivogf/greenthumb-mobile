@@ -311,15 +311,17 @@ public fun DashboardScreen(
 
     // До конца хореографии экран показывает данные на момент нажатия: Room уже записан
     // репозиторием, но строки, чип и счётчики меняются только в конце (architecture.md §4).
-    val run = waterAllRun
+    // Отказ сервера на досылке офлайн-полива откатил растения: часы и галочки запуска стали бы ложью,
+    // экран сразу (в этом же кадре) возвращается к обычным строкам и кнопкам.
+    val stored = waterAllRun
+    val refused = stored != null && waterAllReplayRefused(stored, plants, unsavedIds, today, season)
+    if (refused) {
+        SideEffect { if (waterAllRun === stored) waterAllRun = null }
+    }
+    val run = if (refused) null else stored
     val frozen = run != null && !run.finished
     val shownPlants = if (run != null && frozen) run.snapshot else plants
     val shownUnsavedIds = if (run != null && frozen) run.unsavedSnapshot else unsavedIds
-    // Отказ сервера на досылке офлайн-полива откатил растения: часы и галочки запуска стали бы ложью,
-    // экран возвращается к обычным строкам и кнопкам.
-    if (run != null && waterAllReplayRefused(run, plants, unsavedIds, today, season)) {
-        SideEffect { if (waterAllRun === run) waterAllRun = null }
-    }
     val hasPlants = shownPlants.isNotEmpty()
     val dueCount = needsWaterCount(shownPlants, today, season)
     val filteredPlants = filterAndSortPlants(shownPlants, searchQuery, filter, today, season)
