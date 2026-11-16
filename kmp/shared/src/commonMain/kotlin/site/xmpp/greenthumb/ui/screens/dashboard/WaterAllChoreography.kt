@@ -84,18 +84,36 @@ internal class WaterAllRun(
     /** «N полито» уже показано и погашено. */
     var successOver: Boolean by mutableStateOf(false)
 
+    /**
+     * Репозиторий записал полив в Room. Пока запись стоит за другой операцией репозитория,
+     * экран держит снимок и после [endMs] — иначе он показал бы Room без полива.
+     */
+    var written: Boolean by mutableStateOf(false)
+
+    /** Кадр, в котором данные, чип и пилюли сменились вместе; −1 до него. */
+    var switchAtMs: Long by mutableLongStateOf(-1L)
+        private set
+
     /** Хореография дошла до конца: данные и счётчики берутся из Room. */
-    val finished: Boolean by derivedStateOf { elapsedMs >= endMs }
+    val finished: Boolean by derivedStateOf { switchAtMs >= 0 }
+
+    /**
+     * Шаг кадра: смена — в первом кадре, где прошёл [endMs] и запись уже в Room.
+     * Возвращает true, пока нужны кадры (до конца провала пилюль).
+     */
+    fun onFrame(elapsed: Long): Boolean {
+        elapsedMs = elapsed
+        if (switchAtMs < 0 && written && elapsed >= endMs) switchAtMs = elapsed
+        return switchAtMs < 0 || elapsed < switchAtMs + if (reduceMotion) 0 else Motion.WaterAllPillDipMs
+    }
 
     private val staggerIndex: Map<String, Int> = visibleDueIds.withIndex().associate { it.value to it.index }
 
     fun checkProgress(plantId: String): Float =
         waterAllCheckProgress(elapsedMs, staggerIndex[plantId] ?: 0, reduceMotion)
 
-    fun pillAlpha(): Float = waterAllPillAlpha(elapsedMs, endMs, reduceMotion)
-
-    /** Кадров достаточно: после конца и провала пилюль ничего не движется. */
-    val lastFrameMs: Long get() = endMs + if (reduceMotion) 0 else Motion.WaterAllPillDipMs
+    fun pillAlpha(): Float =
+        if (switchAtMs < 0) 1f else waterAllPillAlpha(elapsedMs, switchAtMs, reduceMotion)
 
     /**
      * Содержимое слота. Офлайн-сообщение держится, пока журнал хранит этот полив ([unsavedIds] — живые

@@ -15,6 +15,8 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import io.ktor.client.engine.mock.MockRequestHandler
 import io.ktor.client.engine.mock.respond
@@ -28,6 +30,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlin.time.Clock
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
@@ -80,6 +85,9 @@ class WaterAllChoreographyTest {
     private inner class Server(dueCount: Int) {
         @Volatile var offline = false
         @Volatile var status = HttpStatusCode.OK
+        /** Пока не null, GET /api/plants ждёт его — refresh держит замок репозитория. */
+        @Volatile var holdGet: CompletableDeferred<Unit>? = null
+        val gets = AtomicInteger()
         @Volatile var plants: List<PlantDto> = (0 until dueCount).map { duePlant(it) } + listOf(calmPlant(1), calmPlant(2))
         val waterAll = CopyOnWriteArrayList<String>()
         val postponeAll = CopyOnWriteArrayList<String>()
@@ -87,7 +95,11 @@ class WaterAllChoreographyTest {
         val handler: MockRequestHandler = { request ->
             val path = request.url.encodedPath
             when {
-                request.method == HttpMethod.Get && path == "/api/plants" -> ok(plantsJson(plants))
+                request.method == HttpMethod.Get && path == "/api/plants" -> {
+                    gets.incrementAndGet()
+                    holdGet?.await()
+                    ok(plantsJson(plants))
+                }
                 request.method == HttpMethod.Post && path == "/api/plants/water-all" -> {
                     if (offline) throw IOException("airplane mode")
                     waterAll += path
@@ -392,6 +404,98 @@ class WaterAllChoreographyTest {
                 assertTrue(allTexts().none { it.contains("overdue") }, "«All» shows the watered plants healthy")
                 tapChip("Water")
                 repeat(10) { frame() }
+                waitFor { exists(hasText("No plants found")) }
+                assertEquals(1, server.waterAll.size)
+            }
+        }
+    }
+
+    /** Refresh держит замок репозитория: запись «Полить все» ждёт его, GET висит до [release]. */
+    private fun busyGate(server: Server, box: RepoHarness): () -> Unit {
+        val hold = CompletableDeferred<Unit>()
+        server.holdGet = hold
+        val before = server.gets.get()
+        val refresher = thread { runCatching { runBlocking { box.repo.refresh() } } }
+        waitReal { server.gets.get() > before }
+        return {
+            server.holdGet = null
+            hold.complete(Unit)
+            refresher.join(TIMEOUT)
+        }
+    }
+
+    @Test
+    fun a_busy_repository_delays_the_joint_switch_until_the_write() {
+        val n = 3
+        val server = Server(n)
+        open(server).use { box ->
+            runSkikoComposeUiTest {
+                show(box, LayoutMode.List)
+                openNeedsWater(n)
+                val release = busyGate(server, box)
+                val releaseAt = 800L
+                val samples = playAndCheck("busy", n, (0 until n).map(::dueName), untilMs = 2_000, expectSwitch = false) { t ->
+                    if (t == releaseAt) release()
+                    if (t > releaseAt && t < 1_800) Thread.sleep(5)
+                }
+                assertTrue(
+                    samples.filter { it.t <= releaseAt }.all { it.chipHasCount && it.dueSignals > 0 && it.healthySignals == 0 },
+                    "nothing switches while the write waits",
+                )
+                val chipSwitch = samples.first { !it.chipHasCount }.t
+                val dueSwitch = samples.first { it.dueSignals == 0 }.t
+                println("busy: released at $releaseAt ms, chip switched at $chipSwitch ms, statuses at $dueSwitch ms")
+                assertEquals(chipSwitch, dueSwitch, "chip and statuses switch in the same step")
+                assertTrue(
+                    samples.filter { it.t >= dueSwitch }.all { !it.chipHasCount && it.dueSignals == 0 && it.healthySignals > 0 },
+                    "stays switched",
+                )
+                waitReal { server.waterAll.size == 1 }
+                assertEquals(1, server.waterAll.size)
+            }
+        }
+    }
+
+    @Test
+    fun leaving_the_filter_while_the_request_waits_does_not_send_a_second_request() {
+        val n = 3
+        val server = Server(n)
+        open(server).use { box ->
+            runSkikoComposeUiTest {
+                show(box, LayoutMode.List)
+                openNeedsWater(n)
+                val release = busyGate(server, box)
+                tap(hasClickAction() and hasText("Water All"))
+                repeat(10) { frame() }
+                tap(hasClickAction() and hasText("All"))
+                repeat(10) { frame() }
+                tapChip("Water ($n)")
+                waitFor { exists(hasText("Water All")) }
+                tap(hasClickAction() and hasText("Water All"))
+                repeat(10) { frame() }
+                release()
+                waitFor { server.waterAll.size >= 1 && runBlocking { box.repo.pendingJournal() }.isEmpty() }
+                Thread.sleep(300)
+                repeat(30) { frame() }
+                assertEquals(1, server.waterAll.size, "one water-all request")
+                waitFor { exists(hasText("No plants found")) }
+            }
+        }
+    }
+
+    @Test
+    fun pull_to_refresh_releases_the_watered_rows() {
+        val n = 3
+        val server = Server(n)
+        open(server).use { box ->
+            runSkikoComposeUiTest {
+                show(box, LayoutMode.List)
+                openNeedsWater(n)
+                playAndCheck("refresh", n, (0 until n).map(::dueName))
+                waitReal { server.waterAll.size == 1 && runBlocking { box.repo.pendingJournal() }.isEmpty() }
+                repeat(10) { frame() }
+                assertTrue(exists(hasContentDescription("Open plant card Plant 00")), "rows stay before the refresh")
+                onAllNodes(hasTestTag("dashboard_plants"))[0].performTouchInput { swipeDown(startY = top + 10f, endY = bottom) }
                 waitFor { exists(hasText("No plants found")) }
                 assertEquals(1, server.waterAll.size)
             }

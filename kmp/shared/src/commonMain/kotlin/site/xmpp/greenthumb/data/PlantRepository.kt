@@ -96,6 +96,7 @@ public class PlantRepository(
      * the card does not turn into «Plant not found» when the replay lands (owner's smoke of 0.8.2).
      */
     private val renamedIds = MutableStateFlow<Map<String, String>>(emptyMap())
+    private val waterAllBusy = MutableStateFlow(false)
 
     /** The rename map above, for screens: collect it, then ask [liveId]. */
     public val renamedPlantIds: StateFlow<Map<String, String>> = renamedIds.asStateFlow()
@@ -264,7 +265,24 @@ public class PlantRepository(
      * [season] — тот же сезонный контекст, что у экрана: набор совпадает с
      * серверным `plantsDueForWatering`.
      */
-    public suspend fun waterAll(season: SeasonContext = SeasonContext.Off) {
+    public suspend fun waterAll(
+        season: SeasonContext = SeasonContext.Off,
+        onWritten: () -> Unit = {},
+    ) {
+        // Второй вызов, пока первый не закончился, — ничего: иначе после записи первого
+        // он увидел бы пустой набор и всё равно отправил бы POST.
+        if (!waterAllBusy.compareAndSet(expect = false, update = true)) return
+        try {
+            waterAllLocked(season, onWritten)
+        } finally {
+            waterAllBusy.value = false
+        }
+    }
+
+    /** Идёт [waterAll] (от вызова до ответа или ошибки), в том числе ожидание [gate]. */
+    public val waterAllInFlight: StateFlow<Boolean> get() = waterAllBusy
+
+    private suspend fun waterAllLocked(season: SeasonContext, onWritten: () -> Unit) {
         val today = clocks.todayString()
         val todayDate = clocks.today()
         gate.withLock {
@@ -273,6 +291,7 @@ public class PlantRepository(
                     WateringStatus.Healthy
             }
             if (due.isEmpty()) {
+                onWritten()
                 when (val older = drainAll()) {
                     is DrainStep.Held -> throw older.cause
                     else -> api.waterAll()
@@ -291,6 +310,7 @@ public class PlantRepository(
                 entry,
             )
             effectSink.tryEmit(PlantEffect.WaterAll(ids))
+            onWritten()
             when (val older = drainBefore(entry.id)) {
                 is DrainStep.Held -> throw older.cause
                 else -> {}

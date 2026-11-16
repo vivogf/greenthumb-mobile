@@ -459,6 +459,8 @@ public fun DashboardScreen(
     fun waterAll() {
         val current = waterAllRun
         if (current != null && (!current.finished || !current.requestDone)) return
+        // Запуск мог быть сброшен (фильтр, обновление, фон), а его запрос ещё идёт.
+        if (repo.waterAllInFlight.value) return
         if (dueCount == 0) return
         val visibleIds = filteredPlants.map { it.id }
         val dueIds = shownPlants
@@ -481,14 +483,14 @@ public fun DashboardScreen(
         // Кадры: отсчёт от первого кадра после нажатия, до конца провала пилюль.
         scope.launch {
             val startMs = withFrameMillis { it }
-            started.elapsedMs = 0L
-            while (started.elapsedMs < started.lastFrameMs) {
-                withFrameMillis { frameMs -> started.elapsedMs = frameMs - startMs }
+            var more = started.onFrame(0L)
+            while (more && waterAllRun === started) {
+                more = withFrameMillis { frameMs -> started.onFrame(frameMs - startMs) }
             }
         }
         scope.launch {
             try {
-                withContext(NonCancellable) { repo.waterAll(season) }
+                withContext(NonCancellable) { repo.waterAll(season, onWritten = { started.written = true }) }
                 started.offline = false
                 started.requestDone = true
             } catch (cancellation: CancellationException) {
