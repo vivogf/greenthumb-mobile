@@ -77,6 +77,8 @@ class WaterAllTimingTest {
         r.failed = true
         r.onFrame(r.endMs + 500)
         assertTrue(!r.finished, "the snapshot stays until the rollback is visible")
+        assertEquals(0f, r.checkProgress("d0"), "no check is drawn for a refused run")
+        assertEquals(BulkSlotContent.Buttons, r.slotContent(emptySet()), "the buttons come back at once")
     }
 
     @Test

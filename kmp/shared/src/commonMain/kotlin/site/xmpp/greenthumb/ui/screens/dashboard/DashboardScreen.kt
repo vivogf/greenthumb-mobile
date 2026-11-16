@@ -39,6 +39,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -314,6 +315,11 @@ public fun DashboardScreen(
     val frozen = run != null && !run.finished
     val shownPlants = if (run != null && frozen) run.snapshot else plants
     val shownUnsavedIds = if (run != null && frozen) run.unsavedSnapshot else unsavedIds
+    // Отказ сервера на досылке офлайн-полива откатил растения: часы и галочки запуска стали бы ложью,
+    // экран возвращается к обычным строкам и кнопкам.
+    if (run != null && waterAllReplayRefused(run, plants, unsavedIds, today, season)) {
+        SideEffect { if (waterAllRun === run) waterAllRun = null }
+    }
     val hasPlants = shownPlants.isNotEmpty()
     val dueCount = needsWaterCount(shownPlants, today, season)
     val filteredPlants = filterAndSortPlants(shownPlants, searchQuery, filter, today, season)

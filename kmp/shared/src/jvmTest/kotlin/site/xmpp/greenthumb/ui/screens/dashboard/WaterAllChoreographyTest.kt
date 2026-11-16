@@ -582,12 +582,18 @@ class WaterAllChoreographyTest {
         onAllNodes(hasContentDescription("Open plant card ", substring = true)).fetchSemanticsNodes()
             .count { it.boundsInRoot.height > 0f }
 
-    private fun offlineScenario(locale: String, message: String, mark: String) {
+    private fun offlineScenario(
+        locale: String,
+        message: String,
+        mark: String,
+        mode: LayoutMode = LayoutMode.List,
+        replayRefused: Boolean = false,
+    ) {
         val n = 3
         val server = Server(n).apply { offline = true }
         open(server).use { box ->
             runSkikoComposeUiTest {
-                val screen = show(box, LayoutMode.List, locale = locale)
+                val screen = show(box, mode, locale = locale)
                 val chip = if (locale == "ru") "Полить ($n)" else "Water ($n)"
                 val waterAll = if (locale == "ru") "Полить все" else "Water All"
                 waitFor { exists(hasText(chip)) }
@@ -597,9 +603,11 @@ class WaterAllChoreographyTest {
                 screen.connectivity.setOnline(false)
                 repeat(5) { frame() }
                 val openPrefix = if (locale == "ru") "Открыть карточку растения " else "Open plant card "
-                fun rowBounds(): Map<String, Rect> = (0 until n).associate { i ->
-                    dueName(i) to onAllNodes(hasContentDescription(openPrefix + dueName(i))).fetchSemanticsNodes().first().boundsInRoot
-                }
+                // Карточки ниже экрана не составлены: сравниваются только видимые.
+                fun rowBounds(): Map<String, Rect> = (0 until n).mapNotNull { i ->
+                    onAllNodes(hasContentDescription(openPrefix + dueName(i))).fetchSemanticsNodes().firstOrNull()
+                        ?.let { dueName(i) to it.boundsInRoot }
+                }.toMap()
                 val before = rowBounds()
                 tap(hasClickAction() and hasText(waterAll))
                 var t = 0L
@@ -617,14 +625,14 @@ class WaterAllChoreographyTest {
                 assertTrue(messageAt != null && messageAt <= 200, "offline message within 200 ms (at $messageAt)")
                 // В конце — «не сохранено» в строке пилюли, высота строк та же.
                 val marks = onAllNodes(hasText(mark), useUnmergedTree = true).fetchSemanticsNodes()
-                assertEquals(n, marks.size, "every watered row carries the unsaved mark")
+                assertEquals(before.size, marks.size, "every visible watered row carries the unsaved mark")
                 val pills = onAllNodes(
                     SemanticsMatcher("healthy pill") { node ->
                         node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.contains("days left") || it.text.contains("Осталось") } == true
                     },
                     useUnmergedTree = true,
                 ).fetchSemanticsNodes()
-                assertEquals(n, pills.size)
+                assertEquals(before.size, pills.size)
                 for (m in marks) {
                     val sameLine = pills.any { p -> abs(p.boundsInRoot.center.y - m.boundsInRoot.center.y) < p.boundsInRoot.height }
                     assertTrue(sameLine, "the unsaved mark sits on the pill line")
@@ -633,10 +641,24 @@ class WaterAllChoreographyTest {
 
                 // Сеть вернулась: одна досылка, метки уходят.
                 server.offline = false
+                if (replayRefused) server.status = HttpStatusCode.InternalServerError
                 screen.connectivity.setOnline(true)
                 waitFor { server.waterAll.size == 1 && !exists(hasText(mark)) }
                 repeat(30) { frame() }
                 assertEquals(1, server.waterAll.size, "exactly one replay")
+                if (replayRefused) {
+                    val texts = allTexts()
+                    assertTrue(texts.none { it == "Watered!" || it.contains("plants watered") }, "no success after a refused replay: $texts")
+                    assertEquals(before.size, texts.count { it.contains("overdue") }, "visible rows are due again")
+                    // Обычная кнопка полива (нажимаемая) вместо галочки запуска.
+                    val waterButtons = onAllNodes(
+                        hasClickAction() and hasContentDescription("Water plant ", substring = true),
+                        useUnmergedTree = true,
+                    ).fetchSemanticsNodes()
+                    assertEquals(before.size, waterButtons.size, "rows offer their own water button again")
+                    assertTrue(texts.none { it == message }, "the offline promise is gone after the refusal")
+                    assertTrue(texts.any { it == "Water ($n)" }, "the chip count is back")
+                }
             }
         }
     }
@@ -647,6 +669,16 @@ class WaterAllChoreographyTest {
             "en",
             "No connection. The watering is saved on the phone and will be sent when the network is back.",
             "not saved yet",
+        )
+    }
+
+    @Test
+    fun a_refused_replay_after_an_offline_run_claims_no_success() {
+        offlineScenario(
+            "en",
+            "No connection. The watering is saved on the phone and will be sent when the network is back.",
+            "not saved yet",
+            replayRefused = true,
         )
     }
 

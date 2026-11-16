@@ -66,6 +66,25 @@ internal fun waterAllRollbackVisible(
     }
 }
 
+/**
+ * Досылка офлайн-полива получила отказ сервера: журнал пуст ([unsavedIds] без растений запуска), а
+ * хоть одно растение запуска снова требует полива. Тогда запуск больше ничего не утверждает.
+ */
+internal fun waterAllReplayRefused(
+    run: WaterAllRun,
+    plants: List<PlantDto>,
+    unsavedIds: Set<String>,
+    today: LocalDate,
+    season: SeasonContext,
+): Boolean {
+    if (!run.offline || !run.finished || run.allDueIds.any { it in unsavedIds }) return false
+    return plants.any { plant ->
+        plant.id in run.allDueIds &&
+            wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season, plant.snoozedUntil) !=
+            WateringStatus.Healthy
+    }
+}
+
 /** Что показывает слот кнопок массовых действий. */
 internal enum class BulkSlotContent { Buttons, Pending, Success, Offline, Empty }
 
@@ -135,7 +154,7 @@ internal class WaterAllRun(
     private val staggerIndex: Map<String, Int> = visibleDueIds.withIndex().associate { it.value to it.index }
 
     fun checkProgress(plantId: String): Float =
-        waterAllCheckProgress(elapsedMs, staggerIndex[plantId] ?: 0, reduceMotion)
+        if (failed) 0f else waterAllCheckProgress(elapsedMs, staggerIndex[plantId] ?: 0, reduceMotion)
 
     /**
      * Часы вместо галочки: полив строки лежит в журнале телефона. До конца хореографии — по
@@ -152,6 +171,7 @@ internal class WaterAllRun(
      * метки «не сохранено»); после досылки слот пустеет. «N полито» — только после конца и ответа сервера.
      */
     fun slotContent(unsavedIds: Set<String>): BulkSlotContent = when {
+        failed -> BulkSlotContent.Buttons
         offline -> if (!finished || allDueIds.any { it in unsavedIds }) BulkSlotContent.Offline else BulkSlotContent.Empty
         !finished || !requestDone -> BulkSlotContent.Pending
         !successOver -> BulkSlotContent.Success
