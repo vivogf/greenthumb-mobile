@@ -1,20 +1,29 @@
 #!/bin/bash
 # VAL-AI-013: dumps the accessibility tree of the screen on <UDID> (axe describe-ui) to <OUT>/<NAME>.json and fails
-# when any label, value or title mentions a camera ("camera", "Take a new one", «камер», «Сним», any case). The
-# feature name "Smart camera" / «Умная камера» (smartcam_title and its entry points) is the product name and exempt.
+# when any label, value or title holds a forbidden camera word of VAL-AI-013: "camera", "Take a new one", «камер»,
+# «Снимите» (any case). Only these words count: AI result text such as «на снимке» is fine. The feature name
+# "Smart camera" / «Умная камера» (smartcam_title and its entry points) is the product name and exempt.
 # Also prints the label of smartcam_close when the screen has it.
 # Usage: smartcam-wording-ax.sh <UDID> <OUT dir> <NAME>
+#        smartcam-wording-ax.sh --check-file <describe-ui JSON> <NAME>   (no simulator; used by the selftest)
+# Selftest: smartcam-wording-ax-selftest.sh
 set -euo pipefail
-UDID=${1:?UDID}
-OUT=${2:?out dir}
-NAME=${3:?name}
-mkdir -p "$OUT"
-axe describe-ui --udid "$UDID" > "$OUT/$NAME.json"
-python3 - "$OUT/$NAME.json" "$NAME" <<'PY'
+if [ "${1:-}" = "--check-file" ]; then
+  JSON=${2:?describe-ui JSON}
+  NAME=${3:?name}
+else
+  UDID=${1:?UDID}
+  OUT=${2:?out dir}
+  NAME=${3:?name}
+  mkdir -p "$OUT"
+  JSON="$OUT/$NAME.json"
+  axe describe-ui --udid "$UDID" > "$JSON"
+fi
+python3 - "$JSON" "$NAME" <<'PY'
 import json, re, sys
 tree = json.load(open(sys.argv[1]))
 name = sys.argv[2]
-words = re.compile(r"camera|take a new one|камер|сним", re.IGNORECASE)
+words = re.compile(r"camera|take a new one|камер|снимите", re.IGNORECASE)
 exempt = {"smart camera", "умная камера"}
 hits, close, count = [], [], 0
 def walk(node):

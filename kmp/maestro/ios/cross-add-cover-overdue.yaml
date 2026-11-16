@@ -1,0 +1,54 @@
+# VAL-CROSS-001: Add Plant with a gallery cover as an overdue plant. Continues photo-add-open.yaml
+# (ACTION=gallery) after `photo-pick.sh <UDID> pick`; no relaunch. Parameters (-e):
+#   NAME   plant name (Latin)
+#   DAY    the day cell label in the picker, older than the watering interval (7 days, ×1.5 in winter with
+#          Seasonal watering on Auto), e.g. "Tuesday, October 27, 2026" (macOS: date -v-20d '+%A, %B %-d, %Y')
+#   SHORT  the same day as the form shows it, e.g. "10/27/2026" (date -v-20d '+%m/%d/%Y')
+#   PREV   yes when DAY is in the previous month, else no
+appId: com.greenthumbplantcare.debug
+name: iOS cross — add ${NAME} with a cover, overdue
+---
+- extendedWaitUntil:
+    visible:
+      id: "addPlant_identify"
+    timeout: 15000
+- assertNotVisible: "Add photo"
+- tapOn:
+    id: "addPlant_lastWateredSummary"
+- extendedWaitUntil:
+    visible: "Maximum .*"
+    timeout: 10000
+- runFlow:
+    when:
+      true: ${PREV == 'yes'}
+    commands:
+      - tapOn: "Change to previous month"
+      - waitForAnimationToEnd
+- tapOn: ${DAY}
+- tapOn: "Done"
+- extendedWaitUntil:
+    notVisible: "Maximum .*"
+    timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: "addPlant_lastWateredSummary"
+    direction: UP
+- assertVisible:
+    id: "addPlant_lastWateredSummary"
+    text: ".*${SHORT}.*"
+- tapOn: "e.g., Monstera Deliciosa"
+- inputText: ${NAME}
+- pressKey: Enter
+- waitForAnimationToEnd
+- tapOn:
+    id: "addPlant_submit"
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 40000
+- scrollUntilVisible:
+    element:
+      text: ".*${NAME}.*"
+    direction: DOWN
+    timeout: 40000
+- waitForAnimationToEnd
+- takeScreenshot: cross-dashboard-with-photo

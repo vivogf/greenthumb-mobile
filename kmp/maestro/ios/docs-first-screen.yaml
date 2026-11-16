@@ -1,0 +1,9 @@
+# VAL-DOCS-002: after the README "generate → build → install → launch" commands the Debug app shows its first
+# screen (Welcome, or the Login choice when the intro was seen). No launchApp: run right after `simctl launch`.
+appId: com.greenthumbplantcare.debug
+name: iOS docs — first screen after launch
+---
+- extendedWaitUntil:
+    visible: "Your plants, organized|I Have a Key"
+    timeout: 30000
+- takeScreenshot: docs-after-launch
