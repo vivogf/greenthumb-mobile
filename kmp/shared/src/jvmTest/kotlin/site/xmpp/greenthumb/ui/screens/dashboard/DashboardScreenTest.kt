@@ -240,6 +240,10 @@ class DashboardScreenTest {
         var waterAllCount = 0
         var postponeAllCount = 0
 
+        /** Days since the fixture's Fern and Monstera were watered; a test moves them to edit the server row. */
+        @Volatile var fernWateredAgo = 10L
+        @Volatile var monsteraWateredAgo = 1L
+
         /** Пока флаг стоит, POST /api/plants/postpone-all отвечает 500. */
         @Volatile var failPostponeAll = false
         val bulkRequests = mutableListOf<String>()
@@ -282,9 +286,9 @@ class DashboardScreenTest {
                     """"photo_url":"","water_frequency_days":7,"last_watered_date":"$lastWatered",""" +
                     """"notes":"","created_at":"2026-09-01T10:00:00.000Z"}"""
             return "[" + listOf(
-                plant("fern", "Fern", "Living Room", daysAgo(10)), // −3 дня → overdue
+                plant("fern", "Fern", "Living Room", daysAgo(fernWateredAgo)), // −3 дня → overdue
                 plant("basil", "Basil", "Kitchen", daysAgo(7)), // 0 → water today
-                plant("monstera", "Monstera", "Balcony", daysAgo(1)), // +6 → healthy
+                plant("monstera", "Monstera", "Balcony", daysAgo(monsteraWateredAgo)), // +6 → healthy
             ).joinToString(separator = ",") + "]"
         }
 
@@ -569,6 +573,36 @@ class DashboardScreenTest {
             // у Fern больше нет.
             waitUntilAtLeastOneExists(hasText("7 days left"), TIMEOUT)
             waitUntilDoesNotExist(hasContentDescription("Water plant Fern"), TIMEOUT)
+
+            runOnIdle { graph.close() }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Правка на сервере без смены класса статуса: открытый список обновляет пилюлю
+    // ------------------------------------------------------------------
+
+    @Test
+    fun server_edit_within_the_same_status_class_updates_the_open_cards_pills() {
+        val graph = newHarness()
+        presetEnglishSignedOut()
+        runDesktopComposeUiTest {
+            setContent { App(graph.session, graph.connectivity, graph.opener, graph.settings, graph.push) }
+            openDashboard()
+            waitUntilAtLeastOneExists(hasSubText("3 days overdue"), TIMEOUT)
+            waitUntilAtLeastOneExists(hasText("6 days left"), TIMEOUT)
+
+            // overdue → overdue and healthy → healthy: same keys, same classes, new day counts.
+            graph.server.fernWateredAgo = 14
+            graph.server.monsteraWateredAgo = 3
+            val before = graph.server.getCount
+            pullDownOnce()
+            assertOneRefresh(before)
+
+            waitUntilAtLeastOneExists(hasSubText("7 days overdue"), TIMEOUT)
+            waitUntilAtLeastOneExists(hasText("4 days left"), TIMEOUT)
+            waitUntilDoesNotExist(hasSubText("3 days overdue"), TIMEOUT)
+            waitUntilDoesNotExist(hasText("6 days left"), TIMEOUT)
 
             runOnIdle { graph.close() }
         }
