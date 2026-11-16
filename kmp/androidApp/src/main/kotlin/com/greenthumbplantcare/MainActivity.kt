@@ -50,9 +50,9 @@ class MainActivity : ComponentActivity() {
         connectivity = Connectivity(applicationContext)
         // Выбранная локаль приложения — в доставленную конфигурацию ДО dispatch
         // в Compose (M6b VAL-I18N-007): onConfigurationChanged переприменяет её
-        // на каждой доставке, Compose-проход конфигурацию не мутирует. Первый
-        // вызов до чтения DataStore — no-op (выбор ещё null; при settle
-        // provides() зафиксирует выбор — AppLocale.remember).
+        // на каждой доставке, Compose-проход конфигурацию не мутирует. До чтения
+        // DataStore выбор ещё null, и вызов вписывает системные локали; при
+        // settle provides() зафиксирует выбор — AppLocale.remember.
         AppLocale.applyToConfiguration(resources.configuration)
         // Deep-link пуша (Stage 9 п.7): plant_id читается при ХОЛОДНОМ старте
         // (тап по FCM-пуши убитого приложения — система кладёт data в extras

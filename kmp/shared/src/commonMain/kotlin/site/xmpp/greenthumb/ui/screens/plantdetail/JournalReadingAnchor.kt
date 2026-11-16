@@ -18,7 +18,9 @@ import kotlin.math.abs
  *
  * Поправка работает, только когда страница прокручена внутрь журнала (верх карточки журнала выше верха экрана)
  * и поле заметки не в фокусе ([enabled]). У страницы, не дошедшей до журнала, карточка полива остаётся на виду,
- * а новая строка просто появляется; поле заметки в фокусе само ставит страницу (onComposerLift).
+ * а новая строка просто появляется; поле заметки в фокусе само ставит страницу (onComposerLift). Заметку, которую
+ * пользователь только что сохранил, якорь не компенсирует ([awaitOwn]): фокус с поля снимается раньше, чем строка
+ * приходит из базы, и иначе новая заметка ушла бы за верх экрана вместе с полем.
  */
 internal class JournalReadingAnchor(private val scroll: ScrollState) {
     var enabled: Boolean = true
@@ -28,6 +30,8 @@ internal class JournalReadingAnchor(private val scroll: ScrollState) {
     private val tops = HashMap<String, Float>()
     private var anchorId: String? = null
     private var anchorTop = 0f
+    private var anchorScroll = 0
+    private var ownId: String? = null
 
     /** Ставится сразу после verticalScroll: содержимое страницы, от которого меряются строки. */
     val content: Modifier = Modifier.onGloballyPositioned { page = it }
@@ -48,6 +52,23 @@ internal class JournalReadingAnchor(private val scroll: ScrollState) {
         val first = tops.entries.filter { it.value >= visibleTop }.minByOrNull { it.value }
         anchorId = first?.key
         anchorTop = first?.value ?: 0f
+        anchorScroll = scroll.value
+    }
+
+    /** Сохранённая пользователем заметка [id] становится якорем, как только появится; до этого поправки нет. */
+    fun awaitOwn(id: String) {
+        val top = tops[id]
+        if (top == null) {
+            ownId = id
+        } else {
+            anchorOn(id, top)
+        }
+    }
+
+    private fun anchorOn(id: String, top: Float) {
+        anchorId = id
+        anchorTop = top
+        anchorScroll = scroll.value
     }
 
     private fun topOf(coordinates: LayoutCoordinates): Float? {
@@ -59,15 +80,23 @@ internal class JournalReadingAnchor(private val scroll: ScrollState) {
     private fun placed(id: String, coordinates: LayoutCoordinates) {
         val top = topOf(coordinates) ?: return
         tops[id] = top
+        if (id == ownId) {
+            ownId = null
+            anchorOn(id, top)
+            return
+        }
         if (anchorId == null) pick()
         if (id != anchorId) return
         val moved = top - anchorTop
         anchorTop = top
-        if (abs(moved) >= 0.5f && reading()) scroll.dispatchRawDelta(moved)
+        // Часть сдвига уже могла сделать сама раскладка: у конца страницы укоротившееся содержимое прижимает прокрутку.
+        val delta = if (abs(moved) < 0.5f) 0f else moved - (scroll.value - anchorScroll)
+        if (abs(delta) >= 0.5f && reading()) scroll.dispatchRawDelta(delta)
+        anchorScroll = scroll.value
     }
 
     private fun reading(): Boolean {
-        if (!enabled) return false
+        if (!enabled || ownId != null) return false
         val sectionTop = card?.let(::topOf) ?: return false
         return sectionTop < scroll.value
     }

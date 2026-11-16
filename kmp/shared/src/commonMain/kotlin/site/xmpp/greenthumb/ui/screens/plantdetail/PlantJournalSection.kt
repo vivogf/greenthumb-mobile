@@ -239,7 +239,8 @@ internal fun PlantJournalSection(
         val text = draft
         scope.launch {
             try {
-                journal.addNote(plantId, text)
+                val created = journal.addNote(plantId, text)
+                readingAnchor?.awaitOwn(created.id)
                 message = null
                 // The note is in the list now. Empty the field and close the keyboard only while the draft still
                 // holds the saved text: what was typed during the request is a new note, and it keeps the bar up.

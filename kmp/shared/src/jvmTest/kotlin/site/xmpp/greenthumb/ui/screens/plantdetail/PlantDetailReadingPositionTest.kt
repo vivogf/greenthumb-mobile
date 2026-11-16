@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import io.ktor.client.engine.mock.MockRequestHandler
 import io.ktor.client.engine.mock.respond
@@ -59,7 +60,7 @@ class PlantDetailReadingPositionTest {
     private val today = Clock.System.todayIn(zone)
     private val todayText = today.toString()
 
-    private inner class Server {
+    private inner class Server(notes: Int = 8) {
         var plants: List<PlantDto> = listOf(plant("live", today.minus(10, DateTimeUnit.DAY).toString(), name = "Live"))
         val events = CopyOnWriteArrayList<String>()
         val patches = CopyOnWriteArrayList<String>()
@@ -71,7 +72,7 @@ class PlantDetailReadingPositionTest {
                 """"created_at":"${todayText}T${hour.toString().padStart(2, '0')}:00:00.000000Z"}"""
 
         init {
-            for (n in 1..8) events += event("n$n", "note", hour = n, note = "Journal note number $n")
+            for (n in 1..notes) events += event("n$n", "note", hour = n, note = "Journal note number $n")
         }
 
         val handler: MockRequestHandler = { request ->
@@ -79,6 +80,11 @@ class PlantDetailReadingPositionTest {
             when {
                 request.method == HttpMethod.Get && path.endsWith("/events") ->
                     ok("""{"events":[${events.reversed().joinToString(",")}],"nextCursor":null}""")
+                request.method == HttpMethod.Post && path.endsWith("/events") -> {
+                    val created = event("own", "note", hour = 23, note = "Fresh note")
+                    events += created
+                    respond(created, HttpStatusCode.Created, JSON_HEADERS)
+                }
                 request.method == HttpMethod.Get && path.endsWith("/photos") -> ok("""{"photos":[]}""")
                 request.method == HttpMethod.Get && path == "/api/plants" -> ok(plantsJson(plants))
                 request.method == HttpMethod.Patch && path == "/api/plants/live" -> {
@@ -250,6 +256,52 @@ class PlantDetailReadingPositionTest {
 
                 assertTrue(onScreen(waterButton) && onScreen(dueLine), "the water card stays on screen")
                 assertEquals(cardTop, top(waterButton), "the page stays at its top")
+            }
+        }
+    }
+
+    @Test
+    fun a_saved_note_in_a_long_journal_appears_under_the_field_on_screen() {
+        val server = Server(notes = 20)
+        open(server).use { box ->
+            runSkikoComposeUiTest(size = Size(420f, 900f)) {
+                show(box)
+                waitFor("journal rows") { exists(row("n20")) && exists(row("n1")) }
+                val input = hasTestTag("journal_noteInput")
+                onNode(input).performSemanticsAction(SemanticsActions.RequestFocus)
+                settle()
+                onNode(input).performTextInput("Fresh note")
+                settle()
+                onNode(hasTestTag("journal_addNote")).performSemanticsAction(SemanticsActions.OnClick)
+                waitFor("saved note row") { exists(row("own")) }
+                settle()
+
+                val page = onNode(scrollPage).fetchSemanticsNode().boundsInRoot
+                assertTrue(onScreen(row("own")), "the saved note is on screen: page $page, row ${onNode(row("own")).fetchSemanticsNode().boundsInRoot}")
+                assertTrue(top(row("own")) - page.top < page.height / 2, "the saved note stays near the top where the field was")
+            }
+        }
+    }
+
+    @Test
+    fun a_row_removed_above_the_screen_at_the_page_end_does_not_move_the_rows_on_screen() {
+        val server = Server(notes = 20)
+        open(server).use { box ->
+            runSkikoComposeUiTest(size = Size(420f, 900f)) {
+                show(box)
+                waitFor("journal rows") { exists(row("n20")) && exists(row("n1")) }
+                waitFor("page end") { onScreen(row("n1")) || false.also { scrollPageBy(100_000f) } }
+                settle()
+                assertTrue(!onScreen(row("n19")), "the removed row is above the screen")
+                val before = top(row("n1"))
+
+                server.events.removeIf { it.contains("\"id\":\"n19\"") }
+                outside("journal refresh") { box.repo.journal.refresh("live") }
+                waitFor("row removed") { !exists(row("n19")) }
+                settle()
+
+                val shift = top(row("n1")) - before
+                assertTrue(abs(shift) <= 1f, "the last row moved by $shift px")
             }
         }
     }
