@@ -268,19 +268,20 @@ public class PlantRepository(
     public suspend fun waterAll(
         season: SeasonContext = SeasonContext.Off,
         onWritten: () -> Unit = {},
-    ) {
-        // Второй вызов, пока первый не закончился, — ничего: иначе после записи первого
+    ): Boolean {
+        // Второй вызов, пока первый не закончился, — ничего (false): иначе после записи первого
         // он увидел бы пустой набор и всё равно отправил бы POST.
-        if (!waterAllBusy.compareAndSet(expect = false, update = true)) return
+        if (!waterAllBusy.compareAndSet(expect = false, update = true)) return false
         try {
             waterAllLocked(season, onWritten)
         } finally {
             waterAllBusy.value = false
         }
+        return true
     }
 
     /** Идёт [waterAll] (от вызова до ответа или ошибки), в том числе ожидание [gate]. */
-    public val waterAllInFlight: StateFlow<Boolean> get() = waterAllBusy
+    public val waterAllInFlight: StateFlow<Boolean> = waterAllBusy.asStateFlow()
 
     private suspend fun waterAllLocked(season: SeasonContext, onWritten: () -> Unit) {
         val today = clocks.todayString()

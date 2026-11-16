@@ -290,6 +290,7 @@ public fun DashboardScreen(
     var waterAllRun by remember { mutableStateOf<WaterAllRun?>(null) }
     val reduceMotion = LocalReduceMotion.current
     val resumed by foreground.isResumed.collectAsState()
+    val waterAllBusy by repo.waterAllInFlight.collectAsState()
     var errorDialogMessage by remember { mutableStateOf<String?>(null) }
     val postponeAllNetworkText = stringResource(Res.string.dashboard_postponeAllNetworkRequired)
 
@@ -490,7 +491,12 @@ public fun DashboardScreen(
         }
         scope.launch {
             try {
-                withContext(NonCancellable) { repo.waterAll(season, onWritten = { started.written = true }) }
+                val ran = withContext(NonCancellable) { repo.waterAll(season, onWritten = { started.written = true }) }
+                if (!ran) {
+                    // Репозиторий ещё занят прошлым «Полить все»: этот запуск ничего не пишет.
+                    if (waterAllRun === started) waterAllRun = null
+                    return@launch
+                }
                 started.offline = false
                 started.requestDone = true
             } catch (cancellation: CancellationException) {
@@ -779,6 +785,8 @@ public fun DashboardScreen(
                             content = content,
                             dueCount = run?.dueCount ?: dueCount,
                             postponeEnabled = !postponePending,
+                            // Запрос прошлого запуска ещё идёт (запуск сброшен уходом с фильтра).
+                            waterAllEnabled = !waterAllBusy,
                             onWaterAll = { waterAll() },
                             onPostponeAll = { postponeAll() },
                         )
@@ -1005,6 +1013,7 @@ private fun BulkActionSlot(
     content: BulkSlotContent,
     dueCount: Int,
     postponeEnabled: Boolean,
+    waterAllEnabled: Boolean,
     onWaterAll: () -> Unit,
     onPostponeAll: () -> Unit,
 ) {
@@ -1050,7 +1059,7 @@ private fun BulkActionSlot(
                     icon = { GtWaterDropMark(tint = it, modifier = Modifier.size(Spacing.md + Spacing.xxs)) },
                     container = scheme.primary,
                     contentColor = scheme.onPrimary,
-                    enabled = buttonsShown,
+                    enabled = buttonsShown && waterAllEnabled,
                     modifier = Modifier.weight(1f),
                     onClick = onWaterAll,
                 )

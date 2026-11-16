@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -471,7 +472,8 @@ class WaterAllChoreographyTest {
                 repeat(10) { frame() }
                 tapChip("Water ($n)")
                 waitFor { exists(hasText("Water All")) }
-                tap(hasClickAction() and hasText("Water All"))
+                onAllNodes(hasClickAction() and hasText("Water All"))[0].assertIsNotEnabled()
+                runCatching { tap(hasClickAction() and hasText("Water All")) }
                 repeat(10) { frame() }
                 release()
                 waitFor { server.waterAll.size >= 1 && runBlocking { box.repo.pendingJournal() }.isEmpty() }
