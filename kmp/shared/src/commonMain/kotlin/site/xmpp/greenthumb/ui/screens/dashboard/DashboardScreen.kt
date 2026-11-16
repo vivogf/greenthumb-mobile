@@ -62,6 +62,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -1764,15 +1766,20 @@ private fun PlantGridCell(
 private fun bulkPillModifier(bulk: WaterAllRun?): Modifier =
     if (bulk == null) Modifier else Modifier.graphicsLayer { alpha = bulk.pillAlpha() }
 
-/** Метка «не сохранено» в одну строку с пилюлей: не добавляет строке высоты. */
+/**
+ * Метка «не сохранено» в одну строку с пилюлей: не добавляет строке высоты. Длинный перевод
+ * (ru «не сохранено» в узкой строке списка) не обрезается многоточием, а чуть уменьшает шрифт;
+ * многоточие остаётся только запасным случаем для крупного системного шрифта.
+ */
 @Composable
 private fun UnsavedMark(color: Color, modifier: Modifier = Modifier) {
-    Text(
+    val style = MaterialTheme.typography.labelSmall
+    BasicText(
         text = stringResource(Res.string.dashboard_unsaved),
-        style = MaterialTheme.typography.labelSmall,
-        color = color,
+        style = style.copy(color = color),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
+        autoSize = TextAutoSize.StepBased(minFontSize = style.fontSize * 0.75f, maxFontSize = style.fontSize),
         modifier = modifier,
     )
 }
