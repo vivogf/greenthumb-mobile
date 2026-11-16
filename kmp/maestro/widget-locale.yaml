@@ -1,0 +1,252 @@
+# App language after widget actions (VAL-WIDGET-010), emulator elt_test with the widget placed (widget.yaml).
+# The widget routes its clicks through an in-process trampoline activity; the app language must survive it.
+#
+# Run with maestro test -e STEP=<step> -e APP=ru|en [-e PLANT=<name>] widget-locale.yaml
+#   STEP=lang            open Profile and choose APP as the app language, then go back to the plant list.
+#   STEP=case-detail     open PLANT's detail, Home, tap PLANT's widget water button, return warm, check the
+#                        detail labels are in APP only (and watered today).
+#   STEP=case-dashboard  plant list open, Home, tap PLANT's widget water button, return warm, check the list.
+#   STEP=case-row        Home, tap PLANT's widget row, check that the detail opens in APP only.
+#   STEP=check-detail / check-dashboard  only the checks.
+# "Return warm" = launchApp without stopping the app: compare `adb shell pidof com.greenthumbplantcare.debug`
+# before and after the run; the pid must stay the same.
+# PLANT must be due and have a past last_watered_date (backdate it on staging first, library/user-testing.md).
+appId: com.greenthumbplantcare.debug
+name: GreenThumb app language after widget actions
+---
+- runFlow:
+    when:
+      true: ${STEP == 'lang'}
+    commands:
+      - launchApp:
+          stopApp: false
+      - extendedWaitUntil:
+          visible: "Мои растения|My Plants|Последний полив: .*|Last watered: .*|Журнал|Journal"
+          timeout: 10000
+          optional: true
+      - runFlow:
+          when:
+            notVisible: "Мои растения|My Plants"
+          commands:
+            - back
+      - extendedWaitUntil:
+          visible: "Мои растения|My Plants"
+          timeout: 20000
+      - tapOn: "Профиль|Profile"
+      - scrollUntilVisible:
+          element:
+            text: "Язык|Language"
+          direction: DOWN
+          centerElement: true
+      - tapOn: "Язык|Language"
+      - extendedWaitUntil:
+          visible: "Выберите язык|Choose Language"
+          timeout: 10000
+      - runFlow:
+          when:
+            true: ${APP == 'ru'}
+          commands:
+            - tapOn: "Русский"
+            - extendedWaitUntil:
+                visible: "Язык"
+                timeout: 10000
+      - runFlow:
+          when:
+            true: ${APP == 'en'}
+          commands:
+            - tapOn: "English"
+            - extendedWaitUntil:
+                visible: "Language"
+                timeout: 10000
+      - tapOn: "Растения|Plants"
+      - extendedWaitUntil:
+          visible: "Мои растения|My Plants"
+          timeout: 10000
+
+# Open PLANT's detail from the plant list.
+- runFlow:
+    when:
+      true: ${STEP == 'case-detail'}
+    commands:
+      - launchApp:
+          stopApp: false
+      # A detail left open by an earlier step (maybe scrolled to the journal): go back to the plant list.
+      # Wait for the app to draw first, or the check below would send Back to an empty window.
+      - extendedWaitUntil:
+          visible: "Мои растения|My Plants|Последний полив: .*|Last watered: .*|Журнал|Journal"
+          timeout: 10000
+          optional: true
+      - runFlow:
+          when:
+            notVisible: "Мои растения|My Plants"
+          commands:
+            - back
+      - extendedWaitUntil:
+          visible: "Мои растения|My Plants"
+          timeout: 20000
+      - tapOn: ${PLANT}
+      - extendedWaitUntil:
+          visible: "Последний полив: .*|Last watered: .*"
+          timeout: 10000
+      - takeScreenshot: "detail-before"
+
+- runFlow:
+    when:
+      true: ${STEP == 'case-dashboard'}
+    commands:
+      - launchApp:
+          stopApp: false
+      # A detail left open by an earlier step (maybe scrolled to the journal): go back to the plant list.
+      # Wait for the app to draw first, or the check below would send Back to an empty window.
+      - extendedWaitUntil:
+          visible: "Мои растения|My Plants|Последний полив: .*|Last watered: .*|Журнал|Journal"
+          timeout: 10000
+          optional: true
+      - runFlow:
+          when:
+            notVisible: "Мои растения|My Plants"
+          commands:
+            - back
+      - extendedWaitUntil:
+          visible: "Мои растения|My Plants"
+          timeout: 20000
+      - takeScreenshot: "dashboard-before"
+
+# Widget water button of PLANT; the row leaves the widget once the watering is saved.
+- runFlow:
+    when:
+      true: ${STEP == 'case-detail' || STEP == 'case-dashboard'}
+    commands:
+      - pressKey: Home
+      - extendedWaitUntil:
+          visible: "Отметить полив: ${PLANT}|Mark ${PLANT} as watered"
+          timeout: 10000
+      - tapOn: "Отметить полив: ${PLANT}|Mark ${PLANT} as watered"
+      - extendedWaitUntil:
+          notVisible: "Отметить полив: ${PLANT}|Mark ${PLANT} as watered"
+          timeout: 15000
+      - launchApp:
+          stopApp: false
+
+# Widget row of PLANT (not the button): opens its detail.
+- runFlow:
+    when:
+      true: ${STEP == 'case-row'}
+    commands:
+      - pressKey: Home
+      - extendedWaitUntil:
+          visible: ${PLANT}
+          timeout: 10000
+      - tapOn: ${PLANT}
+      - extendedWaitUntil:
+          visible: "Последний полив: .*|Last watered: .*"
+          timeout: 15000
+
+- runFlow:
+    when:
+      true: ${STEP == 'case-detail' || STEP == 'case-row' || STEP == 'check-detail'}
+    commands:
+      - runFlow:
+          when:
+            true: ${APP == 'ru'}
+          commands:
+            - extendedWaitUntil:
+                visible: "Последний полив: .*"
+                timeout: 10000
+            - runFlow:
+                when:
+                  true: ${STEP == 'case-detail'}
+                commands:
+                  - extendedWaitUntil:
+                      visible: "Последний полив: Сегодня.*"
+                      timeout: 10000
+            # The labels flip on the next recomposition after the return; give it time to happen.
+            - extendedWaitUntil:
+                visible: "Last watered: .*"
+                timeout: 3000
+                optional: true
+            - takeScreenshot: "detail-after"
+            - assertNotVisible: "Last watered: .*"
+            - assertNotVisible: "Postpone"
+            - assertNotVisible: "Water Plant"
+            - scrollUntilVisible:
+                element:
+                  text: "Журнал"
+                direction: DOWN
+            - takeScreenshot: "detail-journal-after"
+            - assertNotVisible: "Journal"
+            - assertNotVisible: "Add a note…"
+            - assertNotVisible: "Delete"
+      - runFlow:
+          when:
+            true: ${APP == 'en'}
+          commands:
+            - extendedWaitUntil:
+                visible: "Last watered: .*"
+                timeout: 10000
+            - runFlow:
+                when:
+                  true: ${STEP == 'case-detail'}
+                commands:
+                  - extendedWaitUntil:
+                      visible: "Last watered: Today.*"
+                      timeout: 10000
+            - extendedWaitUntil:
+                visible: "Последний полив: .*"
+                timeout: 3000
+                optional: true
+            - takeScreenshot: "detail-after"
+            - assertNotVisible: "Последний полив: .*"
+            - assertNotVisible: "Отложить"
+            - assertNotVisible: "Полить"
+            - scrollUntilVisible:
+                element:
+                  text: "Journal"
+                direction: DOWN
+            - takeScreenshot: "detail-journal-after"
+            - assertNotVisible: "Журнал"
+            - assertNotVisible: "Добавить заметку…"
+            - assertNotVisible: "Удалить"
+
+- runFlow:
+    when:
+      true: ${STEP == 'case-dashboard' || STEP == 'check-dashboard'}
+    commands:
+      - runFlow:
+          when:
+            true: ${APP == 'ru'}
+          commands:
+            - extendedWaitUntil:
+                visible: "Мои растения"
+                timeout: 10000
+            - extendedWaitUntil:
+                visible: "My Plants"
+                timeout: 3000
+                optional: true
+            - takeScreenshot: "dashboard-after"
+            - assertNotVisible: "My Plants"
+            - assertVisible: "Все"
+            - assertNotVisible: "All"
+            - assertNotVisible: "Needs Water"
+            - assertNotVisible: "Healthy"
+            - assertNotVisible: "Plants"
+            - assertNotVisible: "Profile"
+      - runFlow:
+          when:
+            true: ${APP == 'en'}
+          commands:
+            - extendedWaitUntil:
+                visible: "My Plants"
+                timeout: 10000
+            - extendedWaitUntil:
+                visible: "Мои растения"
+                timeout: 3000
+                optional: true
+            - takeScreenshot: "dashboard-after"
+            - assertNotVisible: "Мои растения"
+            - assertVisible: "All"
+            - assertNotVisible: "Все"
+            - assertNotVisible: "Нужен полив"
+            - assertNotVisible: "В порядке"
+            - assertNotVisible: "Растения"
+            - assertNotVisible: "Профиль"

@@ -1,5 +1,6 @@
 package site.xmpp.greenthumb.core.platform
 
+import android.content.res.Resources
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ProvidedValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -28,11 +29,11 @@ import java.util.Locale
  *  - здесь — только синхронный `Locale.setDefault` (путь переключения языка
  *    в рантайме без доставки конфигурации: свежая композиция после смены
  *    значения читает глобальную локаль детерминированно);
- *  - мутаций Configuration/Resources из композиции нет вовсе.
+ *  - из композиции Configuration меняется только вне наблюдения Compose:
+ *    [AppLocale.remember] вписывает выбор в конфигурацию Application
+ *    (VAL-WIDGET-010), Resources не обновляются.
  */
 public actual object LocalAppLocale {
-    private var default: Locale? = null
-
     private val LocalAppLocale = staticCompositionLocalOf { Locale.getDefault().toString() }
 
     public actual val current: String
@@ -40,19 +41,14 @@ public actual object LocalAppLocale {
 
     @Composable
     public actual infix fun provides(value: String?): ProvidedValue<*> {
-        if (default == null) {
-            default = Locale.getDefault()
-        }
-
-        val new = when (value) {
-            null -> default!!
-            else -> Locale.forLanguageTag(value)
-        }
+        val chosen = value?.let(Locale::forLanguageTag)
+        // «Системный» (null) — первая системная локаль, а не глобальная: та может
+        // ещё нести прежний выбор приложения (ru → «системный»).
+        val new = chosen ?: Resources.getSystem().configuration.locales[0]
         // Детерминированный слой M6b: remember — фиксация выбора для будущих
-        // доставок конфигурации; setDefault — немедленная видимость выбранного
-        // языка в свежих композициях после смены языка (конфигурация каждой
-        // доставки уже несёт этот выбор — MainActivity).
-        AppLocale.remember(new)
+        // доставок конфигурации (и конфигурации Application); setDefault —
+        // немедленная видимость выбранного языка в свежих композициях.
+        AppLocale.remember(chosen)
         Locale.setDefault(new)
 
         return LocalAppLocale.provides(new.toString())

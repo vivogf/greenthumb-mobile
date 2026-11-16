@@ -1,6 +1,7 @@
 package site.xmpp.greenthumb.core.platform
 
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.LocaleList
 import java.util.Locale
 
@@ -29,13 +30,23 @@ import java.util.Locale
  *    конфигурации;
  *  - любая композиция читает язык от этих детерминированных состояний.
  *
- * Настройка «системная» (null) — платформа не корректируется: системный
- * EN-фолбэк ресурсов values/ (дефолт RN).
+ * Конфигурация ресурсов Application тоже несёт выбранный язык (VAL-WIDGET-010):
+ * каждый запуск активности процесса — и трамплины Glance для кнопки «Полил» и
+ * строки виджета — сбрасывает глобальный LocaleList по конфигурации Application
+ * (ActivityThread.handleLaunchActivity → updateLocaleListFromAppContext). Если
+ * там системный язык, строки Compose после возврата в приложение переключаются
+ * на него. Поэтому [remember] пишет выбор и туда ([applyToApplication]), а
+ * GreenThumbApplication переприменяет его при доставке конфигурации и в начале
+ * жизни каждой активности процесса, до первого кадра: после смены темы
+ * платформа снова пишет туда системную локаль уже без колбэков, и сброс при
+ * запуске трамплина иначе успевает в перекомпозицию экрана в фоне.
  *
- * Активность одна (manifest-инвариант); поле — простое (как SessionManager:
- * доступ только с main-потоком UI). Публичность — граница модулей
- * (:androidApp не видит internal :shared); единственный внешний клиент —
- * MainActivity, остальные обращения к объекту только внутри shared/androidMain.
+ * Настройка «системная» (null) возвращает в конфигурацию и LocaleList системные
+ * локали (Resources.getSystem()), чтобы после ru → «системный» не остался ru.
+ *
+ * Поле — простое (как SessionManager: доступ только с main-потоком UI).
+ * Публичность — граница модулей (:androidApp не видит internal :shared):
+ * внешние клиенты — MainActivity и GreenThumbApplication.
  */
 public object AppLocale {
     @Volatile
@@ -44,20 +55,28 @@ public object AppLocale {
     /** Зафиксировать язык настройки для последующих доставок конфигурации. */
     internal fun remember(locale: Locale?) {
         selected = locale
+        applyToApplication()
     }
 
     /**
-     * Синхронно вписать зафиксированный язык приложения в доставленную
-     * конфигурацию: Configuration.setLocale + LocaleList.setDefault.
-     * Возвращает true, если конфигурация изменилась (переприменение после
-     * доставки — обычный случай; повторный вызов с уже вписанной локалью —
-     * no-op, Configuration.setLocale перезаписывает тем же значением).
+     * Вписать выбор в конфигурацию ресурсов Application, по которой платформа
+     * сбрасывает LocaleList при каждом запуске активности процесса.
+     */
+    public fun applyToApplication() {
+        appContextOrNull()?.resources?.configuration?.let(::applyToConfiguration)
+    }
+
+    /**
+     * Синхронно вписать зафиксированный язык приложения (или системные локали,
+     * если выбран «системный») в доставленную конфигурацию и глобальный
+     * LocaleList. Возвращает true, если конфигурация изменилась; повторный
+     * вызов с уже вписанной локалью — no-op.
      */
     public fun applyToConfiguration(configuration: Configuration): Boolean {
-        val locale = selected ?: return false
-        val before = configuration.locale
-        configuration.setLocale(locale)
-        LocaleList.setDefault(LocaleList(locale))
-        return before != locale
+        val locales = selected?.let { LocaleList(it) } ?: Resources.getSystem().configuration.locales
+        val before = configuration.locales
+        configuration.setLocales(locales)
+        LocaleList.setDefault(locales)
+        return before != locales
     }
 }

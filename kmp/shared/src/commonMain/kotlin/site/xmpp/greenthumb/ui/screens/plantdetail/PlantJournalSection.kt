@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -169,6 +170,8 @@ internal fun PlantJournalSection(
      * row they tapped.
      */
     onComposerLift: ((fieldTopInWindow: Float) -> Unit)? = null,
+    /** Держит на месте строку, которую читает пользователь, когда в журнал приходят новые строки. */
+    readingAnchor: JournalReadingAnchor? = null,
 ) {
     val entries by remember(journal, plantId) {
         journal.observe(plantId).catch { emit(emptyList()) }
@@ -385,6 +388,7 @@ internal fun PlantJournalSection(
                     }
                 }
             }
+            if (readingAnchor != null) SideEffect { readingAnchor.keep(rows.map { it.id }) }
             if (entries != null && rows.isEmpty()) {
                 Text(
                     text = stringResource(Res.string.journal_empty),
@@ -396,6 +400,7 @@ internal fun PlantJournalSection(
                 if (index > 0) HorizontalDivider(color = scheme.outlineVariant)
                 JournalRow(
                     entry = entry,
+                    modifier = readingAnchor?.row(entry.id) ?: Modifier,
                     photo = JournalPhotoJoin.photoFor(entry, photos),
                     locale = locale,
                     today = today,
@@ -487,12 +492,13 @@ private fun JournalRow(
     dateWidth: Dp,
     deletable: Boolean,
     onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val name = journalEntryName(entry, locale, today)
     val date = name.date
     Row(
-        modifier = Modifier.fillMaxWidth().testTag("journal_entry_${entry.id}"),
+        modifier = modifier.fillMaxWidth().testTag("journal_entry_${entry.id}"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {

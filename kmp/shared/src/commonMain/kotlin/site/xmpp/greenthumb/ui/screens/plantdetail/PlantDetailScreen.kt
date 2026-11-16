@@ -33,6 +33,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -40,6 +41,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -431,6 +433,13 @@ public fun PlantDetailScreen(
             var scrollTarget by remember { mutableStateOf(0f) }
             var scrollTicket by remember { mutableIntStateOf(0) }
 
+            // Живая вставка строк журнала не сдвигает строку, которую пользователь читает (VAL-WIDGET-011).
+            val readingAnchor = remember(detailScroll) { JournalReadingAnchor(detailScroll) }
+            SideEffect { readingAnchor.enabled = !composerFocused }
+            LaunchedEffect(readingAnchor) {
+                snapshotFlow { detailScroll.value }.collect { readingAnchor.pick() }
+            }
+
             // The tail grows in the same frame as the focus, so the scroll waits one frame for the layout that makes
             // the field's top reachable: the scroll range is clamped, and a shorter page would leave the field below
             // the top. One jump, not a glide — the user tapped the field and expects it there.
@@ -783,6 +792,7 @@ public fun PlantDetailScreen(
                                 viewportTop = coordinates.positionInWindow().y
                             }
                             .verticalScroll(detailScroll)
+                            .then(readingAnchor.content)
                             .navigationBarsPadding()
                             .padding(Spacing.xl),
                         verticalArrangement = Arrangement.spacedBy(Spacing.xl),
@@ -1032,6 +1042,8 @@ public fun PlantDetailScreen(
                             online = online,
                             refreshKey = journalRefreshKey,
                             locale = locale,
+                            modifier = readingAnchor.section,
+                            readingAnchor = readingAnchor,
                             // A journal refresh already in flight fetched the list before the delete; a new one follows it.
                             deleteCareEntry = { eventId ->
                                 repo.deleteCareEntry(plant.id, eventId).also {

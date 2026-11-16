@@ -1,10 +1,14 @@
 package com.greenthumbplantcare
 
+import android.app.Activity
 import android.app.Application
 import android.content.pm.ApplicationInfo
+import android.content.res.Configuration
+import android.os.Bundle
 import com.google.firebase.crashlytics.FirebaseCrashlytics
 import com.greenthumbplantcare.widget.WidgetUpdates
 import site.xmpp.greenthumb.SessionGraph
+import site.xmpp.greenthumb.core.platform.AppLocale
 import site.xmpp.greenthumb.core.platform.gtNotificationSmallIconResId
 import site.xmpp.greenthumb.core.storage.AppSettings
 import site.xmpp.greenthumb.core.storage.LegacyHandoff
@@ -42,6 +46,12 @@ class GreenThumbApplication : Application() {
         // Контекст для isUpdateInstall() (Stage 3 п.6) — до первого доступа
         // к графу (факт «установка — обновление» читается в SessionGraph.create).
         registerAppContext(this)
+        // Запуск любой активности процесса (трамплины Glance для кнопки и строки
+        // виджета) сбрасывает глобальный LocaleList по конфигурации Application;
+        // после смены темы там снова системная локаль. Выбор приложения
+        // возвращается до первого кадра, пока экран не перекомпоновался в фоне
+        // со строками системного языка (VAL-WIDGET-010).
+        registerActivityLifecycleCallbacks(AppLocaleOnActivityStart)
         // small-icon уведомлений (M9): shared не видит R shell-модуля — id
         // регистрируется для самопоказа форграунда (GtFirebaseMessagingService
         // передаёт его явно) и локального тестового уведомления
@@ -57,6 +67,26 @@ class GreenThumbApplication : Application() {
         }
         // Placed widgets follow in-app changes in this process (architecture §5.8).
         WidgetUpdates.startIfPlaced(this)
+    }
+
+    /**
+     * Доставка системной конфигурации (смена темы, языка системы) переписывает
+     * конфигурацию Application системной локалью; каждый следующий запуск
+     * активности (трамплины виджета) сбросил бы по ней язык приложения.
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        AppLocale.applyToApplication()
+    }
+
+    private object AppLocaleOnActivityStart : ActivityLifecycleCallbacks {
+        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = AppLocale.applyToApplication()
+        override fun onActivityStarted(activity: Activity) = AppLocale.applyToApplication()
+        override fun onActivityResumed(activity: Activity) = Unit
+        override fun onActivityPaused(activity: Activity) = Unit
+        override fun onActivityStopped(activity: Activity) = Unit
+        override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+        override fun onActivityDestroyed(activity: Activity) = Unit
     }
 
     /** Один граф сессии на процесс: хранилища DataStore уникальны на процесс. */
