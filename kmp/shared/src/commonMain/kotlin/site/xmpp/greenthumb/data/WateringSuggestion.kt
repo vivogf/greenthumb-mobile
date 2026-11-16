@@ -21,7 +21,8 @@ public data class SuggestionMark(val eventId: String, val createdAt: String) {
     public companion object {
         public fun decode(value: String?): SuggestionMark? {
             val text = value?.trim().orEmpty()
-            val space = text.indexOf(' ')
+            // id события — UUID без пробелов, поэтому делим по последнему пробелу.
+            val space = text.lastIndexOf(' ')
             if (space <= 0 || space == text.lastIndex) return null
             return SuggestionMark(eventId = text.substring(space + 1), createdAt = text.substring(0, space))
         }
@@ -56,7 +57,9 @@ public const val MAX_WATER_FREQUENCY_DAYS: Int = 365
  * наименьшая база, чей сезонный интервал не меньше текущего плюс лишние дни.
  *
  * Чаще: два последних полива (они закрывают два последних закрытых цикла) пришли хотя бы на 2 дня
- * раньше сезонного срока без отсрочки, и в этих циклах нет ни одной отсрочки. Ответ — наибольшая база, чей сезонный интервал не больше медианы фактических промежутков, но не меньше 1.
+ * раньше сезонного срока без отсрочки, и в этих циклах нет ни одной отсрочки. Ответ — наибольшая база,
+ * чей сезонный интервал не больше медианы фактических промежутков, но не меньше 1 и меньше текущей.
+ * Несколько поливов в один день считаются одним.
  *
  * Сезон берётся по началу последнего цикла, на котором стоит правило.
  *
@@ -129,6 +132,8 @@ private fun cycles(sorted: List<Dated>): List<Cycle> {
     val result = mutableListOf<Cycle>()
     for (item in sorted) {
         if (item.event.type == CareEventType.WATER) {
+            // Второй полив в тот же день (двойное нажатие, повтор из очереди) — тот же полив, не цикл в 0 дней.
+            if (result.lastOrNull()?.start?.on == item.on) continue
             result.lastOrNull()?.end = item.on
             result += Cycle(item)
         } else {
@@ -168,7 +173,10 @@ private fun moreOften(base: Int, used: List<Dated>, season: SeasonContext): Int?
     }
     val latest = closed.last().start.event.occurredOn
     // Медиана двух промежутков — gapSum / 2; сравнение удвоенным интервалом обходится без дробей.
-    return (MAX_WATER_FREQUENCY_DAYS downTo 1).firstOrNull { 2 * season.effectiveWaterIntervalDays(it, latest) <= gapSum } ?: 1
+    val days = (MAX_WATER_FREQUENCY_DAYS downTo 1).firstOrNull { 2 * season.effectiveWaterIntervalDays(it, latest) <= gapSum } ?: 1
+    // Ранний срок меряется сезоном каждого цикла, ответ — сезоном последнего: после смены сезона
+    // медиана может оказаться длиннее текущей базы, и «чаще» превратилось бы в «реже».
+    return days.takeIf { it < base }
 }
 
 /** На сколько дней раньше сезонного срока полив считается ранним. */

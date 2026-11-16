@@ -15,6 +15,7 @@ import io.ktor.client.engine.mock.MockRequestHandler
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.DateTimeUnit
@@ -81,6 +82,10 @@ class WateringSuggestionDetailTest {
 
     private inner class Server {
         var offline = false
+        /** PATCH ждёт, пока тест не завершит этот сигнал (медленная сеть). */
+        var patchGate: CompletableDeferred<Unit>? = null
+        /** Сервер отклоняет PATCH (400). */
+        var refuse = false
         val patches = CopyOnWriteArrayList<String>()
         val log = CopyOnWriteArrayList<String>()
         // Полит 5 дней назад при базе 7: растение не просрочено, дашборд и деталь спокойны.
@@ -117,13 +122,19 @@ class WateringSuggestionDetailTest {
                 }
                 request.method == HttpMethod.Patch && path.startsWith("/api/plants/") -> {
                     if (offline) throw IOException("airplane mode")
-                    val body = requireNotNull(requestBody(request.body))
-                    patches += body
-                    val id = path.removePrefix("/api/plants/")
-                    val days = Json.parseToJsonElement(body).let { it as kotlinx.serialization.json.JsonObject }["water_frequency_days"]
-                        .toString().toInt()
-                    plants = plants.map { if (it.id == id) it.copy(waterFrequencyDays = days) else it }
-                    ok(plantJson(plants.single { it.id == id }))
+                    log += "PATCH arrived"
+                    patchGate?.await()
+                    if (refuse) {
+                        respond("""{"error":"water_frequency_days: bad"}""", HttpStatusCode.BadRequest, JSON_HEADERS)
+                    } else {
+                        val body = requireNotNull(requestBody(request.body))
+                        patches += body
+                        val id = path.removePrefix("/api/plants/")
+                        val days = Json.parseToJsonElement(body).let { it as kotlinx.serialization.json.JsonObject }["water_frequency_days"]
+                            .toString().toInt()
+                        plants = plants.map { if (it.id == id) it.copy(waterFrequencyDays = days) else it }
+                        ok(plantJson(plants.single { it.id == id }))
+                    }
                 }
                 else -> respond("""{"error":"unexpected ${request.method.value} $path"}""", HttpStatusCode.BadRequest, JSON_HEADERS)
             }
@@ -255,6 +266,56 @@ class WateringSuggestionDetailTest {
                 assertTrue(!exists(hasTestTag(SuggestionTags.CARD)))
                 assertTrue(server.patches.isEmpty())
                 assertEquals(9, runBlocking { box.repo.currentPlants() }.single { it.id == "p1" }.waterFrequencyDays)
+            }
+        }
+    }
+
+    @Test
+    fun change_hides_the_card_at_once_and_holds_when_the_screen_closes_mid_request() {
+        val server = Server().apply { patchGate = CompletableDeferred() }
+        val store = newStore()
+        open(server).use { box ->
+            runSkikoComposeUiTest {
+                show(box, "p1", "en", store)
+                waitFor { exists(hasTestTag(SuggestionTags.CHANGE)) }
+                tap(SuggestionTags.CHANGE)
+                waitFor { "PATCH arrived" in server.log }
+                settle()
+                // Запрос ещё идёт, частота в кэше уже 9: подсказки от новой базы («11 вместо 9») быть не должно.
+                assertTrue(!exists(hasTestTag(SuggestionTags.CARD)), "card hides at once")
+            }
+            // Экран закрыт посреди запроса; ответ приходит позже.
+            server.patchGate?.complete(Unit)
+            val deadline = System.currentTimeMillis() + TIMEOUT
+            while (server.patches.isEmpty() || runBlocking { store.getWateringSuggestionMark(USER, "p1") }.isNullOrEmpty()) {
+                check(System.currentTimeMillis() < deadline) { "save or mark not finished" }
+                Thread.sleep(20)
+            }
+            assertEquals(9, runBlocking { box.repo.currentPlants() }.single { it.id == "p1" }.waterFrequencyDays)
+            runSkikoComposeUiTest {
+                show(box, "p1", "en", store)
+                waitForScreen()
+                settle()
+                settle()
+                assertTrue(!exists(hasTestTag(SuggestionTags.CARD)), "no new card for the same history")
+            }
+        }
+    }
+
+    @Test
+    fun refused_change_brings_the_card_back_without_a_mark() {
+        val server = Server().apply { refuse = true }
+        val store = newStore()
+        open(server).use { box ->
+            runSkikoComposeUiTest {
+                show(box, "p1", "en", store)
+                waitFor { exists(hasTestTag(SuggestionTags.CHANGE)) }
+                tap(SuggestionTags.CHANGE)
+                waitFor { "PATCH arrived" in server.log }
+                waitFor { exists(hasText("Looks like Monstera can be watered every 9 days instead of 7.")) }
+                settle()
+                assertEquals(7, runBlocking { box.repo.currentPlants() }.single { it.id == "p1" }.waterFrequencyDays)
+                assertEquals(null, SuggestionMark.decode(runBlocking { store.getWateringSuggestionMark(USER, "p1") }))
             }
         }
     }

@@ -259,7 +259,14 @@ class WateringSuggestionTest {
                 }
             }
             val base = random.nextInt(1, 366)
-            suggest(base, h, north)?.let { assertTrue(it.suggestedDays in 1..365 && it.suggestedDays != base) }
+            suggest(base, h, north)?.let {
+                assertTrue(it.suggestedDays in 1..365 && it.suggestedDays != base)
+                // «Реже» всегда длиннее базы, «чаще» — короче.
+                when (it.direction) {
+                    WateringSuggestion.Direction.LessOften -> assertTrue(it.suggestedDays > base, "$it")
+                    WateringSuggestion.Direction.MoreOften -> assertTrue(it.suggestedDays < base, "$it")
+                }
+            }
         }
         val h = History("2026-06-01").water().wait(5).postpone(2, true).wait(4).water().wait(5).postpone(2, true)
         assertNull(suggest(0, h))
@@ -274,6 +281,27 @@ class WateringSuggestionTest {
         assertNull(SuggestionMark.decode(""))
         assertNull(SuggestionMark.decode("no-space"))
         assertNull(SuggestionMark.decode(" e5"))
+        // Postgres-текст времени с пробелом: id — последнее слово.
+        assertEquals(
+            SuggestionMark("e5", "2026-11-16 09:00:00+00"),
+            SuggestionMark.decode(SuggestionMark("e5", "2026-11-16 09:00:00+00").encode()),
+        )
+    }
+
+    @Test
+    fun more_often_never_suggests_a_longer_interval_after_a_season_change() {
+        // Зимний цикл 28 дней (срок 30) и весенний 18 (срок 20): оба ранние, но медиана 23 > базы 20.
+        val h = History("2026-02-01").water().wait(28).water().wait(18).water().wait(1)
+        assertNull(suggest(20, h, north))
+    }
+
+    @Test
+    fun two_waterings_on_one_day_are_one_watering() {
+        val h = History("2026-06-01").water().wait(3).water().water().wait(1)
+        assertNull(suggest(7, h))
+        // Дубль в середине не ломает и честную пару ранних поливов: промежутки 4 и 5 → 4.
+        val pair = History("2026-06-01").water().wait(4).water().water().wait(5).water().wait(1)
+        assertEquals(4, suggest(7, pair)?.suggestedDays)
     }
 
     @Test

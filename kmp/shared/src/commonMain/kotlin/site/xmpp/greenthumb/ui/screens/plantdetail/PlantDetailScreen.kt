@@ -289,8 +289,8 @@ public fun PlantDetailScreen(
      */
     screenReaderOn: () -> Boolean = ScreenReader::isOn,
     /**
-     * Where «Изменить» / «Не сейчас» of the watering suggestion are remembered per user and plant
-     * (survives restarts and sign-out). null keeps the decision only while the screen lives.
+     * Где запоминаются «Изменить» / «Не сейчас» подсказки полива для пары user + plant (переживает
+     * рестарт и выход из аккаунта). null — решение живёт, пока жив экран.
      */
     settings: AppPreferencesStore? = null,
 ) {
@@ -589,29 +589,37 @@ public fun PlantDetailScreen(
             val suggestion = suggestionEvents?.takeIf { suggestionMarkLoaded }?.let { events ->
                 suggestWatering(plant.waterFrequencyDays, events, season, today, suggestionMark)
             }
+            suspend fun storeSuggestionMark(mark: SuggestionMark?) {
+                // Пустая строка — «решения нет»: decode вернёт null.
+                runCatching { settings?.setWateringSuggestionMark(userId, plant.id, mark?.encode().orEmpty()) }
+            }
             fun rememberSuggestionDecision(made: WateringSuggestion) {
                 suggestionMark = made.newestEvent
-                val store = settings ?: return
-                deleteScope.launch {
-                    runCatching { store.setWateringSuggestionMark(userId, plant.id, made.newestEvent.encode()) }
-                }
+                deleteScope.launch { storeSuggestionMark(made.newestEvent) }
             }
             // «Изменить» — то же сохранение частоты, что в настройках ухода: офлайн в очередь с тем же
-            // «Сохранено на телефоне», отказ сервера — диалог ошибки, карточка остаётся.
+            // «Сохранено на телефоне», отказ сервера — диалог ошибки и карточка возвращается.
+            // Отметка ставится до запроса: оптимистичная запись новой частоты иначе на время запроса
+            // показала бы подсказку от новой базы. Запрос идёт в deleteScope, чтобы уход с экрана не
+            // отменил его между записью частоты и записью отметки.
             fun acceptSuggestion(made: WateringSuggestion) {
                 if (suggestionBusy) return
                 suggestionBusy = true
-                scope.launch {
+                val previous = suggestionMark
+                suggestionMark = made.newestEvent
+                deleteScope.launch {
                     try {
+                        storeSuggestionMark(made.newestEvent)
                         val patch = PatchPlantDto(waterFrequencyDays = Patch.Value(made.suggestedDays))
                         when (repo.updateOrQueue(plant.id, patch)) {
                             is SaveOutcome.Saved -> journalRefreshKey++
                             is SaveOutcome.Queued -> careQueuedNotice = true
                         }
-                        rememberSuggestionDecision(made)
                     } catch (cancellation: CancellationException) {
                         throw cancellation
                     } catch (error: Throwable) {
+                        storeSuggestionMark(previous)
+                        suggestionMark = previous
                         errorDialogMessage = error.message ?: error.toString()
                     } finally {
                         suggestionBusy = false

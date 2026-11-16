@@ -238,6 +238,7 @@ class AppSettingsJvmTest {
         assertEquals(LayoutMode.Grid, reader.getLayoutMode())
         assertTrue(reader.isIntroSeen())
     }
+
     @Test
     fun watering_suggestion_marks_are_per_user_and_plant_and_survive_restart_and_sign_out() = runBlocking {
         val first = newStorage()
