@@ -183,8 +183,9 @@ API with plant `CwFern` whose cover the app cannot decode. The server accepts on
 `-AppleLanguages '(en)' -AppleLocale en_US` or `-AppleLanguages '(ru)' -AppleLocale ru_RU`. Always pass
 `-e LANG=<en|ru> -e MODE=<plant|disease> -e NAME=CwFern`. After each screen run
 `smartcam-wording-ax.sh <UDID> <out dir> <name>`: it saves the `axe describe-ui` dump, prints the `smartcam_close`
-label, and exits 1 on "camera", "Take a new one", «камер» or «Сним» (the feature name "Smart camera" / «Умная
-камера» is exempt).
+label, and exits 1 on the VAL-AI-013 words "camera", "Take a new one", «камер» or «Снимите» (any case; the feature
+name "Smart camera" / «Умная камера» is exempt, and AI result text such as «на снимке» passes). Selftest without a
+simulator: `bash smartcam-wording-ax-selftest.sh` («на снимке» passes; «Снимите новое», «Закрыть камеру» fail). Exit codes: 0 clean, 1 camera word, 2 unreadable JSON.
 
 | # | Steps, per language | Screen |
 |---|---|---|
@@ -473,3 +474,19 @@ VAL-LINK-018: grant the permission (`notif-profile.yaml -e UI_LANG=en -e STEP=pr
 `link-push.sh <UDID> link-plant.apns.template background <id>` twice with `link-plant.yaml` after each, and once
 with `terminated`. `simctl push` gives each send a new request identifier (SpringBoard log line `Adding
 notification request XXXX-XXXX`), so the same-identifier rule is proven by `NotificationTapsIosTest`.
+
+## Docs and cross-area flows (`docs-first-screen.yaml`, `cross-add-cover-overdue.yaml`, m4-readme-and-mission-end)
+
+`docs-first-screen.yaml` (no `launchApp`) runs right after the `kmp/README.md` build-and-run commands and asserts
+Welcome or the Login choice (VAL-DOCS-002). Widget recipes and tap points are in "Home Screen widget checks" above;
+the medium widget's first row is at about (150, 137) when it is the only widget.
+
+| # | Steps | Checks |
+|---|---|---|
+| 1 | erased simulator, `addmedia f-heic.heic`; skip intro, `auth-create.yaml` (pbpaste the key), `auth-continue.yaml`; `photo-add-open.yaml -e ACTION=gallery`, `photo-pick.sh <UDID> pick 1 1`, `cross-add-cover-overdue.yaml -e NAME=<n> -e DAY=… -e SHORT=… -e PREV=…` (last watered 20 days ago); add the medium widget | VAL-CROSS-001 |
+| 2 | tap the row, `link-plant.yaml`, tap "Water Plant", Home; `GET /api/plants` | VAL-CROSS-002 |
+| 3 | `auth-signout.yaml`, create account B, `plant-add.yaml -e NAME=B-plant …` (20 days ago), Home; grep A's ids in the snapshot | VAL-CROSS-003 |
+| 4 | uninstall, install, launch; Home | VAL-CROSS-004 (iOS kept the widget on the Home Screen) |
+| 5 | `printf 11 > Documents/debug_min_supported_build`, relaunch, Home, tap the row, `kill-blocked.yaml -e UI_LANG=en`; remove the file | VAL-CROSS-005 |
+| 6 | relaunch with `-GTBaseURL http://127.0.0.1:9`, Home, wait 15 s; `days[0].state` | VAL-CROSS-006 |
+| 7 | still offline: open the plant, "Water Plant", Home | VAL-CROSS-007 |

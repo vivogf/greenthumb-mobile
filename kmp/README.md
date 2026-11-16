@@ -1,4 +1,4 @@
-# GreenThumb KMP — Android + JVM desktop
+# GreenThumb KMP — Android, iOS (simulator) + JVM desktop
 
 GreenThumb is a plant-care app built with Kotlin Multiplatform + Compose Multiplatform.
 It includes watering reminders, offline plant data, a care journal and photo timeline,
@@ -32,6 +32,7 @@ All commands below are run from the `kmp/` directory unless stated otherwise.
 - [Tests and checks](#tests-and-checks)
 - [Key mechanics](#key-mechanics)
 - [Release](#release)
+- [iOS (simulator)](#ios-simulator)
 - [Rule: never suggest reinstalling](#rule-never-suggest-reinstalling)
 
 ## Current UI/UX
@@ -427,6 +428,161 @@ git push — not automated by agents):
 3. Play Console: Data Safety — add crash logs/diagnostics; upload the KMP AAB to
    the internal track; closed testing of 20 testers × 14 days (Personal
    account); staged rollout along the ladder from `release-gate-rollout.md`.
+
+## iOS (simulator)
+
+The iOS app runs the same shared Compose screens as Android (`shared/src/iosMain` holds the iOS
+actuals). The Xcode project `iosApp/` is described in text by `iosApp/project.yml` (XcodeGen); the
+generated `GreenThumb.xcodeproj` and `iosApp/build/` are gitignored. Swift is a thin shell: scene
+delegate, Firebase (Remote Config kill-switch, Crashlytics), notification delegate and the SwiftUI
+widget `GreenThumbWidget`. Today it is built and tested only on the iOS Simulator, against the
+production server. There is no paid Apple Developer account yet (see [After the Apple Developer
+account](#after-the-apple-developer-account)).
+
+| Configuration | Bundle id | Name | Link scheme | App Group |
+|---|---|---|---|---|
+| Debug | `com.greenthumbplantcare.debug` | GreenThumb Debug | `greenthumbdebug://plant/<id>` | `group.com.greenthumbplantcare.debug` |
+| Release | `com.greenthumbplantcare` | GreenThumb | `greenthumb://plant/<id>` | `group.com.greenthumbplantcare` |
+
+The version in `iosApp/project.yml` (`MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`) must equal
+Android `versionName` / `versionCode` (now 0.8.2 / 10); the kill-switch compares build numbers, and
+`check-ios.sh` fails on a mismatch. Unlike Android, the recovery key survives an uninstall on iOS
+(Keychain, `ThisDeviceOnly`): a reinstalled app signs in by itself.
+
+### iOS prerequisites
+
+| Tool | Requirement |
+|---|---|
+| **Xcode 27** | with the iOS 27 Simulator runtime (`xcodebuild -version`) |
+| **JDK 21** | `JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home` for Gradle and Maestro; the Xcode Gradle phase falls back to this path |
+| **XcodeGen** | 2.46 or newer, `brew install xcodegen` |
+| Maestro 2.12 + AXe 2.0 (optional) | iOS UI flows in `maestro/ios/` (see its README); AXe taps system UI (photo picker, banners, Home Screen) |
+| Firebase plists | `iosApp/GreenThumb/Firebase/GoogleService-Info-{Debug,Release}.plist`; without them the app builds and the kill-switch fails open |
+
+```bash
+export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
+xcodebuild -version
+xcodegen --version
+"$JAVA_HOME/bin/java" -version
+xcrun simctl list devices available | grep iPhone   # pick a simulator; its UDID replaces <UDID> below
+```
+
+### Generate, build, install and launch
+
+Run from `kmp/`. The first build resolves the Firebase package and links the Kotlin framework
+(about 4–6 minutes); later builds are faster. `bootstatus -b` boots the simulator if it is shut down.
+
+```bash
+export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
+xcrun simctl bootstatus <UDID> -b
+cd iosApp && xcodegen generate
+xcodebuild -project GreenThumb.xcodeproj -scheme GreenThumb -configuration Debug -sdk iphonesimulator -destination id=<UDID> -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SPM build
+xcrun simctl install <UDID> build/DerivedData/Build/Products/Debug-iphonesimulator/GreenThumb.app
+xcrun simctl launch <UDID> com.greenthumbplantcare.debug
+cd ..
+```
+
+The same in one step: `bash scripts/ios-run.sh <UDID>` (`--release` for Release, `-- <args>` passes
+launch arguments). Release: `-configuration Release`, app `Release-iphonesimulator/GreenThumb.app`,
+bundle id `com.greenthumbplantcare`.
+
+Debug-only launch arguments (compiled out of Release; `check-ios.sh --release` proves it):
+`-GTBaseURL http://127.0.0.1:9` (offline simulation), `-GTCrashlyticsCollection YES` (send crash
+reports from Debug), `-GTTestCrash swift|kotlin` (test crash), and the file
+`Documents/debug_min_supported_build` in the app data container (kill-switch override).
+
+### iOS gate and tests
+
+| Task | Command (from `kmp/`, JDK 21 exported) |
+|---|---|
+| Full iOS gate | `GT_IOS_SIM_UDID=<UDID> bash scripts/check-ios.sh` |
+| Full iOS gate + Release simulator build | `GT_IOS_SIM_UDID=<UDID> bash scripts/check-ios.sh --release` |
+| iOS grep rules and InfoPlist.strings parity only (no Gradle, no simulator) | `bash scripts/check-ios.sh --grep-only` |
+| Self-test of the iOS gate rules | `bash scripts/check-ios-selftest.sh` |
+| iOS unit tests (Kotlin, inside the booted simulator) | `xcrun simctl bootstatus <UDID> -b && GT_IOS_SIM_UDID=<UDID> ./gradlew :shared:iosSimulatorArm64Test` |
+| Widget Swift tests | run by `check-ios.sh` (`xcodebuild test -scheme GreenThumbWidgetTests`) |
+
+```bash
+export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
+GT_IOS_SIM_UDID=<UDID> bash scripts/check-ios.sh
+xcrun simctl bootstatus <UDID> -b && GT_IOS_SIM_UDID=<UDID> ./gradlew :shared:iosSimulatorArm64Test
+```
+
+`check-ios.sh` fails fast and prints a step summary: iOS grep rules (network only through
+`core.network`, no logging of key-like values), version parity, `:shared:compileKotlinIosArm64` +
+`:shared:iosSimulatorArm64Test`, `xcodegen generate` + Debug build with checks of the built bundle
+(identity, App Group, icon, localizations, privacy manifest, widget appex without the Kotlin
+framework), the widget Swift tests, and with `--release` the same for Release plus the dSYM and the
+Crashlytics upload phase. It boots only the `GT_IOS_SIM_UDID` simulator: the Kotlin unit tests run
+inside it, because a standalone simulator process has no Metal and CoreImage (QR) tests fail there.
+Without `GT_IOS_SIM_UDID` the Gradle test task picks its own simulator in standalone mode.
+The Android gate `scripts/check.sh` stays separate and must stay green too. Compose UI tests do not
+run on iOS at CMP 1.12; iOS UI is checked with the Maestro flows in `maestro/ios/`.
+
+Crashlytics notes:
+
+- Every Release build, including the simulator build of `check-ios.sh --release`, runs the
+  `Crashlytics upload-symbols` phase and uploads a dSYM to the Release Firebase app. This is
+  harmless noise in the Firebase project. The phase has no opt-out switch; it skips itself only when
+  the tool, the Release plist or the dSYM is missing, and `check-ios.sh --release` requires it to run.
+- In Debug, a change of `-GTCrashlyticsCollection` takes effect one launch late: Crashlytics reads its
+  stored value when it is configured. A fresh install starts with collection disabled.
+
+### Known iOS gaps
+
+- **Dynamic Type:** the app does not follow the iOS text size setting at Compose Multiplatform 1.12
+  (planned with CMP 1.13).
+- **QR screenshots:** iOS cannot block screenshots of the recovery-key QR screen. The QR is hidden
+  while the screen is recorded, and the screen asks the user not to take screenshots.
+- **No camera on iOS:** every photo flow (cover, photo diary, smart camera) uses the gallery
+  (PHPicker). The feature keeps its name "Smart camera" / «Умная камера».
+- No real push reminders yet (needs the paid account, below); local test notifications and taps on
+  notifications with `plant_id` work. Password-manager saving of the key is off on iOS.
+
+### After the Apple Developer account
+
+Steps once the paid account ($99/year) exists, in this order:
+
+1. **APNs key → Firebase:** create an APNs auth key (`.p8`) in the Apple Developer portal and upload
+   it in Firebase Console → Project settings → Cloud Messaging for both iOS apps
+   (`com.greenthumbplantcare` and `.debug`).
+2. **FCM/push registration on the server:** add the Firebase Messaging SDK, the
+   `aps-environment` entitlement and `registerForRemoteNotifications`; send the FCM token to the
+   server (`POST /api/push/subscribe-fcm`, as on Android) instead of the local-only switch in
+   `PushTokens.ios.kt`, and replace the iOS "reminders come later" note.
+3. **Associated Domains + `apple-app-site-association`:** add `applinks:greenthumb.xmpp.site`
+   (and `webcredentials:` for step 4) to the entitlements and serve
+   `https://greenthumb.xmpp.site/.well-known/apple-app-site-association` with the Team ID and
+   bundle ids (the iOS counterpart of `assetlinks.json`).
+4. **Password-manager AutoFill/vault:** with `webcredentials` in place, implement the iOS
+   `RecoveryKeyVault` (now `isSupported = false`) so the key can be saved to iCloud Keychain /
+   password managers.
+5. **TestFlight/App Store:** set the Team ID, archive Release for a device, upload to App Store
+   Connect, TestFlight, then App Store review; replace the App Store search URL of the update
+   button with the app's real App Store link.
+
+Signing: ad-hoc signing (`CODE_SIGN_IDENTITY "-"`, `CODE_SIGNING_REQUIRED NO`) is set project-wide
+in `iosApp/project.yml` for the Simulator. For device and TestFlight builds, scope these settings to
+`[sdk=iphonesimulator*]` in `project.yml` and set `DEVELOPMENT_TEAM` (the Team ID).
+
+Checks on a real device (the Simulator cannot do them):
+
+- Crashlytics in a stripped App Store archive: Kotlin frames are sent as symbol strings from
+  `stackTraceToString()` and may not symbolicate. The follow-up to evaluate is passing
+  `getStackTraceAddresses()` as `StackFrame(address:)` in `FirebaseBridgeImpl.swift`.
+- A cold-start notification tap opens the plant exactly once, even if the app resigns active between
+  the `connectionOptions` copy and the `didReceive` copy of the same tap (the Kotlin dedup memory is
+  cleared on `sceneWillResignActive`).
+- Real camera: the in-app camera is deferred until a device is available.
+
+### iOS mission notes
+
+- The iOS work was tested only with throwaway accounts on production, deleted at the end. One account
+  could not be deleted from the app because its key was lost: **`m1-ui-adapt-1`** (created
+  2026-11-14 19:01 UTC, display name `UiAdapt`, no plants). Remove it on the server.
+- Maestro writes `device-simulator.log` and failure captures that can contain the recovery key:
+  send `--test-output-dir` and `--debug-output` to `/tmp` and delete them after the run
+  (`maestro/ios/README.md`).
 
 ## Rule: never suggest reinstalling
 
