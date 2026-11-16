@@ -556,13 +556,18 @@ class WaterAllChoreographyTest {
                 tap(hasClickAction() and hasText("Water All"))
                 var t = 0L
                 var sawSuccess = false
+                var fewestRows = n
                 while (t < 1_500) {
                     frame()
+                    // Ответ сервера и откат приходят не в такт кадрам: даём им время между кадрами.
+                    Thread.sleep(2)
                     t += FRAME_MS
                     if (allTexts().any { it.endsWith("plants watered") }) sawSuccess = true
+                    fewestRows = minOf(fewestRows, rowCount())
                 }
                 waitFor { exists(hasText("water-all refused", substring = true)) }
                 assertTrue(!sawSuccess, "no success state")
+                assertEquals(n, fewestRows, "rows never leave the filter between the error and the rollback")
                 val texts = allTexts()
                 assertEquals(n, texts.count { it.contains("overdue") }, "rows are due again")
                 assertTrue(texts.any { it == "Water ($n)" }, "the chip count is back")
@@ -572,6 +577,10 @@ class WaterAllChoreographyTest {
             }
         }
     }
+
+    private fun androidx.compose.ui.test.ComposeUiTest.rowCount(): Int =
+        onAllNodes(hasContentDescription("Open plant card ", substring = true)).fetchSemanticsNodes()
+            .count { it.boundsInRoot.height > 0f }
 
     private fun offlineScenario(locale: String, message: String, mark: String) {
         val n = 3

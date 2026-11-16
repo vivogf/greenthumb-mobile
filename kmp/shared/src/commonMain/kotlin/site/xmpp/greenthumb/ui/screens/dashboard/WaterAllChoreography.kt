@@ -7,7 +7,11 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlin.math.abs
+import kotlinx.datetime.LocalDate
 import site.xmpp.greenthumb.core.network.PlantDto
+import site.xmpp.greenthumb.data.WateringStatus
+import site.xmpp.greenthumb.data.wateringStatus
+import site.xmpp.greenthumb.season.SeasonContext
 import site.xmpp.greenthumb.ui.theme.Motion
 
 /** Глубина провала прозрачности пилюль в конце хореографии (1 → 0.35 → 1). */
@@ -42,6 +46,24 @@ internal fun waterAllPillAlpha(elapsedMs: Long, endMs: Long, reduceMotion: Boole
     if (local < 0 || local >= Motion.WaterAllPillDipMs) return 1f
     val p = local.toFloat() / Motion.WaterAllPillDipMs
     return 1f - PillDipDepth * (1f - abs(2f * p - 1f))
+}
+
+/**
+ * Откат после отказа сервера уже дошёл до списка [plants]: ни одно растение запуска не выглядит
+ * политым. Растение, которого в списке нет (удалено), не держит ожидание.
+ */
+internal fun waterAllRollbackVisible(
+    plants: List<PlantDto>,
+    dueIds: Set<String>,
+    today: LocalDate,
+    season: SeasonContext,
+): Boolean {
+    val byId = plants.associateBy { it.id }
+    return dueIds.all { id ->
+        val plant = byId[id] ?: return@all true
+        wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season, plant.snoozedUntil) !=
+            WateringStatus.Healthy
+    }
 }
 
 /** Что показывает слот кнопок массовых действий. */
@@ -90,6 +112,9 @@ internal class WaterAllRun(
      */
     var written: Boolean by mutableStateOf(false)
 
+    /** Сервер отказал: смены в конце уже не будет, экран держит снимок до видимого отката. */
+    var failed: Boolean by mutableStateOf(false)
+
     /** Кадр, в котором данные, чип и пилюли сменились вместе; −1 до него. */
     var switchAtMs: Long by mutableLongStateOf(-1L)
         private set
@@ -103,7 +128,7 @@ internal class WaterAllRun(
      */
     fun onFrame(elapsed: Long): Boolean {
         elapsedMs = elapsed
-        if (switchAtMs < 0 && written && elapsed >= endMs) switchAtMs = elapsed
+        if (switchAtMs < 0 && !failed && written && elapsed >= endMs) switchAtMs = elapsed
         return switchAtMs < 0 || elapsed < switchAtMs + if (reduceMotion) 0 else Motion.WaterAllPillDipMs
     }
 

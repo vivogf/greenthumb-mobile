@@ -76,6 +76,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -179,6 +180,9 @@ import site.xmpp.greenthumb.ui.theme.greenThumbExtendedColors
 private const val StatusPillAlpha: Float = 24f / 255f
 private const val BulkPendingAlpha: Float = 18f / 255f
 private const val BulkBannerBorderAlpha: Float = 36f / 255f
+
+/** Предел ожидания отката «Полить все» в списке; дольше снимок не держится. */
+private const val WATER_ALL_ROLLBACK_WAIT_MS: Long = 1_000
 
 /**
  * Экран дашборда (Stage 7 п.7, фича screen-dashboard) — порт
@@ -509,8 +513,14 @@ public fun DashboardScreen(
                     started.offline = true
                     started.requestDone = true
                 } else {
-                    if (waterAllRun === started) waterAllRun = null
                     errorDialogMessage = error.message ?: error.toString()
+                    // Откат уже в Room, но поток plants приносит его экрану позже ответа. До этого
+                    // экран держит снимок, иначе строки на кадр уходят из фильтра («No plants found»).
+                    started.failed = true
+                    withTimeoutOrNull(WATER_ALL_ROLLBACK_WAIT_MS) {
+                        snapshotFlow { plants }.first { waterAllRollbackVisible(it, started.allDueIds, today, season) }
+                    }
+                    if (waterAllRun === started) waterAllRun = null
                 }
             }
         }

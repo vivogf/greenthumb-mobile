@@ -71,6 +71,33 @@ class WaterAllTimingTest {
     }
 
     @Test
+    fun a_refused_run_never_switches_even_after_the_write() {
+        val r = run(3)
+        r.written = true
+        r.failed = true
+        r.onFrame(r.endMs + 500)
+        assertTrue(!r.finished, "the snapshot stays until the rollback is visible")
+    }
+
+    @Test
+    fun the_rollback_is_visible_only_when_no_plant_of_the_run_looks_watered() {
+        val today = kotlinx.datetime.LocalDate(2026, 11, 16)
+        fun plant(id: String, last: String) = site.xmpp.greenthumb.core.network.PlantDto(
+            id = id, userId = "u", name = id, location = "", photoUrl = "", lastWateredDate = last,
+            waterFrequencyDays = 3, createdAt = "2026-01-01T00:00:00Z",
+        )
+        val season = site.xmpp.greenthumb.season.SeasonContext.Off
+        val ids = setOf("a", "b")
+        val watered = listOf(plant("a", "2026-11-16"), plant("b", "2026-11-16"))
+        val half = listOf(plant("a", "2026-11-06"), plant("b", "2026-11-16"))
+        val back = listOf(plant("a", "2026-11-06"), plant("b", "2026-11-05"))
+        assertTrue(!waterAllRollbackVisible(watered, ids, today, season), "watered rows: still waiting")
+        assertTrue(!waterAllRollbackVisible(half, ids, today, season), "one row still watered: waiting")
+        assertTrue(waterAllRollbackVisible(back, ids, today, season), "all rows due again")
+        assertTrue(waterAllRollbackVisible(back.take(1), ids, today, season), "a deleted plant does not block")
+    }
+
+    @Test
     fun offline_clocks_turn_into_checks_once_the_replay_saved_the_plant() {
         val r = WaterAllRun(
             visibleDueIds = listOf("d0"),
