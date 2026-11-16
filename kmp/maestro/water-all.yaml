@@ -1,0 +1,76 @@
+# «Полить все», вариант C «Тихие галочки» (VAL-WALL-*), emulator elt_test against local staging, English UI.
+# Before each run set N due plants on staging (last_watered_date in the past, frequency 3) and keep the rest
+# healthy; the app must be signed in and show the plant list. Timing and bounds come from screen recordings
+# (frames, 16 ms resolution) and uiautomator dumps, not from this flow; the flow drives the screen and checks
+# the end states.
+#
+# Run with maestro test -e STEP=<step> -e N=<due count> water-all.yaml
+#   STEP=online    Water filter, pull to refresh, tap Water All: rows stay on the filter with checks,
+#                  «N plants watered» shows, the chip loses its count; All -> Water shows the empty state.
+#   STEP=offline   the same with airplane mode already on: the offline message shows, no success banner,
+#                  rows show «not saved yet». Turn airplane mode off afterwards; the journal sends one POST.
+#   STEP=repeat    three quick taps on Water All: one POST in the server log (check outside the flow).
+appId: com.greenthumbplantcare.debug
+name: GreenThumb water all (variant C)
+---
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 20000
+- tapOn: "All"
+- tapOn: "Water( \\(\\d+\\))?"
+- runFlow:
+    when:
+      true: ${STEP != 'offline'}
+    commands:
+      - swipe:
+          start: 50%, 35%
+          end: 50%, 85%
+          duration: 900
+- extendedWaitUntil:
+    visible: "Water \\(${N}\\)"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "Water All"
+    timeout: 10000
+- runFlow:
+    when:
+      true: ${STEP == 'online'}
+    commands:
+      - tapOn: "Water All"
+      - extendedWaitUntil:
+          visible: ".*plants? watered"
+          timeout: 10000
+      - assertVisible: "\\d+ days? left"
+      - assertVisible: "Water"
+      - assertNotVisible: "Water \\(\\d+\\)"
+      - assertNotVisible: "No plants found"
+      - tapOn: "All"
+      - tapOn: "Water"
+      - extendedWaitUntil:
+          visible: "No plants found"
+          timeout: 5000
+- runFlow:
+    when:
+      true: ${STEP == 'offline'}
+    commands:
+      - tapOn: "Water All"
+      - extendedWaitUntil:
+          visible: "No connection. The watering is saved on the phone and will be sent when the network is back."
+          timeout: 2000
+      - extendedWaitUntil:
+          visible: "not saved yet"
+          timeout: 5000
+      - assertNotVisible: ".*plants? watered"
+- runFlow:
+    when:
+      true: ${STEP == 'repeat'}
+    commands:
+      - tapOn:
+          text: "Water All"
+          repeat: 3
+          delay: 50
+      - extendedWaitUntil:
+          visible: ".*plants? watered"
+          timeout: 10000
