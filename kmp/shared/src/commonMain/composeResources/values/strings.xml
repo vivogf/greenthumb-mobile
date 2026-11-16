@@ -84,6 +84,7 @@
     <string name="dashboard_plantsPostponed">plants postponed</string>
     <string name="dashboard_refreshFailed">Couldn’t refresh — showing saved data</string>
     <string name="dashboard_unsaved">not saved yet</string>
+    <string name="dashboard_waterAllOffline">No connection. The watering is saved on the phone and will be sent when the network is back.</string>
     <string name="dashboard_databaseError">Local database error</string>
     <string name="dashboard_loadFailed">Could not load your plants. Check your connection and try again.</string>
     <string name="dashboard_bulkScope">Both buttons act on every plant that needs water, including plants hidden by search. “Postpone All” reminds you about them tomorrow and keeps their watering date.</string>

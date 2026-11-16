@@ -88,6 +88,7 @@
     <string name="dashboard_plantsPostponed">растений отложено</string>
     <string name="dashboard_refreshFailed">Не удалось обновить — показаны сохранённые данные</string>
     <string name="dashboard_unsaved">не сохранено</string>
+    <string name="dashboard_waterAllOffline">Нет сети. Полив сохранён на телефоне и отправится, когда сеть появится.</string>
     <string name="dashboard_databaseError">Ошибка чтения локальной базы</string>
     <string name="dashboard_loadFailed">Не удалось загрузить растения. Проверьте подключение и попробуйте снова.</string>
     <string name="dashboard_bulkScope">Обе кнопки действуют на все растения, которым нужен полив, включая скрытые поиском. «Отложить все» напомнит о них завтра, дата полива не меняется.</string>

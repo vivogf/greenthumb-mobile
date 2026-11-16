@@ -1,5 +1,8 @@
 package site.xmpp.greenthumb.ui.screens.dashboard
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -42,16 +45,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -59,10 +67,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -86,6 +97,7 @@ import site.xmpp.greenthumb.data.daysUntilWatering
 import site.xmpp.greenthumb.data.wateringStatus
 import site.xmpp.greenthumb.ui.components.GtAlertDialog
 import site.xmpp.greenthumb.ui.components.GtAlertButton
+import site.xmpp.greenthumb.ui.components.GtBulkCheckButton
 import site.xmpp.greenthumb.ui.components.GtCheckMark
 import site.xmpp.greenthumb.ui.components.GtChip
 import site.xmpp.greenthumb.ui.components.GtClockMark
@@ -104,7 +116,6 @@ import site.xmpp.greenthumb.ui.components.GtSmartCameraButton
 import site.xmpp.greenthumb.ui.components.GtSearchMark
 import site.xmpp.greenthumb.ui.components.GtSkeleton
 import site.xmpp.greenthumb.ui.components.GtSkeletonMode
-import site.xmpp.greenthumb.ui.components.GtThanosSnap
 import site.xmpp.greenthumb.ui.components.GtTextField
 import site.xmpp.greenthumb.ui.components.GtWaterButton
 import site.xmpp.greenthumb.ui.components.GtWaterDropMark
@@ -144,6 +155,7 @@ import site.xmpp.greenthumb.ui.res.dashboard_startTracking
 import site.xmpp.greenthumb.ui.res.dashboard_tryDifferentFilter
 import site.xmpp.greenthumb.ui.res.dashboard_tryDifferentSearch
 import site.xmpp.greenthumb.ui.res.dashboard_waterAll
+import site.xmpp.greenthumb.ui.res.dashboard_waterAllOffline
 import site.xmpp.greenthumb.ui.res.dashboard_wateringAllPending
 import site.xmpp.greenthumb.ui.res.plant_overdue
 import site.xmpp.greenthumb.ui.res.progress_retry
@@ -151,6 +163,7 @@ import site.xmpp.greenthumb.ui.res.plant_daysLeft
 import site.xmpp.greenthumb.ui.res.plant_water
 import site.xmpp.greenthumb.ui.res.plant_watered
 import site.xmpp.greenthumb.ui.res.plant_waterToday
+import site.xmpp.greenthumb.ui.theme.LocalReduceMotion
 import site.xmpp.greenthumb.ui.theme.Motion
 import site.xmpp.greenthumb.ui.theme.Radii
 import site.xmpp.greenthumb.ui.theme.Sizes
@@ -179,9 +192,11 @@ private const val BulkBannerBorderAlpha: Float = 36f / 255f
  * - фильтр-чипы all/needsWater/healthy со счётчиком needsWater
  *   ([GtChip] — порт FilterTab);
  * - кнопки «полить все»/«перенести все» — только при needsWaterCount>0 и
- *   фильтре needsWater (RN);
- * - баннер массового полива: «Поливаем N растений…» на время запроса →
- *   «N полито» на [Motion.BulkWaterSuccessBannerMs];
+ *   фильтре needsWater (RN), в слоте постоянной высоты;
+ * - «Полить все» — вариант C «Тихие галочки» ([WaterAllRun]): галочки на кнопках
+ *   строк лесенкой, строки не двигаются, данные и счётчики меняются в конце;
+ *   баннер «Поливаем N растений…» → «N полито» ([Motion.BulkWaterSuccessBannerMs])
+ *   в том же слоте;
  * - список/карточки/сетка 3 колонки, статусы из [wateringStatus];
  * - pull-to-refresh ([PullToRefreshBox] — отдельный ручной стейт, не
  *   общий флаг);
@@ -204,9 +219,9 @@ private const val BulkBannerBorderAlpha: Float = 36f / 255f
  * - анимации отвязаны от данных (architecture.md §7): репозиторий пишет
  *   Room немедленно, поэтому per-card «Watering…» массового полива RN
  *   (артефакт «кэш ещё не обновлён») не переносится — состояние несёт
- *   баннер; карточка при незакрытом журнале помечена строкой `dashboard_unsaved`.
- *   ThanosSnap — эффект одноразовым набором снап-id (M10); кнопки полива —
- *   [GtWaterButton] (частицы + Medium-гаптика внутри, RN-паритет);
+ *   баннер; карточка при незакрытом журнале помечена `dashboard_unsaved` в строке
+ *   пилюли (высота строки не меняется). Распад ThanosSnap RN заменён вариантом C
+ *   (M5); кнопки полива — [GtWaterButton] (частицы + Medium-гаптика внутри, RN-паритет);
  * -Ionicons → Canvas-метки (прецедент GtBottomTabs); «#ff6b6b»/«#fbbf24»
  *   сетки → scheme.error/extended.amber (литералы вне палитры не переносятся);
  * - RN-ошибка чтения кэша (полноэкранная) и полоса «не удалось обновить» —
@@ -268,23 +283,13 @@ public fun DashboardScreen(
     val layoutPref by settings.layoutMode.collectAsState(initial = null)
     val viewMode = layoutPref ?: LayoutMode.List
     var isManualRefreshing by remember { mutableStateOf(false) }
-    var bulkPendingCount by remember { mutableStateOf<Int?>(null) }
-    var bulkSuccessCount by remember { mutableStateOf<Int?>(null) }
     var postponePending by remember { mutableStateOf(false) }
     var wateringIds by remember { mutableStateOf(emptySet<String>()) }
-    // Распад при массовом поливе (M10): id карточек с эффектом ThanosSnap.
-    // Данные не ждут эффекта — Room обновлён оптимистикой репозитория;
-    // snapHeldIds держит карточки-призраки в списке с клика (запись их
-    // мгновенно выводит из фильтра — эффект владеет их видимостью),
-    // snappingIds включает распад по успеху запроса (RN onSuccess);
-    // оба снимаются через [Motion.BulkWaterSnapMs] (RN-ритм снятия снапа).
-    var snappingIds by remember { mutableStateOf(emptySet<String>()) }
-    var snapHeldIds by remember { mutableStateOf(emptySet<String>()) }
-    // Порядок рендера на момент клика «полить все» (до M4-записи): held-
-    // карточки держат эти позиции весь распад — иначе пост-мутационная
-    // сортировка прыгает им в хвост (M10-фикс F1; RN удерживал их на
-    // прежних местах). Снимается вместе с snapHeldIds.
-    var snapOrderIds by remember { mutableStateOf(emptyList<String>()) }
+    // «Полить все» (вариант C): живёт с нажатия до ухода с фильтра/экрана/из приложения или
+    // ручного обновления; plain remember — уход с экрана оставляет чистое состояние.
+    var waterAllRun by remember { mutableStateOf<WaterAllRun?>(null) }
+    val reduceMotion = LocalReduceMotion.current
+    val resumed by foreground.isResumed.collectAsState()
     var errorDialogMessage by remember { mutableStateOf<String?>(null) }
     val postponeAllNetworkText = stringResource(Res.string.dashboard_postponeAllNetworkRequired)
 
@@ -296,9 +301,15 @@ public fun DashboardScreen(
         else -> null
     }
 
-    val hasPlants = plants.isNotEmpty()
-    val dueCount = needsWaterCount(plants, today, season)
-    val filteredPlants = filterAndSortPlants(plants, searchQuery, filter, today, season)
+    // До конца хореографии экран показывает данные на момент нажатия: Room уже записан
+    // репозиторием, но строки, чип и счётчики меняются только в конце (architecture.md §4).
+    val run = waterAllRun
+    val frozen = run != null && !run.finished
+    val shownPlants = if (run != null && frozen) run.snapshot else plants
+    val shownUnsavedIds = if (run != null && frozen) run.unsavedSnapshot else unsavedIds
+    val hasPlants = shownPlants.isNotEmpty()
+    val dueCount = needsWaterCount(shownPlants, today, season)
+    val filteredPlants = filterAndSortPlants(shownPlants, searchQuery, filter, today, season)
 
     // ── Обновления: replay журнала → координатор (первый показ, сеть) —
     // механика интерим-экрана Stage 6 (VAL-OFF-004).
@@ -367,6 +378,19 @@ public fun DashboardScreen(
         if (repo.lastSyncedAtMillis() != null) everSynced = true
         banner = repo.syncBanner()
     }
+    // «N полито» — с конца хореографии и ответа сервера, [Motion.BulkWaterSuccessBannerMs];
+    // слот после этого остаётся (пустой), строки — на месте.
+    LaunchedEffect(run) {
+        val active = run ?: return@LaunchedEffect
+        snapshotFlow { active.finished && active.requestDone }.first { it }
+        if (active.offline) return@LaunchedEffect
+        delay(Motion.BulkWaterSuccessBannerMs.toLong())
+        active.successOver = true
+    }
+    // Уход из приложения — как уход с фильтра: при возврате только то, что ещё нужно полить.
+    LaunchedEffect(resumed) {
+        if (!resumed) waterAllRun = null
+    }
     // Возраст sync_meta растёт сам по себе; RN пересчитывал возраст на каждом
     // рендере — здесь тик в полпорога, баннер появляется без других событий.
     LaunchedEffect(repo) {
@@ -382,6 +406,8 @@ public fun DashboardScreen(
     fun refreshManual() {
         if (isManualRefreshing) return
         isManualRefreshing = true
+        // Обновление показывает правду Room: политые строки уходят с «Нужен полив».
+        waterAllRun = null
         scope.launch {
             try {
                 repo.refresh()
@@ -417,64 +443,65 @@ public fun DashboardScreen(
     }
 
     /**
-     * Массовый полив (RN waterAllMutation): pending-баннер «Поливаем N…» на
-     * время запроса → success-баннер «N полито» на 2400 мс. Данные репозиторий
-     * обновляет немедленно (до конца анимации — вкладочный чек VAL-DASH-006);
-     * N фиксируется ДО записи (после оптимистичной записи все healthy).
-     * Ошибка — алерт (RN onError showAlert).
+     * «Полить все», вариант C «Тихие галочки» (library/water-all-animation.md «Chosen variant»).
      *
-     * Эффект отвязан от данных (M4-механизм, architecture.md §7): RN держал
-     * запись кэша 1150 мс ([Motion.BulkWaterSnapMs]) ради ThanosSnap — здесь
-     * запись уже сделана репозиторием, распад ([GtThanosSnap]) — одноразовое
-     * событие по id «полить» до записи (RN context.ids из onMutate); набор
-     * снапа живёт те же 1150 мс (RN тоже снимает его на BULK_WATER_SNAP_MS).
+     * Нажатие запоминает данные на момент нажатия и порядок видимых строк ([WaterAllRun]); по кадрам
+     * на кнопках должных строк рисуются кольцо и галочка (60 мс лесенка, 400 мс на галочку), до конца
+     * экран показывает снимок. Репозиторий при этом пишет полив сразу: журнал хранит его офлайн и
+     * дошлёт одним POST, а выход с экрана посреди хореографии ничего не теряет. Это «равноценная
+     * гарантия» из architecture.md §4: видимое обновление — в конце, запись — сразу.
+     *
+     * Запрос выполняется в [NonCancellable]: уход с экрана не обрывает POST на полпути (иначе журнал
+     * дослал бы его второй раз). Ошибка сервера откатывает данные в репозитории; здесь — сообщение и
+     * сброс запуска. Нет сети — честное сообщение в слоте сразу, часы вместо галочек, без «полито».
+     * Повторное нажатие до конца запуска ничего не делает.
      */
     fun waterAll() {
-        if (bulkPendingCount != null) return
-        val due = dueCount
-        val dueIds = plants
+        val current = waterAllRun
+        if (current != null && (!current.finished || !current.requestDone)) return
+        if (dueCount == 0) return
+        val visibleIds = filteredPlants.map { it.id }
+        val dueIds = shownPlants
             .filter {
                 wateringStatus(it.lastWateredDate, it.waterFrequencyDays, today, season, it.snoozedUntil) !=
                     WateringStatus.Healthy
             }
             .map { it.id }
-        bulkPendingCount = due
-        if (dueIds.isNotEmpty()) {
-            snapHeldIds = dueIds.toSet()
-            snapOrderIds = filteredPlants.map { it.id }
+            .toSet()
+        val started = WaterAllRun(
+            visibleDueIds = visibleIds.filter { it in dueIds },
+            allDueIds = dueIds,
+            visibleOrder = visibleIds,
+            snapshot = shownPlants,
+            unsavedSnapshot = shownUnsavedIds,
+            reduceMotion = reduceMotion,
+            startsOffline = !online,
+        )
+        waterAllRun = started
+        // Кадры: отсчёт от первого кадра после нажатия, до конца провала пилюль.
+        scope.launch {
+            val startMs = withFrameMillis { it }
+            started.elapsedMs = 0L
+            while (started.elapsedMs < started.lastFrameMs) {
+                withFrameMillis { frameMs -> started.elapsedMs = frameMs - startMs }
+            }
         }
         scope.launch {
             try {
-                repo.waterAll(season)
-                // Запрос закончился — pending-баннер сменяется success-баннером
-                // («N полито» на 2400 мс). Снятие pending только в finally
-                // держало спиннер «Поливаем N…» весь success-фазу: текст
-                // «N полито» не показывался никогда.
-                bulkPendingCount = null
-                bulkSuccessCount = due
-                if (dueIds.isNotEmpty()) {
-                    snappingIds = dueIds.toSet()
-                    launch {
-                        delay(Motion.BulkWaterSnapMs.toLong())
-                        snappingIds = emptySet()
-                        snapHeldIds = emptySet()
-                        snapOrderIds = emptyList()
-                    }
-                }
-                delay(Motion.BulkWaterSuccessBannerMs.toLong())
-                bulkSuccessCount = null
+                withContext(NonCancellable) { repo.waterAll(season) }
+                started.offline = false
+                started.requestDone = true
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (error: Throwable) {
-                // With due plants the journal already holds the bulk watering:
-                // offline it is queued (pending tag), not failed.
-                if (!(isHeldForReplay(error) && dueIds.isNotEmpty())) {
+                if (isHeldForReplay(error)) {
+                    // Полив лежит в журнале и уйдёт при появлении сети (одним POST).
+                    started.offline = true
+                    started.requestDone = true
+                } else {
+                    if (waterAllRun === started) waterAllRun = null
                     errorDialogMessage = error.message ?: error.toString()
                 }
-                snapHeldIds = emptySet()
-                snapOrderIds = emptyList()
-            } finally {
-                bulkPendingCount = null
             }
         }
     }
@@ -728,62 +755,30 @@ public fun DashboardScreen(
                     DashboardFilterRow(
                         filter = filter,
                         dueCount = dueCount,
-                        onSelect = { filter = it },
+                        onSelect = {
+                            // Другой фильтр отпускает политые строки (вариант C).
+                            if (it != filter) waterAllRun = null
+                            filter = it
+                        },
                     )
                     Spacer(modifier = Modifier.height(Spacing.sm))
 
-                    // Кнопки массовых действий: только needsWaterCount>0 И
-                    // фильтр needsWater (RN).
-                    if (dueCount > 0 && filter == DashboardFilter.NeedsWater) {
-                        // The server picks the plants for both actions; search only narrows the visible list.
-                        Text(
-                            text = stringResource(Res.string.dashboard_bulkScope),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = scheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = Spacing.xl)
-                                .testTag("dashboard_bulkScope"),
-                        )
-                        Spacer(modifier = Modifier.height(Spacing.xs))
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = Spacing.xl),
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-                        ) {
-                            BulkActionButton(
-                                text = stringResource(Res.string.dashboard_waterAll),
-                                contentDescription = stringResource(Res.string.a11y_waterAll),
-                                icon = { GtWaterDropMark(tint = it, modifier = Modifier.size(Spacing.md + Spacing.xxs)) },
-                                container = scheme.primary,
-                                contentColor = scheme.onPrimary,
-                                enabled = bulkPendingCount == null,
-                                modifier = Modifier.weight(1f),
-                                onClick = { waterAll() },
-                            )
-                            BulkActionButton(
-                                text = stringResource(Res.string.dashboard_postponeAll),
-                                contentDescription = stringResource(Res.string.a11y_postponeAll),
-                                icon = { GtClockMark(tint = it, modifier = Modifier.size(Spacing.md + Spacing.xxs)) },
-                                container = scheme.surfaceVariant,
-                                contentColor = scheme.onSurfaceVariant,
-                                enabled = !postponePending,
-                                modifier = Modifier.weight(1f),
-                                onClick = { postponeAll() },
-                            )
+                    // Слот массовых действий: кнопки и баннер делят одно место постоянной высоты
+                    // (кнопки всегда измерены, баннер — поверх, crossfade); слот остаётся, пока
+                    // запуск держит строки на фильтре, — строки под ним не прыгают.
+                    if (filter == DashboardFilter.NeedsWater && (dueCount > 0 || run != null)) {
+                        val content = when {
+                            run == null -> BulkSlotContent.Buttons
+                            else -> run.slotContent(unsavedIds).let {
+                                if (it == BulkSlotContent.Empty && dueCount > 0) BulkSlotContent.Buttons else it
+                            }
                         }
-                        Spacer(modifier = Modifier.height(Spacing.sm))
-                    }
-
-                    // Баннер массового полива: pending → success (2400 мс).
-                    val pendingCount = bulkPendingCount
-                    val successCount = bulkSuccessCount
-                    if (pendingCount != null || successCount != null) {
-                        BulkWaterBanner(
-                            pendingCount = pendingCount,
-                            successCount = successCount,
-                            modifier = Modifier.padding(horizontal = Spacing.xl),
+                        BulkActionSlot(
+                            content = content,
+                            dueCount = run?.dueCount ?: dueCount,
+                            postponeEnabled = !postponePending,
+                            onWaterAll = { waterAll() },
+                            onPostponeAll = { postponeAll() },
                         )
                         Spacer(modifier = Modifier.height(Spacing.sm))
                     }
@@ -800,11 +795,24 @@ public fun DashboardScreen(
                         Spacer(modifier = Modifier.height(Spacing.xs))
                     }
 
-                    if (filteredPlants.isEmpty() && snapHeldIds.isEmpty()) {
+                    // Вариант C: политые строки остаются на «Нужен полив» в исходном порядке
+                    // (уже здоровыми), пока пользователь не уйдёт с фильтра. Скрытые поиском
+                    // растения в список не попадают — держится только видимое на момент нажатия.
+                    val renderPlants = if (run != null) {
+                        val matching = filterAndSortPlants(shownPlants, searchQuery, DashboardFilter.All, today, season)
+                            .mapTo(HashSet()) { it.id }
+                        renderPlantsDuringSnap(
+                            filteredPlants = filteredPlants,
+                            allPlants = shownPlants,
+                            snapHeldIds = run.visibleOrder.filterTo(HashSet()) { it in matching },
+                            snapOrderIds = run.visibleOrder,
+                        )
+                    } else {
+                        filteredPlants
+                    }
+                    if (renderPlants.isEmpty()) {
                         // Пустой результат поиска/фильтра — ОТДЕЛЬНЫЙ empty-state
                         // (RN noPlantsFound + tryDifferentSearch/tryDifferentFilter).
-                        // Во время снапа (данные уже обновлены, карточки-призраки
-                        // досиживают) пустое состояние не показываем.
                         RefreshableEmptyState(
                             isRefreshing = isManualRefreshing,
                             onRefresh = { refreshManual() },
@@ -851,27 +859,12 @@ public fun DashboardScreen(
                             onRefresh = { refreshManual() },
                             modifier = Modifier.weight(1f).measureKeyboardOverlapArea(resultsArea),
                         ) {
-                            // Карточки в снап-наборе досиживают в списке, даже когда
-                            // данные уже обновлены и фильтр их больше не отдаёт
-                            // (M4-механизм: запись не ждёт анимацию — видимость
-                            // карточек держит сам эффект; RN достигал того же тем,
-                            // что держал запись кэша 1150 мс). Порядок —
-                            // order-preserving по [snapOrderIds]: карточки держат
-                            // исходные позиции, stagger распада идёт в исходном
-                            // порядке (M10-фикс F1; раньше held дописывались в
-                            // хвост и визуально прыгали вниз).
-                            val renderPlants = renderPlantsDuringSnap(
-                                filteredPlants = filteredPlants,
-                                allPlants = plants,
-                                snapHeldIds = snapHeldIds,
-                                snapOrderIds = snapOrderIds,
-                            )
                             when (viewMode) {
                                 LayoutMode.Grid -> PlantsGrid(
                                     plants = renderPlants,
-                                    unsavedIds = unsavedIds,
+                                    unsavedIds = shownUnsavedIds,
                                     wateringIds = wateringIds,
-                                    snappingIds = snappingIds,
+                                    bulk = run,
                                     today = today,
                                     season = season,
                                     onOpenPlant = onOpenPlant,
@@ -879,9 +872,9 @@ public fun DashboardScreen(
                                 )
                                 else -> PlantsList(
                                     plants = renderPlants,
-                                    unsavedIds = unsavedIds,
+                                    unsavedIds = shownUnsavedIds,
                                     wateringIds = wateringIds,
-                                    snappingIds = snappingIds,
+                                    bulk = run,
                                     today = today,
                                     season = season,
                                     cardMode = viewMode == LayoutMode.Card,
@@ -896,7 +889,6 @@ public fun DashboardScreen(
         }
 
         // ── Smart camera (always, also on the empty dashboard) and the «+» FAB (RN: only with plants).
-        val resumed by foreground.isResumed.collectAsState()
         Row(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
@@ -1000,6 +992,103 @@ private fun ViewModeButton(
     }
 }
 
+/**
+ * Слот массовых действий постоянной высоты: подсказка + две кнопки измеряются всегда (их высота — высота
+ * слота), баннер лежит поверх в тех же границах. Смена содержимого — crossfade
+ * [Motion.WaterAllSlotCrossfadeMs], уход «N полито» — [Motion.BulkWaterBannerFadeMs]. Спрятанные кнопки не
+ * нажимаются и не видны доступности.
+ */
+@Composable
+private fun BulkActionSlot(
+    content: BulkSlotContent,
+    dueCount: Int,
+    postponeEnabled: Boolean,
+    onWaterAll: () -> Unit,
+    onPostponeAll: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val buttonsShown = content == BulkSlotContent.Buttons
+    val buttonsAlpha by animateFloatAsState(
+        targetValue = if (buttonsShown) 1f else 0f,
+        animationSpec = tween(Motion.WaterAllSlotCrossfadeMs),
+        label = "bulkButtons",
+    )
+    val bannerSpec = tween<Float>(
+        if (content == BulkSlotContent.Empty) Motion.BulkWaterBannerFadeMs else Motion.WaterAllSlotCrossfadeMs,
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.xl)
+            .testTag(BULK_SLOT_TAG),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .alpha(buttonsAlpha)
+                .then(if (buttonsShown) Modifier else Modifier.clearAndSetSemantics {}),
+        ) {
+            // The server picks the plants for both actions; search only narrows the visible list.
+            Text(
+                text = stringResource(Res.string.dashboard_bulkScope),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("dashboard_bulkScope"),
+            )
+            Spacer(modifier = Modifier.height(Spacing.xs))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+            ) {
+                BulkActionButton(
+                    text = stringResource(Res.string.dashboard_waterAll),
+                    contentDescription = stringResource(Res.string.a11y_waterAll),
+                    icon = { GtWaterDropMark(tint = it, modifier = Modifier.size(Spacing.md + Spacing.xxs)) },
+                    container = scheme.primary,
+                    contentColor = scheme.onPrimary,
+                    enabled = buttonsShown,
+                    modifier = Modifier.weight(1f),
+                    onClick = onWaterAll,
+                )
+                BulkActionButton(
+                    text = stringResource(Res.string.dashboard_postponeAll),
+                    contentDescription = stringResource(Res.string.a11y_postponeAll),
+                    icon = { GtClockMark(tint = it, modifier = Modifier.size(Spacing.md + Spacing.xxs)) },
+                    container = scheme.surfaceVariant,
+                    contentColor = scheme.onSurfaceVariant,
+                    enabled = buttonsShown && postponeEnabled,
+                    modifier = Modifier.weight(1f),
+                    onClick = onPostponeAll,
+                )
+            }
+        }
+        Crossfade(
+            targetState = content,
+            animationSpec = bannerSpec,
+            modifier = Modifier.matchParentSize(),
+            label = "bulkBanner",
+        ) { shown ->
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                when (shown) {
+                    BulkSlotContent.Pending -> BulkWaterBanner(pendingCount = dueCount, successCount = null)
+                    BulkSlotContent.Success -> BulkWaterBanner(pendingCount = null, successCount = dueCount)
+                    BulkSlotContent.Offline -> BulkWaterBanner(
+                        pendingCount = null,
+                        successCount = null,
+                        offlineMessage = stringResource(Res.string.dashboard_waterAllOffline),
+                    )
+                    BulkSlotContent.Buttons, BulkSlotContent.Empty -> Unit
+                }
+            }
+        }
+    }
+}
+
+/** Test tag of the bulk-action slot (buttons and the water-all banner share it). */
+private const val BULK_SLOT_TAG = "dashboard_bulkSlot"
+
 /** Кнопка массового действия (RN Water All / Postpone All). */
 @Composable
 private fun BulkActionButton(
@@ -1052,6 +1141,8 @@ internal fun BulkWaterBanner(
     pendingCount: Int?,
     successCount: Int?,
     modifier: Modifier = Modifier,
+    /** Нет сети: полив в журнале телефона — значок «нет облака» и честный текст вместо «полито». */
+    offlineMessage: String? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val pending = pendingCount != null
@@ -1070,7 +1161,9 @@ internal fun BulkWaterBanner(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
-        if (pending) {
+        if (offlineMessage != null) {
+            GtCloudOffMark(tint = scheme.onSurfaceVariant, modifier = Modifier.size(Spacing.lg + Spacing.xxs))
+        } else if (pending) {
             CircularProgressIndicator(
                 color = scheme.secondary,
                 modifier = Modifier.size(Spacing.lg + Spacing.xxs),
@@ -1078,7 +1171,9 @@ internal fun BulkWaterBanner(
         } else {
             GtCheckMark(tint = scheme.secondary, modifier = Modifier.size(Spacing.lg + Spacing.xxs))
         }
-        val text = if (pending && pendingCount != null) {
+        val text = if (offlineMessage != null) {
+            offlineMessage
+        } else if (pendingCount != null) {
             // Плюрализм pending-баннера (VAL-DASH-006): ru 1/21 → «растение»,
             // 2/22 → «растения», 5/25 → «растений»; en во всех количествах —
             // «plants», как было.
@@ -1109,15 +1204,15 @@ internal fun BulkWaterBanner(
 
 /**
  * Список и карточки (RN FlatList numColumns=1; card — градиент на фото).
- * Карточка в снап-наборе завёрнута в [GtThanosSnap] (RN renderItemFinal:
- * `snappingIds.has(id)` → `<ThanosSnap snap delay={index * 70}>`).
+ * Строки запуска «Полить все» ([bulk]) вместо кнопки полива показывают [GtBulkCheckButton] того же
+ * размера, их пилюли гаснут вместе в конце хореографии.
  */
 @Composable
 private fun PlantsList(
     plants: List<PlantDto>,
     unsavedIds: Set<String>,
     wateringIds: Set<String>,
-    snappingIds: Set<String>,
+    bulk: WaterAllRun?,
     today: LocalDate,
     season: SeasonContext,
     cardMode: Boolean,
@@ -1133,9 +1228,10 @@ private fun PlantsList(
         ),
         verticalArrangement = Arrangement.spacedBy(if (cardMode) Spacing.lg else Spacing.sm),
     ) {
-        itemsIndexed(plants, key = { _, plant -> plant.id }) { index, plant ->
+        itemsIndexed(plants, key = { _, plant -> plant.id }) { _, plant ->
             val waterColor = statusAccent(plant, today, season)
             val pill = statusPill(plant, today, season)
+            val inBulk = bulk != null && plant.id in bulk.allDueIds
             val item: @Composable (Modifier) -> Unit = { mod ->
                 if (cardMode) {
                     PlantCard(
@@ -1147,6 +1243,7 @@ private fun PlantsList(
                         statusBg = pill.bg,
                         isWatering = plant.id in wateringIds,
                         unsaved = plant.id in unsavedIds,
+                        bulk = if (inBulk) bulk else null,
                         onOpenPlant = onOpenPlant,
                         onWater = onWater,
                         modifier = mod,
@@ -1162,23 +1259,14 @@ private fun PlantsList(
                         accentColor = waterColor,
                         isWatering = plant.id in wateringIds,
                         unsaved = plant.id in unsavedIds,
+                        bulk = if (inBulk) bulk else null,
                         onOpenPlant = onOpenPlant,
                         onWater = onWater,
                         modifier = mod,
                     )
                 }
             }
-            if (plant.id in snappingIds) {
-                GtThanosSnap(
-                    snap = true,
-                    delayMillis = index * Motion.ThanosStaggerMs,
-                    modifier = Modifier.animateItem(),
-                ) {
-                    item(Modifier)
-                }
-            } else {
-                item(Modifier.animateItem())
-            }
+            item(Modifier.animateItem())
         }
     }
 }
@@ -1189,7 +1277,7 @@ private fun PlantsGrid(
     plants: List<PlantDto>,
     unsavedIds: Set<String>,
     wateringIds: Set<String>,
-    snappingIds: Set<String>,
+    bulk: WaterAllRun?,
     today: LocalDate,
     season: SeasonContext,
     onOpenPlant: (String) -> Unit,
@@ -1206,30 +1294,18 @@ private fun PlantsGrid(
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        itemsIndexed(plants, key = { _, plant -> plant.id }) { index, plant ->
-            val cell: @Composable (Modifier) -> Unit = { mod ->
-                PlantGridCell(
-                    plant = plant,
-                    today = today,
-                    season = season,
-                    isWatering = plant.id in wateringIds,
-                    unsaved = plant.id in unsavedIds,
-                    onOpenPlant = onOpenPlant,
-                    onWater = onWater,
-                    modifier = mod,
-                )
-            }
-            if (plant.id in snappingIds) {
-                GtThanosSnap(
-                    snap = true,
-                    delayMillis = index * Motion.ThanosStaggerMs,
-                    modifier = Modifier.animateItem(),
-                ) {
-                    cell(Modifier)
-                }
-            } else {
-                cell(Modifier.animateItem())
-            }
+        itemsIndexed(plants, key = { _, plant -> plant.id }) { _, plant ->
+            PlantGridCell(
+                plant = plant,
+                today = today,
+                season = season,
+                isWatering = plant.id in wateringIds,
+                unsaved = plant.id in unsavedIds,
+                bulk = if (bulk != null && plant.id in bulk.allDueIds) bulk else null,
+                onOpenPlant = onOpenPlant,
+                onWater = onWater,
+                modifier = Modifier.animateItem(),
+            )
         }
     }
 }
@@ -1317,6 +1393,7 @@ private fun PlantListItem(
     accentColor: Color,
     isWatering: Boolean,
     unsaved: Boolean,
+    bulk: WaterAllRun?,
     onOpenPlant: (String) -> Unit,
     onWater: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -1371,18 +1448,25 @@ private fun PlantListItem(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            StatusPill(text = statusText, color = statusColor, bg = statusBg)
-            if (unsaved) {
-                Text(
-                    text = stringResource(Res.string.dashboard_unsaved),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onSurfaceVariant,
-                )
+            // «не сохранено» — в строке пилюли: высота строки не меняется (вариант C).
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+            ) {
+                StatusPill(text = statusText, color = statusColor, bg = statusBg, modifier = bulkPillModifier(bulk))
+                if (unsaved) UnsavedMark(color = scheme.onSurfaceVariant, modifier = Modifier.weight(1f, fill = false))
             }
         }
         // RN WaterButtonWithParticles compact: спиннер живёт ВНУТРИ кнопки
         // (isWatering), всплеск частиц поверх — в компоненте.
-        if (wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season, plant.snoozedUntil) !=
+        if (bulk != null) {
+            GtBulkCheckButton(
+                progress = { bulk.checkProgress(plant.id) },
+                queued = { bulk.offline },
+                compact = true,
+                contentDescription = waterLabel,
+            )
+        } else if (wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season, plant.snoozedUntil) !=
             WateringStatus.Healthy
         ) {
             GtWaterButton(
@@ -1414,6 +1498,7 @@ private fun PlantCard(
     statusBg: Color,
     isWatering: Boolean,
     unsaved: Boolean,
+    bulk: WaterAllRun?,
     onOpenPlant: (String) -> Unit,
     onWater: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -1493,16 +1578,27 @@ private fun PlantCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                StatusPill(text = statusText, color = statusColor, bg = statusBg)
+                if (unsaved) {
+                    UnsavedMark(
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(end = Spacing.xs).weight(1f, fill = false),
+                    )
+                }
+                StatusPill(text = statusText, color = statusColor, bg = statusBg, modifier = bulkPillModifier(bulk))
             }
-            if (unsaved) {
-                Text(
-                    text = stringResource(Res.string.dashboard_unsaved),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onSurfaceVariant,
+            if (bulk != null) {
+                // Кнопка остаётся до ухода с фильтра: карточка не укорачивается в конце хореографии.
+                GtBulkCheckButton(
+                    progress = { bulk.checkProgress(plant.id) },
+                    queued = { bulk.offline },
+                    label = if (bulk.requestDone && !bulk.offline && bulk.finished) {
+                        stringResource(Res.string.plant_watered)
+                    } else {
+                        stringResource(Res.string.plant_water)
+                    },
+                    contentDescription = waterLabel,
                 )
-            }
-            if (wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season, plant.snoozedUntil) !=
+            } else if (wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season, plant.snoozedUntil) !=
                 WateringStatus.Healthy
             ) {
                 // RN WaterButtonWithParticles fullWidth (спиннер/частицы внутри).
@@ -1531,6 +1627,7 @@ private fun PlantGridCell(
     season: SeasonContext,
     isWatering: Boolean,
     unsaved: Boolean,
+    bulk: WaterAllRun?,
     onOpenPlant: (String) -> Unit,
     onWater: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -1599,17 +1696,24 @@ private fun PlantGridCell(
                     horizontalAlignment = Alignment.Start,
                     verticalArrangement = Arrangement.spacedBy(Spacing.xxs / 2),
                 ) {
-                    Text(
-                        text = days.toString(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = numberColor,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier
-                            .testTag("dashboard_grid_days_${plant.id}")
-                            .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(Spacing.xxs))
-                            .padding(horizontal = Spacing.xxs, vertical = Spacing.xxs / 2),
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.xxs),
+                    ) {
+                        Text(
+                            text = days.toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = numberColor,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier
+                                .then(bulkPillModifier(bulk))
+                                .testTag("dashboard_grid_days_${plant.id}")
+                                .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(Spacing.xxs))
+                                .padding(horizontal = Spacing.xxs, vertical = Spacing.xxs / 2),
+                        )
+                        if (unsaved) UnsavedMark(color = Color.White, modifier = Modifier.weight(1f, fill = false))
+                    }
                     GridPlantName(
                         name = plant.name,
                         modifier = Modifier
@@ -1618,20 +1722,19 @@ private fun PlantGridCell(
                     )
                 }
             }
-            if (unsaved) {
-                Text(
-                    text = stringResource(Res.string.dashboard_unsaved),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(Spacing.xxs),
-                )
-            }
-
             // Кнопка полива — правый верхний угол (только не-healthy; RN
             // WaterButtonWithParticles compact: спиннер/частицы внутри).
-            if (needsWater) {
+            if (bulk != null) {
+                GtBulkCheckButton(
+                    progress = { bulk.checkProgress(plant.id) },
+                    queued = { bulk.offline },
+                    compact = true,
+                    contentDescription = waterLabel,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(Spacing.xxs),
+                )
+            } else if (needsWater) {
                 GtWaterButton(
                     onWater = { onWater(plant.id) },
                     isWatering = isWatering,
@@ -1644,6 +1747,23 @@ private fun PlantGridCell(
             }
         }
     }
+}
+
+/** Пилюли строк запуска «Полить все» гаснут вместе в конце хореографии (читается при рисовании). */
+private fun bulkPillModifier(bulk: WaterAllRun?): Modifier =
+    if (bulk == null) Modifier else Modifier.graphicsLayer { alpha = bulk.pillAlpha() }
+
+/** Метка «не сохранено» в одну строку с пилюлей: не добавляет строке высоты. */
+@Composable
+private fun UnsavedMark(color: Color, modifier: Modifier = Modifier) {
+    Text(
+        text = stringResource(Res.string.dashboard_unsaved),
+        style = MaterialTheme.typography.labelSmall,
+        color = color,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier,
+    )
 }
 
 /**
