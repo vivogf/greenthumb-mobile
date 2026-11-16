@@ -7,7 +7,10 @@
 #              Room cache and WorkManager jobs (the widget's periodic job lives in that data).
 # STEP=place   open the launcher widget picker and expand "GreenThumb Debug". The Pixel launcher
 #              on elt_test has no "Add" button, so finish with an adb drag from the preview:
-#              adb -s emulator-5554 shell input draganddrop 720 2700 720 1000 2500
+#              adb -s emulator-5554 shell input draganddrop 720 <y> 720 1000 2500
+#              <y> is the centre of the "GreenThumb: watering" preview and moves with the picker scroll:
+#              take it from a screenshot or uiautomator dump first (seen on 1440x3120: 1670 and 2890;
+#              2700 missed the preview and only closed the picker).
 # STEP=remove  check the widget is on the home screen. The launcher removes it by a drag to the
 #              "Remove" target at the top, which Maestro cannot hold, so finish with:
 #              adb -s emulator-5554 shell "input motionevent DOWN 870 1000; sleep 1.5;

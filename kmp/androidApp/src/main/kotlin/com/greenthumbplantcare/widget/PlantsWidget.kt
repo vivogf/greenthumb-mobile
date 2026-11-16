@@ -41,11 +41,14 @@ class PlantsWidget : GlanceAppWidget() {
             val snapshot by snapshots.collectAsState(initial)
             val ui = buildWidgetUiNow(snapshot, latitudes)
             val texts = remember(snapshot.language) { widgetTexts(context, snapshot.language) }
+            // Строки есть только при аккаунте; кнопка несёт его id, чтобы нажатие после смены аккаунта ничего не полило.
+            val userId = snapshot.account?.userId.orEmpty()
             PlantsWidgetContent(
                 ui = ui,
                 texts = texts,
                 openPlant = { plantId -> actionStartActivity(plantIntent(context, plantId)) },
                 openApp = actionStartActivity(Intent(context, MainActivity::class.java)),
+                waterPlant = { plantId -> WidgetWaterCallback.action(userId, plantId) },
             )
         }
     }
@@ -83,5 +86,7 @@ internal fun widgetTexts(context: Context, saved: AppLanguage?): WidgetTexts {
         dueToday = res.getString(R.string.widget_due_today),
         overdue = { days -> res.getString(R.string.widget_overdue, days) },
         more = { count -> res.getString(R.string.widget_more, count) },
+        water = res.getString(R.string.widget_water),
+        waterDescription = { name -> res.getString(R.string.widget_water_description, name) },
     )
 }

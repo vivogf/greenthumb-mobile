@@ -14,7 +14,9 @@ import site.xmpp.greenthumb.core.storage.registerAppContext
 import site.xmpp.greenthumb.data.AccountPlantGate
 import site.xmpp.greenthumb.data.AccountWidgetSource
 import site.xmpp.greenthumb.data.PlantWidgetSource
+import site.xmpp.greenthumb.data.WidgetWatering
 import site.xmpp.greenthumb.data.accountGate
+import site.xmpp.greenthumb.season.TzLatitudesStore
 
 /**
  * Владелец объектов времени жизни процесса (architecture.md §9, фикс M6
@@ -74,4 +76,16 @@ class GreenThumbApplication : Application() {
 
     /** Read-only account data of the home-screen widget (same DataStore and gate as the app). */
     val widgetSource: PlantWidgetSource by lazy { AccountWidgetSource(sessionGraph.settings, plantGate) }
+
+    /**
+     * Кнопка «Полил» виджета: тот же гейт баз и тот же [site.xmpp.greenthumb.data.PlantRepository], что у
+     * приложения; сессию холодного процесса поднимает идемпотентный startupIfNeeded (вход ключом при 401).
+     */
+    val widgetWatering: WidgetWatering by lazy {
+        WidgetWatering(
+            startSession = { sessionGraph.manager.startupIfNeeded() },
+            repositoryOf = { userId -> plantGate.openIfPresent(userId) },
+            latitudes = { TzLatitudesStore.loadOrEmpty() },
+        )
+    }
 }

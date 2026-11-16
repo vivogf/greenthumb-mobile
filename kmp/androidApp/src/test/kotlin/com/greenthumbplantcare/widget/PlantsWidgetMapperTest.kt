@@ -31,6 +31,8 @@ class PlantsWidgetMapperTest {
         dueToday = "Today",
         overdue = { days -> "$days d overdue" },
         more = { count -> "+$count more" },
+        water = "Watered",
+        waterDescription = { name -> "Mark $name as watered" },
     )
     private val noAction = object : Action {}
     private val zoned: (SeasonMode) -> SeasonContext = { mode -> SeasonContext(mode, "Europe/Moscow", TzLatitudes.Empty) }
@@ -44,7 +46,7 @@ class PlantsWidgetMapperTest {
     private fun GlanceAppWidgetUnitTest.render(snapshot: WidgetSnapshot, today: String) {
         setAppWidgetSize(DpSize(250.dp, 320.dp))
         val ui = buildWidgetUi(snapshot, LocalDate.parse(today), zoned)
-        provideComposable { PlantsWidgetContent(ui, texts, { noAction }, noAction) }
+        provideComposable { PlantsWidgetContent(ui, texts, { noAction }, noAction, { noAction }) }
     }
 
     private val sevenDue = listOf(

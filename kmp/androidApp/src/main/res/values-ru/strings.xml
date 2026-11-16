@@ -9,4 +9,6 @@
     <string name="widget_due_today">Сегодня</string>
     <string name="widget_overdue">Просрочено: %1$d дн.</string>
     <string name="widget_more">ещё %1$d</string>
+    <string name="widget_water">Полил</string>
+    <string name="widget_water_description">Отметить полив: %1$s</string>
 </resources>
