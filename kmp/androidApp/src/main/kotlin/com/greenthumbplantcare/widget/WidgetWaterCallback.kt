@@ -12,6 +12,7 @@ import androidx.glance.appwidget.updateAll
 import com.greenthumbplantcare.GreenThumbApplication
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
+import site.xmpp.greenthumb.core.network.SessionSuperseded
 
 /**
  * Кнопка «Полил» строки виджета (architecture §3.4). Параметры называют аккаунт, для которого нарисована строка, и
@@ -30,6 +31,9 @@ class WidgetWaterCallback : ActionCallback {
                 // в офлайн-журнале и уходит при следующем replay.
                 val result = withTimeoutOrNull(TIMEOUT_MS) { app.widgetWatering.water(userId, plantId) }
                 Log.i(TAG, "widget watering: ${result ?: "timed out"}")
+            } catch (_: SessionSuperseded) {
+                // Смена сессии во время старта: это не отмена корутины, перерисовку ниже выполнить нужно.
+                Log.i(TAG, "widget watering: session changed")
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (error: Throwable) {

@@ -91,7 +91,7 @@ class PlantsWidgetContentTest {
             .assertHasContentDescriptionEqualTo("Mark Monstera as watered")
         onNode(hasContentDescriptionEqualTo("Mark Fern as watered")).assertHasClickAction()
         onNode(hasTextEqualTo("+4 more")).assertExists()
-        // One button action per listed row, built for that row's plant; none for the four hidden plants.
+        // По одному действию кнопки на показанную строку, для её растения; для четырёх скрытых растений — ни одного.
         assertEquals(listOf("a", "b"), waterRequests.distinct())
     }
 

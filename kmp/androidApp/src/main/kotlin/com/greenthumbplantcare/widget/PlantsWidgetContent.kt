@@ -54,9 +54,9 @@ private val overdue = ColorProvider(day = Color(0xFFC62828), night = Color(0xFFE
 private val onAccent = ColorProvider(day = Color(0xFFFFFFFF), night = Color(0xFF10301A))
 
 /**
- * Widget body. [openPlant] builds the tap action of one row (the exact plant), [openApp] is the tap
- * action of the rest of the widget. [waterPlant] — действие кнопки «Полил» показанной строки; кнопка есть только у
- * показанных строк к поливу, у остальных состояний и у строки «ещё N» её нет.
+ * Тело виджета. [openPlant] строит действие нажатия на строку (именно это растение), [openApp] — нажатие на
+ * остальной виджет, [waterPlant] — кнопку «Полил» показанной строки. Кнопка есть только у показанных строк к поливу;
+ * у остальных состояний и у строки «ещё N» её нет.
  */
 @Composable
 fun PlantsWidgetContent(
