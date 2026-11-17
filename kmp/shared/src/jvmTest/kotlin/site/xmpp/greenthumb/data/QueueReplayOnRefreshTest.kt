@@ -392,4 +392,85 @@ class QueueReplayOnRefreshTest {
             assertTrue(box.repo.pendingJournal().isEmpty())
         }
     }
+
+    @Test
+    fun held_row_does_not_block_the_server_data_on_pull_to_refresh() = runBlocking<Unit> {
+        val server = Server(listOf(overduePlant()))
+        open(server).use { box ->
+            box.repo.refresh()
+            server.stall = Stall.Lost
+            assertFailsWith<ApiError.Timeout> { box.repo.water("overdue") }
+            // Записи всё ещё зависают, GET отвечает; на сервере появилось растение с другого устройства.
+            server.plants = server.plants + healthyPlant()
+
+            assertFailsWith<ApiError.Timeout> { box.repo.replayThenRefresh() }
+
+            assertEquals(setOf("overdue", "healthy"), box.repo.currentPlants().map { it.id }.toSet())
+            assertEquals(MutationType.WATER, box.repo.pendingJournal().single().type)
+            assertEquals(TODAY, box.local("overdue").lastWateredDate, "the queued watering stays on the phone")
+            assertEquals(2, server.attempts.size)
+        }
+    }
+
+    @Test
+    fun held_row_does_not_block_the_server_data_on_return_to_the_app() = runBlocking<Unit> {
+        var now = SYNCED_AT
+        val server = Server(listOf(overduePlant()))
+        open(server, now = { now }).use { box ->
+            box.repo.refresh()
+            server.stall = Stall.Lost
+            assertFailsWith<ApiError.Timeout> { box.repo.water("overdue") }
+            server.plants = server.plants + healthyPlant()
+
+            now = SYNCED_AT + 5 * 60_000L
+            val outcome = assertIs<RefreshOutcome.Failed>(returnToApp(box) { now })
+            assertIs<ApiError.Timeout>(outcome.cause)
+
+            assertEquals(setOf("overdue", "healthy"), box.repo.currentPlants().map { it.id }.toSet())
+            assertEquals(MutationType.WATER, box.repo.pendingJournal().single().type)
+        }
+    }
+
+    @Test
+    fun app_start_with_a_held_row_sends_it_once_then_reads_the_server() = runBlocking<Unit> {
+        var now = SYNCED_AT
+        val server = Server(listOf(overduePlant()))
+        open(server, now = { now }).use { box ->
+            box.repo.refresh()
+            server.stall = Stall.Lost
+            assertFailsWith<ApiError.Timeout> { box.repo.water("overdue") }
+            server.attempts.clear()
+            server.order.clear()
+
+            // Порядок дашборда при первом показе: replayPending, затем координатор.
+            now = SYNCED_AT + 5 * 60_000L
+            assertIs<ReplayResult.Held>(box.repo.replayPending())
+            assertIs<RefreshOutcome.Refreshed>(dashboardRefreshCoordinator(box.repo, { now }).onFirstShow())
+
+            assertEquals(listOf("PATCH /api/plants/overdue"), server.attempts, "one send at start, not two")
+            assertEquals(listOf("GET"), server.order)
+            assertEquals(MutationType.WATER, box.repo.pendingJournal().single().type)
+        }
+    }
+
+    @Test
+    fun network_restore_with_a_held_row_sends_it_once_then_reads_the_server() = runBlocking<Unit> {
+        var now = SYNCED_AT
+        val server = Server(listOf(overduePlant()))
+        open(server, now = { now }).use { box ->
+            box.repo.refresh()
+            server.stall = Stall.Lost
+            assertFailsWith<ApiError.Timeout> { box.repo.water("overdue") }
+            server.attempts.clear()
+            server.order.clear()
+
+            // LaunchedEffect(online) досылает журнал, координатор на восстановление сети только читает.
+            now = SYNCED_AT + 5 * 60_000L
+            assertIs<ReplayResult.Held>(box.repo.replayPending())
+            assertIs<RefreshOutcome.Refreshed>(dashboardRefreshCoordinator(box.repo, { now }).onNetworkRestored())
+
+            assertEquals(listOf("PATCH /api/plants/overdue"), server.attempts)
+            assertEquals(listOf("GET"), server.order)
+        }
+    }
 }
