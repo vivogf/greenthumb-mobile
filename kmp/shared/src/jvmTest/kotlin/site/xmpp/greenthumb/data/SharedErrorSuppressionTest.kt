@@ -62,6 +62,7 @@ class SharedErrorSuppressionTest {
             connection.close()
         }
     }
+
     @Test
     fun failed_rollback_in_a_replayed_401_row_leaves_the_shared_unauthorized_object_clean() = runBlocking<Unit> {
         val before = ApiError.Unauthorized.suppressed.size

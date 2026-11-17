@@ -88,6 +88,7 @@ class QueueReplayOnRefreshTest {
                 method == HttpMethod.Get && path == "/api/plants" -> {
                     if (stall == Stall.Down) timeout()
                     if (readsFail) {
+                        order += "GET!500"
                         respondError(HttpStatusCode.InternalServerError)
                     } else {
                         order += "GET"
@@ -485,6 +486,7 @@ class QueueReplayOnRefreshTest {
 
     @Test
     fun held_row_with_a_failing_read_reports_the_write_timeout_and_leaves_shared_errors_clean() = runBlocking<Unit> {
+        val before = ApiError.Timeout.suppressed.size
         val server = Server(listOf(overduePlant()))
         open(server).use { box ->
             box.repo.refresh()
@@ -494,7 +496,8 @@ class QueueReplayOnRefreshTest {
 
             repeat(2) { assertFailsWith<ApiError.Timeout> { box.repo.replayThenRefresh() } }
 
-            assertEquals(0, ApiError.Timeout.suppressed.size, "ApiError.Timeout is shared app-wide")
+            assertEquals(2, server.order.count { it == "GET!500" }, "the GET still runs after the held write")
+            assertEquals(before, ApiError.Timeout.suppressed.size, "ApiError.Timeout is shared app-wide")
             assertEquals(MutationType.WATER, box.repo.pendingJournal().single().type)
             assertEquals(TODAY, box.local("overdue").lastWateredDate)
         }
