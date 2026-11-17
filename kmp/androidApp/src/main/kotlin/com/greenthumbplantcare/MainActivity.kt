@@ -14,6 +14,7 @@ import kotlin.math.floor
 import site.xmpp.greenthumb.App
 import site.xmpp.greenthumb.core.platform.AppActivityHolder
 import site.xmpp.greenthumb.data.export.AndroidDataFiles
+import site.xmpp.greenthumb.data.export.AndroidImportFiles
 import site.xmpp.greenthumb.data.export.DataTransfer
 import site.xmpp.greenthumb.core.platform.AppLocale
 import site.xmpp.greenthumb.core.platform.Connectivity
@@ -83,6 +84,7 @@ class MainActivity : ComponentActivity() {
                     files = AndroidDataFiles(applicationContext),
                     api = app.sessionGraph.api,
                     appVersion = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty(),
+                    importFiles = AndroidImportFiles(applicationContext),
                 ),
             )
         }

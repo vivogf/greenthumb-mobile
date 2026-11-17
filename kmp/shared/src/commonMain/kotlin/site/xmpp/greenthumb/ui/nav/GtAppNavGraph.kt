@@ -39,6 +39,9 @@ import site.xmpp.greenthumb.core.platform.platformSupportsDataTransfer
 import site.xmpp.greenthumb.data.export.DataTransfer
 import site.xmpp.greenthumb.data.export.exportFileName
 import site.xmpp.greenthumb.ui.screens.data.DataExportScreen
+import site.xmpp.greenthumb.ui.screens.data.DataImportScreen
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import kotlin.time.Clock
@@ -52,8 +55,6 @@ import site.xmpp.greenthumb.ui.components.GtAlertDialog
 import site.xmpp.greenthumb.ui.components.GtAlertButton
 import site.xmpp.greenthumb.ui.res.Res
 import site.xmpp.greenthumb.ui.res.common_error
-import site.xmpp.greenthumb.ui.res.data_importPending
-import site.xmpp.greenthumb.ui.res.profile_dataImport
 import site.xmpp.greenthumb.ui.res.plantDetails_deleteQueuedMessage
 import site.xmpp.greenthumb.ui.res.plantDetails_deleteQueuedTitle
 import site.xmpp.greenthumb.ui.screens.addplant.AddPlantDraftStore
@@ -117,6 +118,8 @@ public object NavRoutes {
     public const val PROGRESS: String = "profile/progress"
     /** Экспорт данных аккаунта в zip (architecture §5). */
     public const val DATA_EXPORT: String = "profile/data-export"
+    /** Импорт файла экспорта (architecture §5); документ из диалога выбора передаёт [DataTransfer]. */
+    public const val DATA_IMPORT: String = "profile/data-import"
 
     /** Smart camera (D§ item 9a); `mode` is `plant` (default) or `disease`. */
     public const val SMART_CAMERA: String = "smartcam?mode={mode}"
@@ -224,7 +227,8 @@ public fun GtAppNavGraph(
     val season = rememberSeasonContext(session)
     val transitions = screenTransitions(LocalReduceMotion.current)
     val addPlantDrafts = remember { AddPlantDraftStore() }
-    var importPending by remember { mutableStateOf(false) }
+    val graphScope = rememberCoroutineScope()
+    var pickingImport by remember { mutableStateOf(false) }
     GtPageRoot {
         NavHost(
             navController = navController,
@@ -292,15 +296,58 @@ public fun GtAppNavGraph(
                             onShowKeyQr = { navController.navigate(NavRoutes.KEY_QR) },
                             onOpenProgress = sessionUserId?.let { { navController.navigate(NavRoutes.PROGRESS) } },
                             onExportData = transfer?.let { { navController.navigate(NavRoutes.DATA_EXPORT) } },
-                            onImportData = transfer?.let { { importPending = true } },
+                            onImportData = transfer?.importFiles?.let { importFiles ->
+                                {
+                                    // Системный диалог выбора файла; закрытый без выбора — тишина и никаких запросов.
+                                    if (!pickingImport) {
+                                        pickingImport = true
+                                        graphScope.launch {
+                                            val document = try {
+                                                importFiles.pick()
+                                            } catch (cancellation: CancellationException) {
+                                                throw cancellation
+                                            } catch (error: Throwable) {
+                                                null
+                                            } finally {
+                                                pickingImport = false
+                                            }
+                                            if (document != null) {
+                                                transfer.offerImport(document)
+                                                navController.navigate(NavRoutes.DATA_IMPORT)
+                                            }
+                                        }
+                                    }
+                                }
+                            },
                         )
                     }
-                    // Импорт из файла — отдельная доработка; до неё кнопка честно говорит, что его пока нет.
-                    if (importPending) {
-                        GtAlertDialog(
-                            title = stringResource(Res.string.profile_dataImport),
-                            message = stringResource(Res.string.data_importPending),
-                            onDismissRequest = { importPending = false },
+                }
+            }
+            composable(NavRoutes.DATA_IMPORT) {
+                val document = remember { transfer?.takeImport() }
+                AppLocalizedContent {
+                    val importFiles = transfer?.importFiles
+                    if (transfer != null && importFiles != null) {
+                        DataImportScreen(
+                            document = document,
+                            files = importFiles,
+                            importer = transfer.importer,
+                            onClose = { navController.popBackStack() },
+                            onDataChanged = {
+                                // Дашборд читает Room: перечитываем растения, чтобы импортированное появилось без pull-to-refresh.
+                                val userId = sessionUserId
+                                if (userId != null) {
+                                    graphScope.launch {
+                                        try {
+                                            plants.open(userId).refresh()
+                                        } catch (cancellation: CancellationException) {
+                                            throw cancellation
+                                        } catch (error: Throwable) {
+                                            // Тихо: дашборд сам повторит синхронизацию при возврате.
+                                        }
+                                    }
+                                }
+                            },
                         )
                     }
                 }

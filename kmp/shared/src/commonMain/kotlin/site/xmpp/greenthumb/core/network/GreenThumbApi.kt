@@ -14,6 +14,9 @@ import site.xmpp.greenthumb.core.platform.PushSubscriptions
 /** Header that makes POST /api/plants idempotent per user (server migration 010). */
 public const val IDEMPOTENCY_KEY_HEADER: String = "Idempotency-Key"
 
+/** Срок ответа на часть импорта: тело до нескольких мегабайт и до тысячи записей за один запрос. */
+public const val IMPORT_TIMEOUT_MILLIS: Long = 60_000L
+
 /** `mode` для postpone-all: snooze вместо поддельного полива до 0.9. */
 public const val POSTPONE_ALL_MODE_SNOOZE: String = "snooze"
 
@@ -182,6 +185,37 @@ class GreenThumbApi(private val client: ApiClient) {
      * null остаётся null, строки дат сохраняют свою точность, новые поля не теряются.
      */
     suspend fun getPlantsJson(): JsonArray = request<JsonArray>(HttpMethod.Get, "/api/plants")
+
+    /**
+     * POST /api/import — растения и записи журнала из файла экспорта; ответ как есть
+     * (`{plants:[{export_id, id, status, cover_needed, photos_needed, events}], counts}`).
+     */
+    suspend fun importData(body: JsonObject): JsonObject =
+        json.decodeFromString(
+            JsonObject.serializer(),
+            decodeBody(
+                client.request(
+                    HttpMethod.Post,
+                    "/api/import",
+                    json.encodeToString(JsonObject.serializer(), body),
+                    timeoutMillis = IMPORT_TIMEOUT_MILLIS,
+                ),
+            ),
+        )
+
+    /** POST /api/import/photos — одно фото дневника или обложка из файла; 201 added или 200 present. */
+    suspend fun importPhoto(body: JsonObject): JsonObject =
+        json.decodeFromString(
+            JsonObject.serializer(),
+            decodeBody(
+                client.request(
+                    HttpMethod.Post,
+                    "/api/import/photos",
+                    json.encodeToString(JsonObject.serializer(), body),
+                    timeoutMillis = PHOTO_UPLOAD_TIMEOUT_MILLIS,
+                ),
+            ),
+        )
 
     /** Одна страница журнала с записями переноса: `{events, nextCursor}` как есть. */
     suspend fun listEventsJson(plantId: String, before: String?): JsonObject {

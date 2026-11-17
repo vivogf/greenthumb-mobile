@@ -689,6 +689,52 @@
     <string name="data_exportShareFailed">Не удалось открыть «Поделиться». Попробуйте ещё раз или сохраните файл.</string>
     <string name="data_exportOffline">Нет подключения. Для экспорта нужен интернет: подключитесь и попробуйте снова.</string>
     <string name="data_exportFailed">Экспорт не удался, файл не создан. Попробуйте ещё раз.</string>
-    <string name="data_importPending">Импорт из файла экспорта в этой версии пока недоступен.</string>
     <string name="data_exportRetry">Попробовать снова</string>
+    <string name="data_importTitle">Импорт данных</string>
+    <string name="data_importChecking">Проверяем файл…</string>
+    <string name="data_importPreview">В файле %1$s, %2$s, %3$s.</string>
+    <string name="data_importPreviewNote">Растения, записи и фото, которые уже есть в аккаунте, пропускаются: ничего не добавится дважды.</string>
+    <string name="data_importConfirm">Импортировать</string>
+    <string name="data_importStepEntries">Добавляем растения и журнал: часть %1$d из %2$d</string>
+    <string name="data_importStepPhotos">Загружаем фото: %1$d из %2$d</string>
+    <string name="data_importStop">Прервать импорт</string>
+    <string name="data_importAbortTitle">Прервать импорт?</string>
+    <string name="data_importAbortMessage">Уже добавленное останется. Чтобы добавить остальное, импортируйте этот файл ещё раз.</string>
+    <string name="data_importAbortContinue">Продолжить импорт</string>
+    <string name="data_importAbortStop">Прервать</string>
+    <string name="data_importDoneTitle">Импорт завершён</string>
+    <string name="data_importPartialTitle">Импортировано не всё</string>
+    <string name="data_importSummaryPlants">Растения: добавлено %1$d, уже были %2$d, не удалось %3$d</string>
+    <string name="data_importSummaryEntries">Записи журнала: добавлено %1$d, уже были %2$d, не удалось %3$d</string>
+    <string name="data_importSummaryPhotos">Фото: добавлено %1$d, уже были %2$d, не удалось %3$d</string>
+    <string name="data_importStoppedNote">Импорт прерван. Импортируйте этот файл ещё раз, чтобы добавить остальное: ничего не добавится дважды.</string>
+    <string name="data_importOfflineNote">Связь пропала. Подключитесь и импортируйте этот файл ещё раз, чтобы добавить остальное: ничего не добавится дважды.</string>
+    <string name="data_importFailedNote">Часть данных не удалось импортировать. Импортируйте этот файл ещё раз, чтобы повторить: ничего не добавится дважды.</string>
+    <string name="data_importDone">Готово</string>
+    <string name="data_importClose">Закрыть</string>
+    <string name="data_importErrorNotZip">Этот файл не экспорт GreenThumb: это не zip-архив. Ничего не импортировано.</string>
+    <string name="data_importErrorNoManifest">Этот zip-файл не экспорт GreenThumb: в нём нет manifest.json. Ничего не импортировано.</string>
+    <string name="data_importErrorDamaged">Файл экспорта повреждён, импортировать его нельзя. Ничего не импортировано.</string>
+    <string name="data_importErrorNotExport">Этот файл не экспорт GreenThumb. Ничего не импортировано.</string>
+    <string name="data_importErrorNewer">Файл сделан более новой версией GreenThumb. Обновите приложение и попробуйте снова. Ничего не импортировано.</string>
+    <string name="data_importErrorMissingPhoto">Файл экспорта неполный: в нём нет фото, которое указано в списке. Ничего не импортировано.</string>
+    <string name="data_importErrorUnreadable">Не удалось прочитать файл. Попробуйте ещё раз или выберите другой файл. Ничего не импортировано.</string>
+    <plurals name="data_importPlants">
+        <item quantity="one">%1$d растение</item>
+        <item quantity="few">%1$d растения</item>
+        <item quantity="many">%1$d растений</item>
+        <item quantity="other">%1$d растения</item>
+    </plurals>
+    <plurals name="data_importEntries">
+        <item quantity="one">%1$d запись</item>
+        <item quantity="few">%1$d записи</item>
+        <item quantity="many">%1$d записей</item>
+        <item quantity="other">%1$d записи</item>
+    </plurals>
+    <plurals name="data_importPhotos">
+        <item quantity="one">%1$d фото</item>
+        <item quantity="few">%1$d фото</item>
+        <item quantity="many">%1$d фото</item>
+        <item quantity="other">%1$d фото</item>
+    </plurals>
 </resources>

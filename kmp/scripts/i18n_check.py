@@ -73,7 +73,36 @@ KMP_ONLY_KEYS = {
     "data.exportOffline",
     "data.exportFailed",
     "data.exportRetry",
-    "data.importPending",
+    # Импорт M6 (architecture §5): экран импорта файла экспорта.
+    "data.importTitle",
+    "data.importChecking",
+    "data.importPreview",
+    "data.importPreviewNote",
+    "data.importConfirm",
+    "data.importStepEntries",
+    "data.importStepPhotos",
+    "data.importStop",
+    "data.importAbortTitle",
+    "data.importAbortMessage",
+    "data.importAbortContinue",
+    "data.importAbortStop",
+    "data.importDoneTitle",
+    "data.importPartialTitle",
+    "data.importSummaryPlants",
+    "data.importSummaryEntries",
+    "data.importSummaryPhotos",
+    "data.importStoppedNote",
+    "data.importOfflineNote",
+    "data.importFailedNote",
+    "data.importDone",
+    "data.importClose",
+    "data.importErrorNotZip",
+    "data.importErrorNoManifest",
+    "data.importErrorDamaged",
+    "data.importErrorNotExport",
+    "data.importErrorNewer",
+    "data.importErrorMissingPhoto",
+    "data.importErrorUnreadable",
     # 0.8.1: a fertilize/repot/prune card with a frequency but no last date asks for the date.
     "plantDetails.careSetDate",
     "plantDetails.careLastDoneTitle",
@@ -488,6 +517,10 @@ KMP_ONLY_PLURALS = frozenset({
     # Watering suggestion card (0.9 M4): the new and the current interval.
     "plantDetails.suggestionEvery",
     "plantDetails.suggestionInstead",
+    # Import preview counts (0.9 M6).
+    "data.importPlants",
+    "data.importEntries",
+    "data.importPhotos",
 })
 
 # RN keys whose KMP text is deliberately rewritten (privacy wording of the KMP

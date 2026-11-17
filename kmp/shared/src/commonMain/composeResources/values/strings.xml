@@ -673,6 +673,46 @@
     <string name="data_exportShareFailed">Could not open sharing. Try again or save the file.</string>
     <string name="data_exportOffline">No connection. Export needs an internet connection: connect and try again.</string>
     <string name="data_exportFailed">Export failed, no file was created. Try again.</string>
-    <string name="data_importPending">Import from an export file is not available in this version yet.</string>
     <string name="data_exportRetry">Try again</string>
+    <string name="data_importTitle">Import data</string>
+    <string name="data_importChecking">Checking the file…</string>
+    <string name="data_importPreview">The file holds %1$s, %2$s and %3$s.</string>
+    <string name="data_importPreviewNote">Plants, entries and photos you already have are skipped: nothing is added twice.</string>
+    <string name="data_importConfirm">Import</string>
+    <string name="data_importStepEntries">Adding plants and journal: part %1$d of %2$d</string>
+    <string name="data_importStepPhotos">Uploading photos: %1$d of %2$d</string>
+    <string name="data_importStop">Stop import</string>
+    <string name="data_importAbortTitle">Stop the import?</string>
+    <string name="data_importAbortMessage">What is already added stays. Import the same file again later to add the rest.</string>
+    <string name="data_importAbortContinue">Keep importing</string>
+    <string name="data_importAbortStop">Stop</string>
+    <string name="data_importDoneTitle">Import finished</string>
+    <string name="data_importPartialTitle">Not everything was imported</string>
+    <string name="data_importSummaryPlants">Plants: added %1$d, already there %2$d, failed %3$d</string>
+    <string name="data_importSummaryEntries">Journal entries: added %1$d, already there %2$d, failed %3$d</string>
+    <string name="data_importSummaryPhotos">Photos: added %1$d, already there %2$d, failed %3$d</string>
+    <string name="data_importStoppedNote">The import was stopped. Import the same file again to add the rest: nothing will be added twice.</string>
+    <string name="data_importOfflineNote">The connection was lost. Connect and import the same file again to add the rest: nothing will be added twice.</string>
+    <string name="data_importFailedNote">Some items could not be imported. Import the same file again to retry them: nothing will be added twice.</string>
+    <string name="data_importDone">Done</string>
+    <string name="data_importClose">Close</string>
+    <string name="data_importErrorNotZip">This file is not a GreenThumb export: it is not a zip archive. Nothing was imported.</string>
+    <string name="data_importErrorNoManifest">This zip file is not a GreenThumb export: it has no manifest.json. Nothing was imported.</string>
+    <string name="data_importErrorDamaged">The export file is damaged and cannot be imported. Nothing was imported.</string>
+    <string name="data_importErrorNotExport">This file is not a GreenThumb export. Nothing was imported.</string>
+    <string name="data_importErrorNewer">This file was made by a newer version of GreenThumb. Update the app and try again. Nothing was imported.</string>
+    <string name="data_importErrorMissingPhoto">The export file is incomplete: a photo it lists is missing from it. Nothing was imported.</string>
+    <string name="data_importErrorUnreadable">Could not read the file. Try again or pick another file. Nothing was imported.</string>
+    <plurals name="data_importPlants">
+        <item quantity="one">%1$d plant</item>
+        <item quantity="other">%1$d plants</item>
+    </plurals>
+    <plurals name="data_importEntries">
+        <item quantity="one">%1$d journal entry</item>
+        <item quantity="other">%1$d journal entries</item>
+    </plurals>
+    <plurals name="data_importPhotos">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
 </resources>
