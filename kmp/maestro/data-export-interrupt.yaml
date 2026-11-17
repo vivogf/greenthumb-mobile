@@ -1,7 +1,7 @@
-# Export interruptions on staging (VAL-XPORT-006..008). Keyless, already signed in.
-#   STAGE cancel | back | dead (progress first; a slow server makes the journal step visible)
-#   STAGE offline (turn the emulator network off first) | fail (server error mid-run) | retry
-#   STAGE ru | en (switch the app language from Profile)
+# Прерывания экспорта на staging (VAL-XPORT-006..008). Без ключа, вход уже выполнен.
+#   STAGE cancel | back | dead (сначала прогресс; медленный сервер делает шаг журнала видимым)
+#   STAGE offline (сначала выключить сеть эмулятора) | fail (ошибка сервера посреди экспорта) | retry
+#   STAGE ru | en (сменить язык приложения в Profile)
 appId: com.greenthumbplantcare.debug
 name: GreenThumb export interruptions (${STAGE})
 ---
