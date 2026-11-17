@@ -242,8 +242,9 @@ public class PlantRepository(
                     refresh()
                 } catch (cancellation: CancellationException) {
                     throw cancellation
-                } catch (refreshError: Throwable) {
-                    replay.cause.addSuppressed(refreshError)
+                } catch (_: Throwable) {
+                    // Наружу идёт причина задержки записи. addSuppressed нельзя: ApiError.Timeout и
+                    // Network — общие data object, ошибки копились бы на них по всему приложению.
                 }
                 throw replay.cause
             }

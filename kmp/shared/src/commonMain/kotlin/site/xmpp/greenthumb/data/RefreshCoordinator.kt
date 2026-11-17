@@ -188,8 +188,9 @@ public class RefreshCoordinator(
             } catch (cancellation: kotlinx.coroutines.CancellationException) {
                 throw cancellation
             } catch (cause: Throwable) {
-                // Провал не отмечает sync_meta — окно свежести не занято,
-                // следующий триггер повторит попытку.
+                // Провал refresh не отмечает sync_meta — следующий триггер повторит попытку.
+                // Исключение — resumeRefresh с зависшей записью: GET прошёл и отметил sync_meta,
+                // но следующий возврат всё равно пойдёт на сервер через hasPendingWrites.
                 RefreshOutcome.Failed(cause)
             }
         } finally {

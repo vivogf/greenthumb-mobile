@@ -1,8 +1,10 @@
 package site.xmpp.greenthumb.data
 
 import io.ktor.client.engine.mock.MockRequestHandler
+import io.ktor.client.engine.mock.respondError
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -57,6 +59,9 @@ class QueueReplayOnRefreshTest {
         @Volatile var stall = Stall.None
         @Volatile var plants: List<PlantDto> = initial
 
+        /** GET /api/plants отвечает 500 (запись при этом ведёт себя по [stall]). */
+        @Volatile var readsFail = false
+
         /** Пока не null, PATCH этого растения ждёт его (запись «в полёте» держит замок репозитория). */
         @Volatile var holdPatchOf: Pair<String, CompletableDeferred<Unit>>? = null
         val patchStarted = CompletableDeferred<Unit>()
@@ -82,8 +87,12 @@ class QueueReplayOnRefreshTest {
             when {
                 method == HttpMethod.Get && path == "/api/plants" -> {
                     if (stall == Stall.Down) timeout()
-                    order += "GET"
-                    ok(plantsJson(plants))
+                    if (readsFail) {
+                        respondError(HttpStatusCode.InternalServerError)
+                    } else {
+                        order += "GET"
+                        ok(plantsJson(plants))
+                    }
                 }
                 method == HttpMethod.Get -> ok("""{"events":[],"nextCursor":null}""")
                 else -> {
@@ -471,6 +480,23 @@ class QueueReplayOnRefreshTest {
 
             assertEquals(listOf("PATCH /api/plants/overdue"), server.attempts)
             assertEquals(listOf("GET"), server.order)
+        }
+    }
+
+    @Test
+    fun held_row_with_a_failing_read_reports_the_write_timeout_and_leaves_shared_errors_clean() = runBlocking<Unit> {
+        val server = Server(listOf(overduePlant()))
+        open(server).use { box ->
+            box.repo.refresh()
+            server.stall = Stall.Lost
+            assertFailsWith<ApiError.Timeout> { box.repo.water("overdue") }
+            server.readsFail = true
+
+            repeat(2) { assertFailsWith<ApiError.Timeout> { box.repo.replayThenRefresh() } }
+
+            assertEquals(0, ApiError.Timeout.suppressed.size, "ApiError.Timeout is shared app-wide")
+            assertEquals(MutationType.WATER, box.repo.pendingJournal().single().type)
+            assertEquals(TODAY, box.local("overdue").lastWateredDate)
         }
     }
 }
