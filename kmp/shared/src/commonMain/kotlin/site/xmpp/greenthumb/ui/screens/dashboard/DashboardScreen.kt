@@ -91,10 +91,9 @@ import site.xmpp.greenthumb.core.storage.SessionState
 import site.xmpp.greenthumb.season.SeasonContext
 import site.xmpp.greenthumb.season.rememberSeasonContext
 import site.xmpp.greenthumb.data.PlantRepositoryOpener
-import site.xmpp.greenthumb.data.RefreshCoordinator
 import site.xmpp.greenthumb.data.RefreshOutcome
 import site.xmpp.greenthumb.data.SyncBanner
-import site.xmpp.greenthumb.data.SyncMetaSource
+import site.xmpp.greenthumb.data.dashboardRefreshCoordinator
 import site.xmpp.greenthumb.data.isHeldForReplay
 import site.xmpp.greenthumb.data.WateringStatus
 import site.xmpp.greenthumb.data.daysUntilWatering
@@ -340,16 +339,15 @@ public fun DashboardScreen(
             if (replay.isFailure) refreshFailed = true
         }
         everSynced = repo.lastSyncedAtMillis() != null
-        val coordinator = RefreshCoordinator(
-            syncMeta = SyncMetaSource { repo.lastSyncedAtMillis() },
+        // Успешный фоновый refresh (первый показ/восстановление сети) гасит
+        // полоску: при свежих sync_meta обещание «показаны сохранённые
+        // данные» стало бы ложью. RN держал ошибку до успешного refetch.
+        // Успех здесь же подтверждает сад (в т.ч. пустой): исход
+        // восстановления сети attachConnectivity экрану не возвращает.
+        val coordinator = dashboardRefreshCoordinator(
+            repo = repo,
             nowMillis = { Clock.System.now().toEpochMilliseconds() },
-            // Успешный фоновый refresh (первый показ/восстановление сети) гасит
-            // полоску: при свежих sync_meta обещание «показаны сохранённые
-            // данные» стало бы ложью. RN держал ошибку до успешного refetch.
-            // Успех здесь же подтверждает сад (в т.ч. пустой): исход
-            // восстановления сети attachConnectivity экрану не возвращает.
-            refresh = {
-                repo.refresh()
+            onSynced = {
                 refreshFailed = false
                 everSynced = true
             },
@@ -425,7 +423,8 @@ public fun DashboardScreen(
         waterAllRun = null
         scope.launch {
             try {
-                repo.refresh()
+                // Журнал раньше GET: запись, отвалившаяся по таймауту при «онлайн», уходит здесь.
+                repo.replayThenRefresh()
                 refreshFailed = false
                 everSynced = true
             } catch (cancellation: CancellationException) {

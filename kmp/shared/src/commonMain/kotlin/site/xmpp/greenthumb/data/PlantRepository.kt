@@ -225,6 +225,25 @@ public class PlantRepository(
         }
     }
 
+    /**
+     * Обновление по жесту pull-to-refresh и по возврату в приложение: сначала досылка журнала
+     * ([replayPending]), затем GET. Флаг «онлайн» (INTERNET && VALIDATED) остаётся true, когда
+     * зависает только наш сервер, поэтому таймаут-строка без этого шага ждала бы рестарта или
+     * следующей записи. [ReplayResult.Converged] уже сделал refresh; [ReplayResult.Held] бросает
+     * причину — строки остаются в журнале, экран показывает обычный провал обновления.
+     */
+    public suspend fun replayThenRefresh() {
+        when (val replay = replayPending()) {
+            ReplayResult.Idle -> refresh()
+            ReplayResult.Converged -> Unit
+            is ReplayResult.Held -> throw replay.cause
+        }
+    }
+
+    /** В журнале есть недосланные записи. */
+    public suspend fun hasPendingWrites(): Boolean =
+        db.pendingMutations().listOldestFirst().isNotEmpty()
+
     public suspend fun water(plantId: String) {
         plantQueues.withPlant(plantId) {
             waterQueued(plantId)

@@ -75,6 +75,9 @@ public sealed class RefreshOutcome {
  * @param syncMeta источник времени последней успешной синхронизации (M4: Room).
  * @param nowMillis часы (эпоха-миллисекунды); прод передаёт системные.
  * @param staleAfterMillis порог свежести; по умолчанию [STALE_AFTER_MILLIS].
+ * @param hasPendingWrites в журнале есть недосланные записи. Тогда [onResume] идёт на сервер и
+ *   внутри окна свежести: свежий GET не значит, что записи дошли (запись могла отвалиться по
+ *   таймауту, пока флаг сети оставался «онлайн»).
  * @param refresh обновление данных; бросает при неуспехе (в M4 —
  *   `PlantRepository.refresh()`, которая при ошибке не трогает таблицу).
  */
@@ -82,6 +85,7 @@ public class RefreshCoordinator(
     private val syncMeta: SyncMetaSource,
     private val nowMillis: () -> Long,
     private val staleAfterMillis: Long = STALE_AFTER_MILLIS,
+    private val hasPendingWrites: suspend () -> Boolean = { false },
     private val refresh: suspend () -> Unit,
 ) {
 
@@ -95,8 +99,8 @@ public class RefreshCoordinator(
         return refreshIfStale()
     }
 
-    /** Триггер «приложение вернулось на передний план». */
-    public suspend fun onResume(): RefreshOutcome = refreshIfStale()
+    /** Триггер «приложение вернулось на передний план»; журнал с записями обходит окно свежести. */
+    public suspend fun onResume(): RefreshOutcome = refreshIfStale(evenIfFresh = hasPendingWrites)
 
     /** Триггер «сеть восстановилась» (VAL-OFF-004). */
     public suspend fun onNetworkRestored(): RefreshOutcome = refreshIfStale()
@@ -157,7 +161,7 @@ public class RefreshCoordinator(
         }
     }
 
-    private suspend fun refreshIfStale(): RefreshOutcome {
+    private suspend fun refreshIfStale(evenIfFresh: suspend () -> Boolean = { false }): RefreshOutcome {
         if (!inFlight.tryLock()) return RefreshOutcome.SkippedInFlight
         try {
             val lastSynced = syncMeta.lastSyncedAtMillis()
@@ -168,7 +172,7 @@ public class RefreshCoordinator(
             // Время из будущего (расхождение часов, отрицательный возраст)
             // тоже свежее: иначе каждый триггер уходил бы в сеть, пока часы
             // не сойдутся.
-            if (lastSynced != null && nowMillis() - lastSynced <= staleAfterMillis) {
+            if (lastSynced != null && nowMillis() - lastSynced <= staleAfterMillis && !evenIfFresh()) {
                 return RefreshOutcome.SkippedFresh
             }
             return try {
