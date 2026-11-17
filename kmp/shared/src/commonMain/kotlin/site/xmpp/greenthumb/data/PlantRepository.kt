@@ -667,7 +667,7 @@ public class PlantRepository(
                 rollback(entry)
             } catch (rollbackError: Throwable) {
                 if (rollbackError is CancellationException) throw rollbackError
-                error.addSuppressed(rollbackError)
+                attachSuppressed(error, rollbackError)
             }
         }
         throw error
@@ -821,7 +821,8 @@ public class PlantRepository(
                 DrainStep.Rejected(error)
             } catch (rollbackError: Throwable) {
                 if (rollbackError is CancellationException) throw rollbackError
-                error.addSuppressed(rollbackError)
+                // Наружу идёт rollbackError: причина отказа едет на нём, а не наоборот.
+                attachSuppressed(rollbackError, error)
                 DrainStep.Held(rollbackError)
             }
         }
@@ -829,6 +830,15 @@ public class PlantRepository(
 
     /** Сеть/таймаут — ответ не подтверждён. HTTP-отказ — подтверждённый провал. */
     private fun keepForReplay(error: Throwable): Boolean = isHeldForReplay(error)
+
+    /**
+     * [Throwable.addSuppressed], кроме общих data object [ApiError]: они одни на всё приложение,
+     * и suppressed копились бы на них от случая к случаю. Тип ошибки для вызывающего не меняется.
+     */
+    private fun attachSuppressed(target: Throwable, extra: Throwable) {
+        if (target === ApiError.Unauthorized || target === ApiError.Network || target === ApiError.Timeout) return
+        target.addSuppressed(extra)
+    }
 }
 
 /**
