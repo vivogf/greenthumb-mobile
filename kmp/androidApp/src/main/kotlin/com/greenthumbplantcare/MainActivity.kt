@@ -13,6 +13,8 @@ import androidx.compose.runtime.setValue
 import kotlin.math.floor
 import site.xmpp.greenthumb.App
 import site.xmpp.greenthumb.core.platform.AppActivityHolder
+import site.xmpp.greenthumb.data.export.AndroidDataFiles
+import site.xmpp.greenthumb.data.export.DataTransfer
 import site.xmpp.greenthumb.core.platform.AppLocale
 import site.xmpp.greenthumb.core.platform.Connectivity
 import site.xmpp.greenthumb.core.platform.WindowColors
@@ -77,6 +79,11 @@ class MainActivity : ComponentActivity() {
                 apiClient = app.sessionGraph.client,
                 speciesIdentifier = ApiSpeciesIdentifier(app.sessionGraph.api),
                 plantDiagnoser = ApiPlantDiagnoser(app.sessionGraph.api),
+                dataTransfer = DataTransfer(
+                    files = AndroidDataFiles(applicationContext),
+                    api = app.sessionGraph.api,
+                    appVersion = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty(),
+                ),
             )
         }
     }

@@ -664,4 +664,30 @@
     <string name="widget_due_today">Сегодня</string>
     <string name="widget_overdue">Просрочено: %1$d дн.</string>
     <string name="widget_more">ещё %1$d</string>
+    <!-- M6 export (architecture §5): Profile «Данные» and the export screen. -->
+    <string name="profile_dataTitle">Данные</string>
+    <string name="profile_dataExport">Экспорт данных</string>
+    <string name="profile_dataImport">Импорт данных</string>
+    <string name="data_exportWarningTitle">Экспортировать данные?</string>
+    <string name="data_exportWarningMessage">В файле будут ваши растения, журнал и фото. Файл не зашифрован: его может прочитать любой, у кого он окажется. В файле нет ключа восстановления, поэтому для входа ключ по-прежнему нужен.</string>
+    <string name="data_exportContinue">Продолжить</string>
+    <string name="data_exportTitle">Экспорт данных</string>
+    <string name="data_exportStepPlants">Читаем растения…</string>
+    <string name="data_exportStepJournal">Читаем журнал: растение %1$d из %2$d</string>
+    <string name="data_exportStepPhotos">Загружаем фото: %1$d из %2$d</string>
+    <string name="data_exportStepWriting">Записываем файл…</string>
+    <string name="data_exportCancel">Отменить экспорт</string>
+    <string name="data_exportAbortTitle">Прервать экспорт?</string>
+    <string name="data_exportAbortMessage">Файл не будет создан.</string>
+    <string name="data_exportAbortContinue">Продолжить экспорт</string>
+    <string name="data_exportAbortStop">Прервать</string>
+    <string name="data_exportReady">Файл готов: %1$s</string>
+    <string name="data_exportShare">Поделиться</string>
+    <string name="data_exportSave">Сохранить в файл</string>
+    <string name="data_exportSaved">Файл сохранён</string>
+    <string name="data_exportSaveFailed">Не удалось сохранить файл. Попробуйте ещё раз.</string>
+    <string name="data_exportOffline">Нет подключения. Для экспорта нужен интернет: подключитесь и попробуйте снова.</string>
+    <string name="data_exportFailed">Экспорт не удался, файл не создан. Попробуйте ещё раз.</string>
+    <string name="data_importPending">Импорт из файла экспорта в этой версии пока недоступен.</string>
+    <string name="data_exportRetry">Попробовать снова</string>
 </resources>

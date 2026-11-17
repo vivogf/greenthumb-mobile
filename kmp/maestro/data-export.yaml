@@ -1,0 +1,72 @@
+# Profile «Данные» export on staging (architecture §5; VAL-XPORT-001..005). Keyless: sign in first with
+# photos-signin.yaml through render-smoke.sh, then run with maestro test -e STAGE=… -e SHOT=….
+#   STAGE warn   — open the warning, screenshot, Cancel (no export starts)
+#   STAGE run    — warning → Continue, wait for the ready file, screenshot
+#   STAGE save   — Save to file through the system dialog, expect «File saved»
+#   STAGE share  — Share opens the system sheet, screenshot, back
+appId: com.greenthumbplantcare.debug
+name: GreenThumb export (${STAGE})
+---
+- runFlow:
+    when:
+      true: ${STAGE == 'warn' || STAGE == 'run'}
+    commands:
+      - launchApp:
+          stopApp: false
+      - extendedWaitUntil:
+          visible: "Profile|Профиль"
+          timeout: 30000
+      - tapOn: "Profile|Профиль"
+      - scrollUntilVisible:
+          element: "Export data|Экспорт данных"
+          direction: DOWN
+          centerElement: true
+      - assertVisible: "Data|Данные"
+      - assertVisible: "Import data|Импорт данных"
+      - takeScreenshot: ${SHOT}-section
+      - tapOn: "Export data|Экспорт данных"
+      - extendedWaitUntil:
+          visible: ".*(not encrypted|не зашифрован).*"
+          timeout: 10000
+      - takeScreenshot: ${SHOT}-warning
+- runFlow:
+    when:
+      true: ${STAGE == 'warn'}
+    commands:
+      - tapOn: "Cancel|Отмена"
+      - assertNotVisible: ".*(not encrypted|не зашифрован).*"
+      - assertVisible: "Export data|Экспорт данных"
+- runFlow:
+    when:
+      true: ${STAGE == 'run'}
+    commands:
+      - tapOn: "Continue|Продолжить"
+      - extendedWaitUntil:
+          visible: "(The file is ready|Файл готов): .*"
+          timeout: 120000
+      - takeScreenshot: ${SHOT}-ready
+- runFlow:
+    when:
+      true: ${STAGE == 'save'}
+    commands:
+      - tapOn: "Save to file|Сохранить в файл"
+      - extendedWaitUntil:
+          visible: "SAVE|Save|СОХРАНИТЬ|Сохранить"
+          timeout: 15000
+      - takeScreenshot: ${SHOT}-saf
+      - tapOn: "SAVE|Save|СОХРАНИТЬ|Сохранить"
+      - extendedWaitUntil:
+          visible: "File saved|Файл сохранён"
+          timeout: 15000
+      - takeScreenshot: ${SHOT}-saved
+- runFlow:
+    when:
+      true: ${STAGE == 'share'}
+    commands:
+      - tapOn: "Share|Поделиться"
+      - waitForAnimationToEnd
+      - takeScreenshot: ${SHOT}-share
+      - back
+      - extendedWaitUntil:
+          visible: "Share|Поделиться"
+          timeout: 10000

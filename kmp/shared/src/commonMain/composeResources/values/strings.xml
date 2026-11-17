@@ -648,4 +648,30 @@
     <string name="widget_due_today">Today</string>
     <string name="widget_overdue">%1$d d overdue</string>
     <string name="widget_more">+%1$d more</string>
+    <!-- M6 export (architecture §5): Profile «Данные» and the export screen. -->
+    <string name="profile_dataTitle">Data</string>
+    <string name="profile_dataExport">Export data</string>
+    <string name="profile_dataImport">Import data</string>
+    <string name="data_exportWarningTitle">Export your data?</string>
+    <string name="data_exportWarningMessage">The file will hold your plants, journal and photos. It is not encrypted: anyone who gets the file can read it. It does not contain your recovery key, so you will still need the key to sign in.</string>
+    <string name="data_exportContinue">Continue</string>
+    <string name="data_exportTitle">Export data</string>
+    <string name="data_exportStepPlants">Reading your plants…</string>
+    <string name="data_exportStepJournal">Reading the journal: plant %1$d of %2$d</string>
+    <string name="data_exportStepPhotos">Downloading photos: %1$d of %2$d</string>
+    <string name="data_exportStepWriting">Writing the file…</string>
+    <string name="data_exportCancel">Cancel export</string>
+    <string name="data_exportAbortTitle">Stop the export?</string>
+    <string name="data_exportAbortMessage">The file will not be created.</string>
+    <string name="data_exportAbortContinue">Keep exporting</string>
+    <string name="data_exportAbortStop">Stop</string>
+    <string name="data_exportReady">The file is ready: %1$s</string>
+    <string name="data_exportShare">Share</string>
+    <string name="data_exportSave">Save to file</string>
+    <string name="data_exportSaved">File saved</string>
+    <string name="data_exportSaveFailed">Could not save the file. Try again.</string>
+    <string name="data_exportOffline">No connection. Export needs an internet connection: connect and try again.</string>
+    <string name="data_exportFailed">Export failed, no file was created. Try again.</string>
+    <string name="data_importPending">Import from an export file is not available in this version yet.</string>
+    <string name="data_exportRetry">Try again</string>
 </resources>

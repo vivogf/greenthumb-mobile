@@ -16,6 +16,7 @@ class PlatformUiFlagsTest {
         assertTrue(platformBlocksScreenshots)
         assertFalse(platformUpdatesInAppStore)
         assertFalse(platformPushIsLocalOnly)
+        assertFalse(platformSupportsDataTransfer)
     }
 
     @Test

@@ -7,6 +7,9 @@ import io.ktor.http.HttpMethod
 import kotlinx.serialization.StringFormat
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
 import site.xmpp.greenthumb.core.platform.PushSubscriptions
 
 /** Header that makes POST /api/plants idempotent per user (server migration 010). */
@@ -174,6 +177,25 @@ class GreenThumbApi(private val client: ApiClient) {
         // Записи переноса сервер отдаёт только тем клиентам, кто их просит.
         return request<CareEventsPage>(HttpMethod.Get, "/api/plants/$plantId/events?limit=$limit$cursor&include=postpone")
     }
+
+    /**
+     * Сырые ответы для экспорта данных (architecture §5): объекты ровно как прислал сервер —
+     * null остаётся null, строки дат сохраняют свою точность, новые поля не теряются.
+     */
+    suspend fun getPlantsJson(): JsonArray = request<JsonArray>(HttpMethod.Get, "/api/plants")
+
+    /** Одна страница журнала с записями переноса: `{events, nextCursor}` как есть. */
+    suspend fun listEventsJson(plantId: String, before: String?): JsonObject {
+        val cursor = if (before == null) "" else "&before=$before"
+        return request<JsonObject>(
+            HttpMethod.Get,
+            "/api/plants/$plantId/events?limit=$CARE_EVENTS_PAGE_LIMIT$cursor&include=postpone",
+        )
+    }
+
+    /** Фото дневника растения как есть (массив `photos` ответа). */
+    suspend fun listPhotosJson(plantId: String): JsonArray =
+        request<JsonObject>(HttpMethod.Get, "/api/plants/$plantId/photos")["photos"]?.jsonArray ?: JsonArray(emptyList())
 
     /** POST /api/plants/:id/events { type: "note", note } → 201 created event. */
     suspend fun addNote(plantId: String, note: String, occurredOn: String? = null): CareEventDto =

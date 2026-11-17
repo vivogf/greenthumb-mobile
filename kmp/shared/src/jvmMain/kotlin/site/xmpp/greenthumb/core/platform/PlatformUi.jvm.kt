@@ -13,3 +13,5 @@ public actual val platformBlocksScreenshots: Boolean = true
 public actual val platformUpdatesInAppStore: Boolean = false
 
 public actual val platformPushIsLocalOnly: Boolean = false
+
+public actual val platformSupportsDataTransfer: Boolean = false

@@ -33,4 +33,9 @@ class PlatformUiFlagsIosTest {
     fun iosNotificationTextsSayRemindersComeLater() {
         assertTrue(platformPushIsLocalOnly)
     }
+
+    @Test
+    fun iosHidesDataExportAndImport() {
+        assertFalse(platformSupportsDataTransfer)
+    }
 }

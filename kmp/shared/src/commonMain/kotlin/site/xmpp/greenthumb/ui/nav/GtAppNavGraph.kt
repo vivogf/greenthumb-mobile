@@ -35,6 +35,13 @@ import org.jetbrains.compose.resources.stringResource
 import site.xmpp.greenthumb.core.platform.AppLocalizedContent
 import site.xmpp.greenthumb.core.platform.Connectivity
 import site.xmpp.greenthumb.core.platform.PushTokens
+import site.xmpp.greenthumb.core.platform.platformSupportsDataTransfer
+import site.xmpp.greenthumb.data.export.DataTransfer
+import site.xmpp.greenthumb.data.export.exportFileName
+import site.xmpp.greenthumb.ui.screens.data.DataExportScreen
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
+import kotlin.time.Clock
 import site.xmpp.greenthumb.core.storage.AppPreferencesStore
 import site.xmpp.greenthumb.core.storage.SessionManager
 import site.xmpp.greenthumb.core.storage.SessionState
@@ -45,6 +52,8 @@ import site.xmpp.greenthumb.ui.components.GtAlertDialog
 import site.xmpp.greenthumb.ui.components.GtAlertButton
 import site.xmpp.greenthumb.ui.res.Res
 import site.xmpp.greenthumb.ui.res.common_error
+import site.xmpp.greenthumb.ui.res.data_importPending
+import site.xmpp.greenthumb.ui.res.profile_dataImport
 import site.xmpp.greenthumb.ui.res.plantDetails_deleteQueuedMessage
 import site.xmpp.greenthumb.ui.res.plantDetails_deleteQueuedTitle
 import site.xmpp.greenthumb.ui.screens.addplant.AddPlantDraftStore
@@ -106,6 +115,8 @@ public object NavRoutes {
     public const val KEY_QR: String = "profile/recovery-key-qr"
     /** Streaks and achievements (architecture §5.8). */
     public const val PROGRESS: String = "profile/progress"
+    /** Export of account data to a zip (architecture §5). */
+    public const val DATA_EXPORT: String = "profile/data-export"
 
     /** Smart camera (D§ item 9a); `mode` is `plant` (default) or `disease`. */
     public const val SMART_CAMERA: String = "smartcam?mode={mode}"
@@ -203,13 +214,17 @@ public fun GtAppNavGraph(
     speciesIdentifier: SpeciesIdentifier? = null,
     /** Plant diagnosis by photo (architecture §5.7); null hides the plant-detail entry. */
     plantDiagnoser: PlantDiagnoser? = null,
+    /** Export of account data; null (or a platform without file pickers) hides Profile «Данные». */
+    dataTransfer: DataTransfer? = null,
 ) {
     val navController = rememberNavController()
+    val transfer = dataTransfer?.takeIf { platformSupportsDataTransfer }
     // Null for the few milliseconds auto mode waits for the latitude table (preloaded in App());
     // season-dependent screens stay blank instead of showing unadjusted statuses that then flip.
     val season = rememberSeasonContext(session)
     val transitions = screenTransitions(LocalReduceMotion.current)
     val addPlantDrafts = remember { AddPlantDraftStore() }
+    var importPending by remember { mutableStateOf(false) }
     GtPageRoot {
         NavHost(
             navController = navController,
@@ -276,6 +291,28 @@ public fun GtAppNavGraph(
                             onDeleteAccount = { navController.navigate(NavRoutes.DELETE_ACCOUNT) },
                             onShowKeyQr = { navController.navigate(NavRoutes.KEY_QR) },
                             onOpenProgress = sessionUserId?.let { { navController.navigate(NavRoutes.PROGRESS) } },
+                            onExportData = transfer?.let { { navController.navigate(NavRoutes.DATA_EXPORT) } },
+                            onImportData = transfer?.let { { importPending = true } },
+                        )
+                    }
+                    // Импорт из файла — отдельная доработка; до неё кнопка честно говорит, что его пока нет.
+                    if (importPending) {
+                        GtAlertDialog(
+                            title = stringResource(Res.string.profile_dataImport),
+                            message = stringResource(Res.string.data_importPending),
+                            onDismissRequest = { importPending = false },
+                        )
+                    }
+                }
+            }
+            composable(NavRoutes.DATA_EXPORT) {
+                AppLocalizedContent {
+                    if (transfer != null) {
+                        DataExportScreen(
+                            exporter = transfer.exporter,
+                            files = transfer.files,
+                            onClose = { navController.popBackStack() },
+                            fileName = { exportFileName(Clock.System.todayIn(TimeZone.currentSystemDefault())) },
                         )
                     }
                 }

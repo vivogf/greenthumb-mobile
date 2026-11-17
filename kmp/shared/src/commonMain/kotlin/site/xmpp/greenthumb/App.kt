@@ -32,6 +32,7 @@ import site.xmpp.greenthumb.core.storage.CurrentRecoveryKey
 import site.xmpp.greenthumb.core.storage.SessionManager
 import site.xmpp.greenthumb.core.storage.SessionState
 import site.xmpp.greenthumb.data.PlantRepositoryOpener
+import site.xmpp.greenthumb.data.export.DataTransfer
 import site.xmpp.greenthumb.season.TimezoneSync
 import site.xmpp.greenthumb.season.TzLatitudesStore
 import site.xmpp.greenthumb.ui.nav.GtAppNavGraph
@@ -148,6 +149,8 @@ fun App(
     speciesIdentifier: SpeciesIdentifier? = null,
     /** Plant diagnosis by photo; production passes [ApiPlantDiagnoser]. */
     plantDiagnoser: PlantDiagnoser? = null,
+    /** Export of account data (Android passes it; null hides Profile «Данные»). */
+    dataTransfer: DataTransfer? = null,
 ) {
     // Singleton Coil loader (core/network/Images.kt): https photos through the
     // ApiClient Ktor client + disk cache, data URIs keyed by SHA-256
@@ -337,6 +340,7 @@ fun App(
                         onPendingPlantIdConsumed = onLaunchPlantIdConsumed,
                         speciesIdentifier = speciesIdentifier,
                         plantDiagnoser = plantDiagnoser,
+                        dataTransfer = dataTransfer,
                     )
                     StartRoute.Welcome -> GtAppNavGraph(
                         startDestination = NavRoutes.WELCOME,

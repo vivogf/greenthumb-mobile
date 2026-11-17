@@ -11,6 +11,7 @@ import site.xmpp.greenthumb.core.platform.platformNeedsVisibleBack
 import site.xmpp.greenthumb.core.platform.platformPadsTabBarForHomeIndicator
 import site.xmpp.greenthumb.core.platform.platformPushIsLocalOnly
 import site.xmpp.greenthumb.core.platform.platformStoreUrl
+import site.xmpp.greenthumb.core.platform.platformSupportsDataTransfer
 import site.xmpp.greenthumb.core.platform.platformUpdatesInAppStore
 
 /** Android keeps today's UI: none of the iOS-only adaptations of the shared screens is on. */
@@ -24,6 +25,7 @@ class PlatformUiFlagsTest {
         assertTrue(platformBlocksScreenshots)
         assertFalse(platformUpdatesInAppStore)
         assertFalse(platformPushIsLocalOnly)
+        assertTrue(platformSupportsDataTransfer)
     }
 
     @Test

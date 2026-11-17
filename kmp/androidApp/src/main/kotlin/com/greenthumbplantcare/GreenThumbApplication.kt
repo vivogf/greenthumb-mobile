@@ -20,6 +20,7 @@ import site.xmpp.greenthumb.data.AccountWidgetSource
 import site.xmpp.greenthumb.data.PlantWidgetSource
 import site.xmpp.greenthumb.data.WidgetWatering
 import site.xmpp.greenthumb.data.accountGate
+import site.xmpp.greenthumb.data.export.deleteStaleExports
 import site.xmpp.greenthumb.season.TzLatitudesStore
 
 /**
@@ -67,6 +68,8 @@ class GreenThumbApplication : Application() {
         }
         // Placed widgets follow in-app changes in this process (architecture §5.8).
         WidgetUpdates.startIfPlaced(this)
+        // Архив экспорта прошлого процесса (в том числе недописанный) не переживает перезапуск.
+        Thread { deleteStaleExports(this) }.start()
     }
 
     /**

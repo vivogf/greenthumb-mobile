@@ -79,6 +79,7 @@ import site.xmpp.greenthumb.ui.components.GtCheckMark
 import site.xmpp.greenthumb.ui.components.GtChevronDirection
 import site.xmpp.greenthumb.ui.components.GtChevronMark
 import site.xmpp.greenthumb.ui.components.GtLeafMark
+import site.xmpp.greenthumb.ui.components.GtJournalMark
 import site.xmpp.greenthumb.ui.components.GtContrastMark
 import site.xmpp.greenthumb.ui.components.GtCopyMark
 import site.xmpp.greenthumb.ui.components.GtGlobeMark
@@ -101,6 +102,12 @@ import site.xmpp.greenthumb.ui.res.Res
 import site.xmpp.greenthumb.ui.screens.login.SaveKeyToPasswordManager
 import site.xmpp.greenthumb.ui.screens.login.rememberVaultSaver
 import site.xmpp.greenthumb.ui.res.common_cancel
+import site.xmpp.greenthumb.ui.res.data_exportContinue
+import site.xmpp.greenthumb.ui.res.data_exportWarningMessage
+import site.xmpp.greenthumb.ui.res.data_exportWarningTitle
+import site.xmpp.greenthumb.ui.res.profile_dataExport
+import site.xmpp.greenthumb.ui.res.profile_dataImport
+import site.xmpp.greenthumb.ui.res.profile_dataTitle
 import site.xmpp.greenthumb.ui.res.common_error
 import site.xmpp.greenthumb.ui.res.handoffModal_copy
 import site.xmpp.greenthumb.ui.res.privacy_aboutBody
@@ -238,6 +245,10 @@ public fun ProfileScreen(
     onShowKeyQr: () -> Unit = {},
     /** Opens streaks and achievements; null hides the entry (no account). */
     onOpenProgress: (() -> Unit)? = null,
+    /** Export of the account to a file (architecture §5); null hides the «Данные» section (no platform support). */
+    onExportData: (() -> Unit)? = null,
+    /** Import from an export file; null hides its row. */
+    onImportData: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
@@ -269,6 +280,7 @@ public fun ProfileScreen(
     var showThemePicker by remember { mutableStateOf(false) }
     var showRegenerateConfirm by remember { mutableStateOf(false) }
     var showSignOutConfirm by remember { mutableStateOf(false) }
+    var showExportWarning by remember { mutableStateOf(false) }
     // An unfinished key change at sign-out: the key to save before "Sign out anyway".
     var saveKeyBeforeSignOut by remember { mutableStateOf<SignOutCheck.SaveKeyFirst?>(null) }
     // A key change in flight lost its answer at sign-out (R2-5).
@@ -795,6 +807,38 @@ public fun ProfileScreen(
             }
         }
 
+        // «Данные»: экспорт и импорт файла (architecture §5, §9 Q7). Работает и без сети на входе:
+        // экран экспорта сам скажет, что нужен интернет.
+        if (onExportData != null || onImportData != null) {
+            SectionCard {
+                Text(
+                    text = stringResource(Res.string.profile_dataTitle),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = Spacing.xs),
+                )
+                if (onExportData != null) {
+                    ProfileRow(
+                        label = stringResource(Res.string.profile_dataExport),
+                        icon = { GtSendMark(tint = scheme.secondary, modifier = it) },
+                        chevron = true,
+                        tag = ProfileDataTags.EXPORT,
+                        onClick = { showExportWarning = true },
+                    )
+                }
+                if (onExportData != null && onImportData != null) RowDivider()
+                if (onImportData != null) {
+                    ProfileRow(
+                        label = stringResource(Res.string.profile_dataImport),
+                        icon = { GtJournalMark(tint = scheme.secondary, modifier = it) },
+                        chevron = true,
+                        tag = ProfileDataTags.IMPORT,
+                        onClick = { onImportData() },
+                    )
+                }
+            }
+        }
+
         // Сезонный полив (architecture §5.6; в RN нет).
         SectionCard {
             SeasonModeSection(session = session)
@@ -1117,6 +1161,22 @@ public fun ProfileScreen(
         )
     }
 
+    // Предупреждение до любого запроса и файла: файл не зашифрован, ключа в нём нет.
+    if (showExportWarning && onExportData != null) {
+        GtAlertDialog(
+            title = stringResource(Res.string.data_exportWarningTitle),
+            message = stringResource(Res.string.data_exportWarningMessage),
+            buttons = listOf(
+                GtAlertButton(text = cancelText, style = GtAlertButtonStyle.Cancel),
+                GtAlertButton(
+                    text = stringResource(Res.string.data_exportContinue),
+                    onClick = { onExportData() },
+                ),
+            ),
+            onDismissRequest = { showExportWarning = false },
+        )
+    }
+
     if (signOutUncertain) {
         GtAlertDialog(
             title = signOutTitle,
@@ -1213,6 +1273,12 @@ internal object ProfileRowTags {
 
     /** Note under the notification rows where notifications are local only (iOS). */
     const val IOS_PUSH_NOTE = "profile_iosPushNote"
+}
+
+/** Test tags of the «Данные» section rows. */
+public object ProfileDataTags {
+    public const val EXPORT: String = "profile_data_export"
+    public const val IMPORT: String = "profile_data_import"
 }
 
 /** Карточка секции: surface + cardBorder, радиус RN 14 → [Radii.lg] (12). */

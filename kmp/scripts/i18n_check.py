@@ -47,6 +47,32 @@ RES_DIR = (
 # Ключи KMP, которых нет в RN-локалях (не пропуск — осознанное расширение).
 # Каждое имя обязано присутствовать в ОБОИХ strings.xml.
 KMP_ONLY_KEYS = {
+    # M6 export (architecture §5): Profile «Данные» section and the export screen.
+    "profile.dataTitle",
+    "profile.dataExport",
+    "profile.dataImport",
+    "data.exportWarningTitle",
+    "data.exportWarningMessage",
+    "data.exportContinue",
+    "data.exportTitle",
+    "data.exportStepPlants",
+    "data.exportStepJournal",
+    "data.exportStepPhotos",
+    "data.exportStepWriting",
+    "data.exportCancel",
+    "data.exportAbortTitle",
+    "data.exportAbortMessage",
+    "data.exportAbortContinue",
+    "data.exportAbortStop",
+    "data.exportReady",
+    "data.exportShare",
+    "data.exportSave",
+    "data.exportSaved",
+    "data.exportSaveFailed",
+    "data.exportOffline",
+    "data.exportFailed",
+    "data.exportRetry",
+    "data.importPending",
     # 0.8.1: a fertilize/repot/prune card with a frequency but no last date asks for the date.
     "plantDetails.careSetDate",
     "plantDetails.careLastDoneTitle",
