@@ -9,10 +9,10 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import java.util.concurrent.CopyOnWriteArrayList
 
-/** Server answers for the export, as raw JSON text per endpoint. */
+/** Ответы сервера для экспорта — сырой JSON на каждый адрес. */
 internal class FakeExportSource(
     var plantsJson: String = "[]",
-    /** Event pages per plant, keyed by the `before` cursor (null = first page). */
+    /** Страницы журнала по растениям, ключ — курсор `before` (null — первая страница). */
     val eventPages: MutableMap<String, Map<String?, String>> = mutableMapOf(),
     val photosJson: MutableMap<String, String> = mutableMapOf(),
     val bytes: MutableMap<String, ByteArray> = mutableMapOf(),
@@ -20,11 +20,11 @@ internal class FakeExportSource(
     val plantCalls = CopyOnWriteArrayList<Unit>()
     val eventCalls = CopyOnWriteArrayList<Pair<String, String?>>()
     val downloads = CopyOnWriteArrayList<String>()
-    /** Thrown by the plant list instead of answering. */
+    /** Бросается списком растений вместо ответа. */
     var failPlants: Throwable? = null
-    /** Thrown by the download of this url instead of returning its bytes. */
+    /** Бросается загрузкой этого адреса вместо байтов. */
     var failDownload: Pair<String, Throwable>? = null
-    /** A download waits on this gate (null = no wait). */
+    /** Загрузка ждёт этот затвор (null — без ожидания). */
     var downloadGate: CompletableDeferred<Unit>? = null
     val downloadStarted = CompletableDeferred<Unit>()
 
@@ -54,7 +54,7 @@ internal class FakeExportSource(
     }
 }
 
-/** Archive kept in memory; records how the run ended. */
+/** Архив в памяти; помнит, чем кончился запуск. */
 internal class MemoryArchive(private val fileName: String = "greenthumb-export-test.zip") : ExportArchive {
     val photos = linkedMapOf<String, ByteArray>()
     var manifest: ByteArray? = null
@@ -79,7 +79,7 @@ internal class MemoryArchive(private val fileName: String = "greenthumb-export-t
     fun manifestJson(): JsonObject = Json.parseToJsonElement(manifest!!.decodeToString()).jsonObject
 }
 
-/** Platform files in memory: every archive, share and save is recorded. */
+/** Файлы платформы в памяти: каждый архив, «Поделиться» и сохранение записываются. */
 internal class MemoryDataFiles(var saveOutcome: SaveOutcome = SaveOutcome.Saved) : DataFiles {
     val archives = CopyOnWriteArrayList<MemoryArchive>()
     val shared = CopyOnWriteArrayList<ExportedFile>()
@@ -88,7 +88,11 @@ internal class MemoryDataFiles(var saveOutcome: SaveOutcome = SaveOutcome.Saved)
 
     override fun newArchive(fileName: String): ExportArchive = MemoryArchive(fileName).also { archives += it }
 
+    /** Бросается из «Поделиться» вместо показа системного окна. */
+    var shareFailure: Throwable? = null
+
     override suspend fun share(file: ExportedFile) {
+        shareFailure?.let { throw it }
         shared += file
     }
 
@@ -102,7 +106,7 @@ internal class MemoryDataFiles(var saveOutcome: SaveOutcome = SaveOutcome.Saved)
     }
 }
 
-/** Every key of every object in the tree, depth first. */
+/** Все ключи всех объектов дерева, в глубину. */
 internal fun JsonElement.allKeys(): List<String> = when (this) {
     is JsonObject -> keys.toList() + values.flatMap { it.allKeys() }
     is JsonArray -> flatMap { it.allKeys() }

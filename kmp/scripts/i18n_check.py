@@ -47,7 +47,7 @@ RES_DIR = (
 # Ключи KMP, которых нет в RN-локалях (не пропуск — осознанное расширение).
 # Каждое имя обязано присутствовать в ОБОИХ strings.xml.
 KMP_ONLY_KEYS = {
-    # M6 export (architecture §5): Profile «Данные» section and the export screen.
+    # Экспорт M6 (architecture §5): раздел Profile «Данные» и экран экспорта.
     "profile.dataTitle",
     "profile.dataExport",
     "profile.dataImport",
@@ -69,6 +69,7 @@ KMP_ONLY_KEYS = {
     "data.exportSave",
     "data.exportSaved",
     "data.exportSaveFailed",
+    "data.exportShareFailed",
     "data.exportOffline",
     "data.exportFailed",
     "data.exportRetry",

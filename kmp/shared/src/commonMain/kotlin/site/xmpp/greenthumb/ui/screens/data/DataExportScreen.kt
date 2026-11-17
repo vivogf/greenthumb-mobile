@@ -72,6 +72,7 @@ import site.xmpp.greenthumb.ui.res.data_exportSave
 import site.xmpp.greenthumb.ui.res.data_exportSaveFailed
 import site.xmpp.greenthumb.ui.res.data_exportSaved
 import site.xmpp.greenthumb.ui.res.data_exportShare
+import site.xmpp.greenthumb.ui.res.data_exportShareFailed
 import site.xmpp.greenthumb.ui.res.data_exportStepJournal
 import site.xmpp.greenthumb.ui.res.data_exportStepPhotos
 import site.xmpp.greenthumb.ui.res.data_exportStepPlants
@@ -79,7 +80,7 @@ import site.xmpp.greenthumb.ui.res.data_exportStepWriting
 import site.xmpp.greenthumb.ui.res.data_exportTitle
 import site.xmpp.greenthumb.ui.theme.Spacing
 
-/** Test tags of the export screen. */
+/** Тестовые теги экрана экспорта. */
 public object DataExportTags {
     public const val SCREEN: String = "data_export_screen"
     public const val BACK: String = "data_export_back"
@@ -100,7 +101,7 @@ private sealed interface ExportPhase {
     data object Failed : ExportPhase
 }
 
-private enum class SaveNote { None, Saved, Failed }
+private enum class SaveNote { None, Saved, Failed, ShareFailed }
 
 /**
  * Экран экспорта (architecture §5): запуск при открытии, шаг и счётчик, отмена, вопрос при Back во время
@@ -229,9 +230,14 @@ public fun DataExportScreen(
                     enabled = !busy,
                     onClick = {
                         busy = true
+                        saveNote = SaveNote.None
                         scope.launch {
                             try {
                                 files.share(current.file)
+                            } catch (cancellation: CancellationException) {
+                                throw cancellation
+                            } catch (failure: Throwable) {
+                                saveNote = SaveNote.ShareFailed
                             } finally {
                                 busy = false
                             }
@@ -262,11 +268,15 @@ public fun DataExportScreen(
                 )
                 when (saveNote) {
                     SaveNote.None -> Unit
-                    SaveNote.Saved, SaveNote.Failed -> {
+                    SaveNote.Saved, SaveNote.Failed, SaveNote.ShareFailed -> {
                         Spacer(modifier = Modifier.height(Spacing.lg))
                         Text(
                             text = stringResource(
-                                if (saveNote == SaveNote.Saved) Res.string.data_exportSaved else Res.string.data_exportSaveFailed,
+                                when (saveNote) {
+                                    SaveNote.Saved -> Res.string.data_exportSaved
+                                    SaveNote.ShareFailed -> Res.string.data_exportShareFailed
+                                    else -> Res.string.data_exportSaveFailed
+                                },
                             ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (saveNote == SaveNote.Saved) scheme.secondary else scheme.error,

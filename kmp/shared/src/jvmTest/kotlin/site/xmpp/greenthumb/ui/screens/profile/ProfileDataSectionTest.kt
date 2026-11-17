@@ -87,7 +87,7 @@ class ProfileDataSectionTest {
         waitUntilAtLeastOneExists(hasText("Data"), TIMEOUT)
         waitUntilAtLeastOneExists(hasText("Export data") and isButton(), TIMEOUT)
         waitUntilAtLeastOneExists(hasText("Import data") and isButton(), TIMEOUT)
-        // The sections around it keep their places.
+        // Соседние разделы остаются на своих местах.
         waitUntilAtLeastOneExists(hasText("Sign Out"), TIMEOUT)
     }
 

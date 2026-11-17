@@ -25,7 +25,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
-/** Manifest v1 of the export (architecture §5, §9 Q1/Q4) built from the server's answers. */
+/** Manifest v1 экспорта (architecture §5, §9 Q1/Q4), собранный из ответов сервера. */
 class DataExporterTest {
 
     private val now = Instant.parse("2026-11-17T10:00:00Z")
@@ -116,10 +116,10 @@ class DataExporterTest {
             assertEquals(source.getValue(key), plant(manifest, "p1").getValue(key), "p1 $key")
             assertEquals(bare.getValue(key), plant(manifest, "p2")[key], "p2 $key")
         }
-        // Keys the server left out are still written, as null.
+        // Ключи, которых нет в ответе сервера, всё равно пишутся — как null.
         assertEquals(JsonNull, plant(manifest, "p3")["species_id"])
         assertEquals(JsonNull, plant(manifest, "p3")["last_pruned_date"])
-        // Plant created_at keeps the server's millisecond string.
+        // created_at растения сохраняет строку сервера с миллисекундами.
         assertEquals("2026-01-02T03:04:05.123Z", plant(manifest, "p1").getValue("created_at").jsonPrimitive.content)
     }
 
@@ -193,14 +193,14 @@ class DataExporterTest {
         assertNotEquals(photoFile, p1Cover)
         assertEquals(JsonNull, plant(manifest, "p2")["cover"])
 
-        // A cover that is also a timeline photo points at the same file, downloaded once.
+        // Обложка, которая есть и в дневнике, указывает на тот же файл и скачана один раз.
         val p3 = plant(manifest, "p3")
         val p3Photo = p3.getValue("photos").jsonArray.single().jsonObject
         assertEquals(p3Photo.getValue("file"), p3.getValue("cover"))
         assertEquals("New leaf", p3Photo.getValue("caption").jsonPrimitive.content)
         assertEquals(1, source.downloads.count { it == sharedC })
 
-        // A legacy data: cover is decoded, not downloaded.
+        // Старая обложка data: декодируется, а не скачивается.
         val p4Cover = plant(manifest, "p4").getValue("cover").jsonPrimitive.content
         assertContentEquals(dataBytes, archive.photos.getValue(p4Cover))
         assertFalse(source.downloads.any { it.startsWith("data:") })

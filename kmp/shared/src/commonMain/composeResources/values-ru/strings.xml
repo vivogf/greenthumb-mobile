@@ -664,7 +664,7 @@
     <string name="widget_due_today">Сегодня</string>
     <string name="widget_overdue">Просрочено: %1$d дн.</string>
     <string name="widget_more">ещё %1$d</string>
-    <!-- M6 export (architecture §5): Profile «Данные» and the export screen. -->
+    <!-- Экспорт M6 (architecture §5): раздел Profile «Данные» и экран экспорта. -->
     <string name="profile_dataTitle">Данные</string>
     <string name="profile_dataExport">Экспорт данных</string>
     <string name="profile_dataImport">Импорт данных</string>
@@ -686,6 +686,7 @@
     <string name="data_exportSave">Сохранить в файл</string>
     <string name="data_exportSaved">Файл сохранён</string>
     <string name="data_exportSaveFailed">Не удалось сохранить файл. Попробуйте ещё раз.</string>
+    <string name="data_exportShareFailed">Не удалось открыть «Поделиться». Попробуйте ещё раз или сохраните файл.</string>
     <string name="data_exportOffline">Нет подключения. Для экспорта нужен интернет: подключитесь и попробуйте снова.</string>
     <string name="data_exportFailed">Экспорт не удался, файл не создан. Попробуйте ещё раз.</string>
     <string name="data_importPending">Импорт из файла экспорта в этой версии пока недоступен.</string>

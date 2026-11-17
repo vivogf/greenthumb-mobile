@@ -48,7 +48,7 @@ public expect val platformUpdatesInAppStore: Boolean
 public expect val platformPushIsLocalOnly: Boolean
 
 /**
- * Profile «Данные» / "Data" with export and import (architecture §5, §9 Q7). True on Android only: the zip is written
- * with java.util.zip and moved through the system share sheet and file dialogs, which iOS and desktop do not have here.
+ * Раздел Profile «Данные» с экспортом и импортом (architecture §5, §9 Q7). Только Android: zip пишется через
+ * java.util.zip и уходит через системные «Поделиться» и диалоги файлов, которых здесь нет у iOS и desktop.
  */
 public expect val platformSupportsDataTransfer: Boolean

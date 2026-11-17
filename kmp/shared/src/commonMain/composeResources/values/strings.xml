@@ -648,7 +648,7 @@
     <string name="widget_due_today">Today</string>
     <string name="widget_overdue">%1$d d overdue</string>
     <string name="widget_more">+%1$d more</string>
-    <!-- M6 export (architecture §5): Profile «Данные» and the export screen. -->
+    <!-- Экспорт M6 (architecture §5): раздел Profile «Данные» и экран экспорта. -->
     <string name="profile_dataTitle">Data</string>
     <string name="profile_dataExport">Export data</string>
     <string name="profile_dataImport">Import data</string>
@@ -670,6 +670,7 @@
     <string name="data_exportSave">Save to file</string>
     <string name="data_exportSaved">File saved</string>
     <string name="data_exportSaveFailed">Could not save the file. Try again.</string>
+    <string name="data_exportShareFailed">Could not open sharing. Try again or save the file.</string>
     <string name="data_exportOffline">No connection. Export needs an internet connection: connect and try again.</string>
     <string name="data_exportFailed">Export failed, no file was created. Try again.</string>
     <string name="data_importPending">Import from an export file is not available in this version yet.</string>

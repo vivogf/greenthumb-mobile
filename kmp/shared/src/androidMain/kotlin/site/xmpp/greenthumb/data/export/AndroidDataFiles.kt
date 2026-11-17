@@ -4,12 +4,13 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import site.xmpp.greenthumb.core.platform.AppActivityHolder
@@ -24,12 +25,23 @@ private const val EXPORT_DIR = "gt-export"
 
 private var exportRequestCounter = 0
 
+private val exportDirLock = Any()
+
+/** Каталог уже очищен в этом процессе: стартовой очисткой или началом нового экспорта. */
+private var exportDirCleared = false
+
 /**
  * Удаляет архивы прошлых запусков: недописанный (процесс умер посреди экспорта) и уже отданный.
- * Зовётся на старте процесса, до любого нового экспорта.
+ * Зовётся на старте процесса из фонового потока. Если новый экспорт успел начаться раньше, он уже
+ * очистил каталог сам, и его свежий архив трогать нельзя.
  */
 public fun deleteStaleExports(context: Context) {
-    File(context.cacheDir, EXPORT_DIR).deleteRecursively()
+    synchronized(exportDirLock) {
+        if (!exportDirCleared) {
+            File(context.cacheDir, EXPORT_DIR).deleteRecursively()
+            exportDirCleared = true
+        }
+    }
 }
 
 /** Архив в `cacheDir/gt-export` (java.util.zip), «Поделиться» и SAF CreateDocument. */
@@ -37,15 +49,16 @@ public class AndroidDataFiles(context: Context) : DataFiles {
     private val appContext = context.applicationContext
     private val directory get() = File(appContext.cacheDir, EXPORT_DIR)
 
-    override fun newArchive(fileName: String): ExportArchive {
+    override fun newArchive(fileName: String): ExportArchive = synchronized(exportDirLock) {
         // Один архив за раз: прошлый файл уже отдан или брошен, держать его в кэше незачем.
         directory.deleteRecursively()
+        exportDirCleared = true
         directory.mkdirs()
-        return ZipArchive(File(directory, fileName))
+        ZipArchive(File(directory, fileName))
     }
 
     override suspend fun share(file: ExportedFile) {
-        val activity = AppActivityHolder.activity ?: return
+        val activity = AppActivityHolder.activity ?: throw IllegalStateException("no activity to share from")
         val uri = FileProvider.getUriForFile(activity, activity.packageName + ".fileprovider", File(file.path))
         val send = Intent(Intent.ACTION_SEND).apply {
             type = ZIP_TYPE
@@ -60,14 +73,27 @@ public class AndroidDataFiles(context: Context) : DataFiles {
         val activity = AppActivityHolder.activity ?: return SaveOutcome.Failed
         val target = createDocument(activity, file.fileName) ?: return SaveOutcome.Cancelled
         return withContext(Dispatchers.IO) {
-            try {
-                val output = activity.contentResolver.openOutputStream(target, "w") ?: return@withContext SaveOutcome.Failed
-                output.use { stream -> File(file.path).inputStream().use { it.copyTo(stream) } }
-                SaveOutcome.Saved
+            val written = try {
+                activity.contentResolver.openOutputStream(target, "w")
+                    ?.use { stream -> File(file.path).inputStream().use { it.copyTo(stream) } } != null
+            } catch (cancellation: CancellationException) {
+                forgetDocument(activity, target)
+                throw cancellation
             } catch (failure: Exception) {
+                false
+            }
+            if (written) {
+                SaveOutcome.Saved
+            } else {
+                // Документ уже создан выбором пользователя: пустой или недописанный zip в его папке не оставляем.
+                forgetDocument(activity, target)
                 SaveOutcome.Failed
             }
         }
+    }
+
+    private fun forgetDocument(activity: ComponentActivity, target: Uri) {
+        runCatching { DocumentsContract.deleteDocument(activity.contentResolver, target) }
     }
 
     override fun delete(file: ExportedFile) {

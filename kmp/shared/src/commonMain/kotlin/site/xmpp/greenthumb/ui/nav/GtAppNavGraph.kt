@@ -115,7 +115,7 @@ public object NavRoutes {
     public const val KEY_QR: String = "profile/recovery-key-qr"
     /** Streaks and achievements (architecture §5.8). */
     public const val PROGRESS: String = "profile/progress"
-    /** Export of account data to a zip (architecture §5). */
+    /** Экспорт данных аккаунта в zip (architecture §5). */
     public const val DATA_EXPORT: String = "profile/data-export"
 
     /** Smart camera (D§ item 9a); `mode` is `plant` (default) or `disease`. */
@@ -214,7 +214,7 @@ public fun GtAppNavGraph(
     speciesIdentifier: SpeciesIdentifier? = null,
     /** Plant diagnosis by photo (architecture §5.7); null hides the plant-detail entry. */
     plantDiagnoser: PlantDiagnoser? = null,
-    /** Export of account data; null (or a platform without file pickers) hides Profile «Данные». */
+    /** Экспорт данных аккаунта; null (или платформа без диалогов файлов) скрывает Profile «Данные». */
     dataTransfer: DataTransfer? = null,
 ) {
     val navController = rememberNavController()

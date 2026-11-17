@@ -25,7 +25,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** The export screen: progress, cancel, Back confirmation, honest errors, share and save. */
+/** Экран экспорта: прогресс, отмена, вопрос на Back, честные ошибки, «Поделиться» и сохранение. */
 @OptIn(ExperimentalTestApi::class)
 class DataExportScreenTest {
 
@@ -92,6 +92,17 @@ class DataExportScreenTest {
         assertEquals(1, source.plantCalls.size)
         assertEquals(1, files.archives.size)
         assertFalse(files.archives.single().discarded)
+    }
+
+    @Test
+    fun failedShareSaysSoAndKeepsTheFile() = runSkikoComposeUiTest {
+        val files = MemoryDataFiles().apply { shareFailure = IllegalStateException("no share target") }
+        show(onePlant(), files, Closed())
+        click("Share")
+        waitUntilAtLeastOneExists(hasText("Could not open sharing", substring = true), TIMEOUT)
+        assertTrue(files.deleted.isEmpty())
+        click("Save to file")
+        waitUntilAtLeastOneExists(hasText("File saved"), TIMEOUT)
     }
 
     @Test

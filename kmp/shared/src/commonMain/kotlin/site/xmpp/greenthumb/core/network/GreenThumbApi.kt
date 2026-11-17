@@ -9,7 +9,6 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonArray
 import site.xmpp.greenthumb.core.platform.PushSubscriptions
 
 /** Header that makes POST /api/plants idempotent per user (server migration 010). */
@@ -193,9 +192,9 @@ class GreenThumbApi(private val client: ApiClient) {
         )
     }
 
-    /** Фото дневника растения как есть (массив `photos` ответа). */
-    suspend fun listPhotosJson(plantId: String): JsonArray =
-        request<JsonObject>(HttpMethod.Get, "/api/plants/$plantId/photos")["photos"]?.jsonArray ?: JsonArray(emptyList())
+    /** Ответ со списком фото дневника растения как есть: `{photos}`. */
+    suspend fun listPhotosJson(plantId: String): JsonObject =
+        request<JsonObject>(HttpMethod.Get, "/api/plants/$plantId/photos")
 
     /** POST /api/plants/:id/events { type: "note", note } → 201 created event. */
     suspend fun addNote(plantId: String, note: String, occurredOn: String? = null): CareEventDto =

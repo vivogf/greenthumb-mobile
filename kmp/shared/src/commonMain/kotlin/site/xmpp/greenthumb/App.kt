@@ -149,7 +149,7 @@ fun App(
     speciesIdentifier: SpeciesIdentifier? = null,
     /** Plant diagnosis by photo; production passes [ApiPlantDiagnoser]. */
     plantDiagnoser: PlantDiagnoser? = null,
-    /** Export of account data (Android passes it; null hides Profile «Данные»). */
+    /** Экспорт данных аккаунта (передаёт Android; null скрывает Profile «Данные»). */
     dataTransfer: DataTransfer? = null,
 ) {
     // Singleton Coil loader (core/network/Images.kt): https photos through the

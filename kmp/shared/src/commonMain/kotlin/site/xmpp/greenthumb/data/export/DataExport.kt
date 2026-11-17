@@ -43,7 +43,11 @@ public class ApiExportSource(private val api: GreenThumbApi) : ExportSource {
     override suspend fun eventsPage(plantId: String, before: String?): JsonObject =
         followingCaller { api.listEventsJson(plantId, before) }
 
-    override suspend fun photos(plantId: String): JsonArray = followingCaller { api.listPhotosJson(plantId) }
+    override suspend fun photos(plantId: String): JsonArray {
+        val answer = followingCaller { api.listPhotosJson(plantId) }
+        // Ответ 200 без массива `photos` не значит «фото нет»: файл без дневника был бы неполным.
+        return answer["photos"] as? JsonArray ?: throw IncompleteExportException("photos answer without photos")
+    }
 
     override suspend fun photoBytes(url: String): ByteArray = followingCaller { api.downloadPhoto(url) }
 

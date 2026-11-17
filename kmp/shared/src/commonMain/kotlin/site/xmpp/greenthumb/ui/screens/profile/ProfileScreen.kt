@@ -245,9 +245,9 @@ public fun ProfileScreen(
     onShowKeyQr: () -> Unit = {},
     /** Opens streaks and achievements; null hides the entry (no account). */
     onOpenProgress: (() -> Unit)? = null,
-    /** Export of the account to a file (architecture §5); null hides the «Данные» section (no platform support). */
+    /** Экспорт аккаунта в файл (architecture §5); null скрывает раздел «Данные» (платформа не умеет). */
     onExportData: (() -> Unit)? = null,
-    /** Import from an export file; null hides its row. */
+    /** Импорт из файла экспорта; null скрывает его строку. */
     onImportData: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -1275,7 +1275,7 @@ internal object ProfileRowTags {
     const val IOS_PUSH_NOTE = "profile_iosPushNote"
 }
 
-/** Test tags of the «Данные» section rows. */
+/** Тестовые теги строк раздела «Данные». */
 public object ProfileDataTags {
     public const val EXPORT: String = "profile_data_export"
     public const val IMPORT: String = "profile_data_import"
