@@ -31,8 +31,11 @@ private var importRequestCounter = 0
 
 private var importFileCounter = 0
 
-/** Типы, под которыми провайдеры документов отдают zip. */
-private val ZIP_TYPES = arrayOf("application/zip", "application/x-zip-compressed", "application/x-zip")
+/**
+ * Любой документ: провайдеры (Drive, мессенджеры) часто отдают zip как application/octet-stream, и фильтр
+ * по типу спрятал бы настоящий экспорт. Что выбранный файл — экспорт, проверяет содержимое, а не тип.
+ */
+private val DOCUMENT_TYPES = arrayOf("*/*")
 
 /**
  * Удаляет копию архива прошлого процесса (процесс умер посреди импорта). Зовётся на старте из фонового
@@ -113,7 +116,7 @@ public class AndroidImportFiles(context: Context) : ImportFiles {
                 if (continuation.isActive) continuation.resume(uri)
             }
             continuation.invokeOnCancellation { launcher.unregister() }
-            if (continuation.isActive) launcher.launch(ZIP_TYPES)
+            if (continuation.isActive) launcher.launch(DOCUMENT_TYPES)
         }
 
     private class ZipImportFile(private val zip: ZipFile, private val copy: File) : ImportFile {

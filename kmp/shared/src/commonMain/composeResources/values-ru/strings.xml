@@ -700,7 +700,7 @@
     <string name="data_importStop">Прервать импорт</string>
     <string name="data_importAbortTitle">Прервать импорт?</string>
     <string name="data_importAbortMessage">Уже добавленное останется. Чтобы добавить остальное, импортируйте этот файл ещё раз.</string>
-    <string name="data_importAbortContinue">Продолжить импорт</string>
+    <string name="data_importAbortContinue">Продолжить</string>
     <string name="data_importAbortStop">Прервать</string>
     <string name="data_importDoneTitle">Импорт завершён</string>
     <string name="data_importPartialTitle">Импортировано не всё</string>

@@ -156,6 +156,27 @@ class DataImporterTest {
     }
 
     @Test
+    fun answerWithoutCoverNeededDoesNotClaimPlantWithCoverRestored() = runTest {
+        val real = FakeImportServer()
+        val sink = object : ImportSink by real.sink {
+            override suspend fun importPlants(body: JsonObject): JsonObject {
+                val answer = real.sink.importPlants(body)
+                val plants = answer.getValue("plants").jsonArray.map { p ->
+                    JsonObject(p.jsonObject.filterKeys { it != "cover_needed" })
+                }
+                return buildJsonObject { put("plants", kotlinx.serialization.json.JsonArray(plants)) }
+            }
+        }
+        val plan = samplePlan()
+        val ledger = ImportLedger(plan)
+        val end = DataImporter(sink).run(plan, file(), ledger)
+        val summary = ledger.summary(end)
+        // У первого растения в файле есть обложка: без cover_needed о ней ничего не известно.
+        assertEquals(ImportTally(1, 0, 1), summary.plants)
+        assertTrue(real.covers.isEmpty())
+    }
+
+    @Test
     fun largeFilesAreSplitWithinServerLimitsAndEverythingSentOnce() = runTest {
         val events = (1..2500).joinToString(",") { i ->
             """{"export_id":"${uid(100_000 + i)}","type":"note","occurred_on":"2026-01-01","created_at":"2026-01-01T00:00:00Z","note":"${"ж".repeat(1000)}"}"""

@@ -162,9 +162,10 @@ class ImportManifestTest {
         val file = importFileOf(sampleManifest(), SAMPLE_FILES)
         ImportManifest.read(file)
         assertTrue(file.reads.containsAll(SAMPLE_FILES.keys))
-        val broken = object : ImportFile by importFileOf(sampleManifest(), SAMPLE_FILES) {
+        val intact = importFileOf(sampleManifest(), SAMPLE_FILES)
+        val broken = object : ImportFile by intact {
             override suspend fun read(name: String, maxBytes: Int): ByteArray? =
-                if (name == "photos/b.jpg") throw ImportFileException(ImportFileProblem.Damaged) else byteArrayOf(1)
+                if (name == "photos/b.jpg") throw ImportFileException(ImportFileProblem.Damaged) else intact.read(name, maxBytes)
         }
         assertEquals(ImportFileProblem.Damaged, assertFailsWith<ImportFileException> { ImportManifest.read(broken) }.problem)
     }

@@ -218,10 +218,17 @@ public class DataImporter(private val sink: ImportSink) {
             val needed = (result["photos_needed"] as? JsonArray).orEmpty()
                 .mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
                 .toSet()
-            if (part.first && part.plant.cover != null && (result["cover_needed"] as? JsonPrimitive)?.booleanOrNull == true) {
-                tasks += PhotoTask.Cover(part.plant, serverId)
-                // Пока обложка не загружена, растение не восстановлено полностью (остановка до неё — «не удалось»).
-                ledger.coverFailed += part.plant.exportId
+            if (part.first && part.plant.cover != null) {
+                when ((result["cover_needed"] as? JsonPrimitive)?.booleanOrNull) {
+                    true -> {
+                        tasks += PhotoTask.Cover(part.plant, serverId)
+                        // Пока обложка не загружена, растение не восстановлено полностью (остановка до неё — «не удалось»).
+                        ledger.coverFailed += part.plant.exportId
+                    }
+                    false -> Unit
+                    // Ответ не говорит, есть ли обложка: «уже было» про такое растение сказать нельзя.
+                    null -> ledger.coverFailed += part.plant.exportId
+                }
             }
             // Без списка нужных фото нельзя честно сказать «уже было»: фото этой части остаются «не удалось».
             if (result["photos_needed"] !is JsonArray) continue
