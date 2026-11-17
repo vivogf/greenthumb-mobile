@@ -15,6 +15,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.util.zip.CRC32
 import java.util.zip.ZipFile
 import kotlin.coroutines.coroutineContext
 import kotlin.coroutines.resume
@@ -126,7 +127,12 @@ public class AndroidImportFiles(context: Context) : ImportFiles {
         override suspend fun read(name: String, maxBytes: Int): ByteArray? = withContext(Dispatchers.IO) {
             val entry = zip.getEntry(name) ?: throw ImportFileException(ImportFileProblem.MissingPhoto)
             try {
-                zip.getInputStream(entry).use { readAtMost(it, maxBytes) }
+                zip.getInputStream(entry).use { readAtMost(it, maxBytes) }?.also { bytes ->
+                    // ZipFile.getInputStream контрольную сумму не сверяет: испорченные байты иначе ушли бы на сервер.
+                    if (entry.crc >= 0 && CRC32().apply { update(bytes) }.value != entry.crc) {
+                        throw ImportFileException(ImportFileProblem.Damaged)
+                    }
+                }
             } catch (broken: IOException) {
                 throw ImportFileException(ImportFileProblem.Damaged)
             }

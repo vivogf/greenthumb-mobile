@@ -159,11 +159,11 @@ public object ImportManifest {
 
     private fun plant(raw: JsonObject, names: Set<String>): ImportPlantItem {
         val exportId = raw.uuid("export_id")
-        val name = raw.string("name")?.takeIf { it.isNotBlank() && it.trim().length <= 200 } ?: damaged()
+        val name = raw.string("name")?.takeIf { jsTrim(it).length in 1..200 } ?: damaged()
         val location = raw.string("location").orEmpty().also { if (it.length > 200) damaged() }
         val notes = raw.string("notes")?.also { if (it.length > 10_000) damaged() }
-        val speciesId = raw.string("species_id")?.takeIf { it.isNotBlank() }?.also { if (it.trim().length > 100) damaged() }
-        val speciesName = raw.string("species_name")?.takeIf { it.isNotBlank() }?.also { if (it.trim().length > 200) damaged() }
+        val speciesId = raw.string("species_id")?.takeIf { jsTrim(it).isNotEmpty() }?.also { if (jsTrim(it).length > 100) damaged() }
+        val speciesName = raw.string("species_name")?.takeIf { jsTrim(it).isNotEmpty() }?.also { if (jsTrim(it).length > 200) damaged() }
         val water = raw.int("water_frequency_days")?.takeIf { it in 1..365 } ?: damaged()
         val lastWatered = raw.string("last_watered_date")?.takeIf(::isCareDate) ?: damaged()
         val snoozedUntil = raw.string("snoozed_until")?.also { if (!isDate(it)) damaged() }
@@ -186,7 +186,7 @@ public object ImportManifest {
                 continue
             }
             val note = event.string("note")?.also { if (codePoints(it) > 1000) damaged() }
-            if (type == "note" && note.isNullOrBlank()) damaged()
+            if (type == "note" && (note == null || jsTrim(note).isEmpty())) damaged()
             val postponeDays = event.int("postpone_days")
             val soilMoist = event.boolean("soil_moist")
             if (type == "postpone") {
@@ -294,8 +294,20 @@ public object ImportManifest {
 
     private fun JsonObject.uuid(key: String): String = string(key)?.lowercase()?.takeIf { UUID.matches(it) } ?: damaged()
 
+    // Сервер проверяет дату через Date.UTC, а он читает годы 0–99 как 1900–1999: такие даты сервер отклоняет.
     private fun isDate(value: String): Boolean =
-        DATE.matches(value) && runCatching { LocalDate.parse(value) }.isSuccess
+        DATE.matches(value) && value.substring(0, 4).toInt() >= 100 && runCatching { LocalDate.parse(value) }.isSuccess
+
+    /**
+     * Обрезка пробелов как у String.prototype.trim на сервере: Kotlin trim() не трогает U+FEFF,
+     * но убирает U+001C–U+001F, которые сервер хранит.
+     */
+    private fun jsTrim(value: String): String = value.trim { it in JS_WHITESPACE }
+
+    private val JS_WHITESPACE: Set<Char> = buildSet {
+        addAll(listOf('\t', '\n', '\u000B', '\u000C', '\r', ' ', '\u00A0', '\u1680', '\u2028', '\u2029', '\u202F', '\u205F', '\u3000', '\uFEFF'))
+        addAll('\u2000'..'\u200A')
+    }
 
     /** Дата ухода: сервер принимает дату или полную отметку времени. */
     private fun isCareDate(value: String): Boolean = isDate(value) || isInstant(value)

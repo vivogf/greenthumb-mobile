@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import kotlin.math.floor
 import site.xmpp.greenthumb.App
@@ -80,12 +81,15 @@ class MainActivity : ComponentActivity() {
                 apiClient = app.sessionGraph.client,
                 speciesIdentifier = ApiSpeciesIdentifier(app.sessionGraph.api),
                 plantDiagnoser = ApiPlantDiagnoser(app.sessionGraph.api),
-                dataTransfer = DataTransfer(
-                    files = AndroidDataFiles(applicationContext),
-                    api = app.sessionGraph.api,
-                    appVersion = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty(),
-                    importFiles = AndroidImportFiles(applicationContext),
-                ),
+                // Один экземпляр на композицию: выбранный документ живёт в нём до открытия экрана импорта.
+                dataTransfer = remember {
+                    DataTransfer(
+                        files = AndroidDataFiles(applicationContext),
+                        api = app.sessionGraph.api,
+                        appVersion = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty(),
+                        importFiles = AndroidImportFiles(applicationContext),
+                    )
+                },
             )
         }
     }

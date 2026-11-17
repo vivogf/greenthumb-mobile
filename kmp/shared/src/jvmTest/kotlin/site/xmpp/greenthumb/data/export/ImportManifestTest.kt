@@ -133,6 +133,44 @@ class ImportManifestTest {
     }
 
     @Test
+    fun valuesTheServerRejectsAreDamagedBeforeAnyRequest() {
+        val m = sampleManifest()
+        listOf(
+            // Сервер проверяет даты через Date.UTC: годы 0–99 у него становятся 1900–1999.
+            m.replace("\"occurred_on\":\"2026-11-01\",\"created_at\":\"2026-11-01T08", "\"occurred_on\":\"0050-11-01\",\"created_at\":\"2026-11-01T08"),
+            m.replace("\"last_watered_date\":\"2026-11-01\"", "\"last_watered_date\":\"0099-11-01\""),
+            m.replace("\"snoozed_until\":\"2026-11-19\"", "\"snoozed_until\":\"0000-11-19\""),
+            m.replace("\"created_at\":\"2026-02-01T00:00:00Z\"", "\"created_at\":\"0050-02-01T00:00:00Z\""),
+            m.replace("\"taken_on\":\"2026-09-01\"", "\"taken_on\":\"0050-09-01\""),
+            // JS trim убирает U+FEFF: для сервера такое имя или заметка пустые.
+            m.replace("\"name\":\"Fern\"", "\"name\":\"\\ufeff \\u3000\""),
+            m.replace("line\\nтекст 🌿", "\\ufeff"),
+        ).forEach { broken ->
+            assertTrue(broken != m)
+            assertEquals(ImportFileProblem.Damaged, problemOf(broken))
+        }
+    }
+
+    @Test
+    fun valuesTheServerKeepsAreAccepted() {
+        val m = sampleManifest()
+        // U+001C–U+001F JS trim не убирает: сервер хранит такие имя и заметку, файл с ними импортируется.
+        val plan = ImportManifest.parse(
+            m.replace("\"name\":\"Fern\"", "\"name\":\"\\u001c\"").replace("line\\nтекст 🌿", "\\u001f").encodeToByteArray(),
+            SAMPLE_FILES.keys + ImportManifest.MANIFEST,
+        )
+        assertEquals("\u001c", plan.plants.first().fields.getValue("name").jsonPrimitive.content)
+        assertEquals("\u001f", plan.plants.first().entries[1].getValue("note").jsonPrimitive.content)
+        // Вид из одних пробелов по JS считается пустым: уходит как null, а не отказ сервера.
+        val blankSpecies = ImportManifest.parse(
+            m.replace("\"species_name\":\"Monstera\"", "\"species_name\":\"\\ufeff\"").encodeToByteArray(),
+            SAMPLE_FILES.keys + ImportManifest.MANIFEST,
+        )
+        assertEquals(kotlinx.serialization.json.JsonNull, blankSpecies.plants.first().fields["species_name"])
+        assertEquals(1, ImportManifest.parse(m.replace("\"snoozed_until\":\"2026-11-19\"", "\"snoozed_until\":\"0100-01-01\"").encodeToByteArray(), SAMPLE_FILES.keys + ImportManifest.MANIFEST).plants.count { it.fields["snoozed_until"]?.jsonPrimitive?.content == "0100-01-01" })
+    }
+
+    @Test
     fun nulAnywhereInManifestTextIsDamaged() {
         val m = sampleManifest()
         for (broken in listOf(
