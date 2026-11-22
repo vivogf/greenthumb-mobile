@@ -1,0 +1,16 @@
+# VAL-CROSS-017: экран со списком уже открыт (staging, английский язык).
+# Перед каждым запуском выбрать режим, фильтр и прокрутить до FIRST (полный или обрезанный первый ряд).
+# FIRST — первый видимый до полива; TARGET — кнопка полива; NEXT — первый видимый после полива.
+# Положение строк до/после и единственный PATCH проверяются отдельно по свежим дампам и логу сервера.
+appId: com.greenthumbplantcare.debug
+name: GreenThumb single water scroll anchor
+---
+- assertVisible: "My Plants"
+- assertVisible: "Open plant card ${FIRST}"
+- tapOn: "Water plant ${TARGET}"
+- extendedWaitUntil:
+    visible: "Open plant card ${NEXT}"
+    timeout: 5000
+- extendedWaitUntil:
+    notVisible: "Water plant ${TARGET}"
+    timeout: 5000
