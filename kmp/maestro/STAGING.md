@@ -107,12 +107,15 @@ lockf -k -t 1800 /tmp/gt-gradle.lock bash maestro/render-smoke.sh run
   `--test-output-dir <dir>`.
 - `water-single-scroll.yaml` (VAL-CROSS-017) is keyless and needs the app in English. Run it from
   the `kmp` directory with the dashboard open, one view mode and the filter `All`, and scroll so that
-  `FIRST` is the top plant or partly off the top. Pass the names with
-  `-e FIRST=<name> -e TARGET=<name> -e NEXT=<name>`: `FIRST` is the first visible plant before the tap,
-  `TARGET` is the plant whose water button is tapped, `NEXT` is the plant that must be first after the
-  tap (for a tap on another row, use the `FIRST` name again). Command, under the lock:
+  `FIRST` is the top plant or partly off the top. Pass the names in quotes, because names can contain
+  spaces: `-e "FIRST=<name>" -e "TARGET=<name>" -e "NEXT=<name>"`. `FIRST` is the first visible plant
+  before the tap, `TARGET` is the plant whose water button is tapped, and `NEXT` is the plant that should
+  be first after the tap (for a tap on another row, use the `FIRST` name again). Command, under the lock:
   `lockf -k -t 1800 /tmp/gt-gradle.lock maestro test --udid emulator-5554 --no-ansi
-  --test-output-dir <dir> -e FIRST=… -e TARGET=… -e NEXT=… maestro/water-single-scroll.yaml`.
+  --test-output-dir <dir> -e "FIRST=<name>" -e "TARGET=<name>" -e "NEXT=<name>" maestro/water-single-scroll.yaml`.
+  The flow checks only that the `FIRST` card is visible before the tap, that the `NEXT` card is visible
+  after it, and that the `TARGET` water button goes away. It does not check that `NEXT` is the top card or
+  that only one PATCH was sent: check those from fresh UI dumps and the server log (see the header of the flow).
   `render-smoke.sh` passes only `STEP`, so it cannot run this flow with these variables.
 
 ## 5. Read data

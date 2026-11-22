@@ -432,11 +432,13 @@ class DashboardWaterScrollTest {
             onNode(hasText("Water ($PLANT_COUNT)")).performTouchInput { click(center) }
             // Фильтр меняет список: снимаем позицию после того, как раскладка и анимации закончились.
             waitForIdle()
+            val rowAtRest = firstSlot(0).positionInRoot.y
             if (scrollPx > 0f) {
                 onNodeWithTag("dashboard_plants").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, scrollPx) }
                 waitForIdle()
             }
             val before = firstSlot(0).positionInRoot
+            assertTrue((rowAtRest - before.y) in (scrollPx - 1f)..(scrollPx + 1f), "the list moved by scrollPx before the tap")
             tapWater(0)
             waitUntilSlotSettles(1, before.x, before.y)
             assertSlot(1, before.x, before.y, "removed from Needs water")
