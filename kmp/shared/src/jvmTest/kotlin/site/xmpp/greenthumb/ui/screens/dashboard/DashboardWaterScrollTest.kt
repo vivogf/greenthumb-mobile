@@ -20,6 +20,8 @@ import io.ktor.client.engine.mock.MockRequestHandler
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import java.io.IOException
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.abs
 import kotlin.test.Test
@@ -35,6 +37,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import site.xmpp.greenthumb.core.network.GreenThumbApi
+import site.xmpp.greenthumb.core.network.InsertPlantDto
 import site.xmpp.greenthumb.core.platform.AppEnvironment
 import site.xmpp.greenthumb.core.platform.Connectivity
 import site.xmpp.greenthumb.core.storage.LayoutMode
@@ -53,6 +56,7 @@ import site.xmpp.greenthumb.season.MemorySettings
 import site.xmpp.greenthumb.season.NoHandoffSource
 import site.xmpp.greenthumb.ui.components.pickerToday
 import site.xmpp.greenthumb.ui.theme.GreenThumbTheme
+import site.xmpp.greenthumb.ui.theme.Motion
 
 /** VAL-CROSS-017: при одиночном поливе первый слот не уезжает вслед за ключом растения. */
 @OptIn(ExperimentalTestApi::class)
@@ -74,13 +78,34 @@ class DashboardWaterScrollTest {
             }
         }
         val patches = CopyOnWriteArrayList<String>()
+        val failedPatches = CopyOnWriteArrayList<String>()
         val releaseReply = CompletableDeferred<Unit>()
+        val getStarted = CompletableDeferred<Unit>()
+        @Volatile var releaseGet: CompletableDeferred<Unit>? = null
+        @Volatile var patchOffline = false
+        @Volatile var addOffline = false
+        var addedPlant = plants.first()
         val handler: MockRequestHandler = { request ->
             val path = request.url.encodedPath
             when {
-                request.method == HttpMethod.Get && path == "/api/plants" -> ok(plantsJson(plants))
+                request.method == HttpMethod.Get && path == "/api/plants" -> {
+                    releaseGet?.let {
+                        getStarted.complete(Unit)
+                        it.await()
+                    }
+                    ok(plantsJson(plants))
+                }
+                request.method == HttpMethod.Post && path == "/api/plants" -> {
+                    if (addOffline) throw IOException("fixture offline")
+                    plants = plants + addedPlant
+                    ok(plantJson(addedPlant))
+                }
                 request.method == HttpMethod.Patch -> {
                     val id = path.substringAfterLast('/')
+                    if (patchOffline) {
+                        failedPatches += id
+                        throw IOException("fixture offline")
+                    }
                     val date = Json.parseToJsonElement(requestBody(request.body)!!).jsonObject
                         .getValue("last_watered_date").jsonPrimitive.content
                     patches += id
@@ -166,6 +191,124 @@ class DashboardWaterScrollTest {
     }
 
     @Test
+    fun a_refresh_that_wins_the_queue_still_follows_the_key() {
+        val server = Server(dueCount = 8)
+        withDashboard(LayoutMode.List, server) { box ->
+            val before = firstSlot(0).positionInRoot
+            val unblock = CompletableDeferred<Unit>()
+            server.releaseGet = unblock
+            val refresh = CompletableFuture.runAsync { runBlocking { box.repo.refresh() } }
+            try {
+                waitUntil(timeoutMillis = TIMEOUT) { server.getStarted.isCompleted }
+                onNode(waterButton(0)).performTouchInput { click(center) }
+                mainClock.advanceTimeBy(Motion.WaterPressLeadMs.toLong() + 32)
+                server.plants = server.plants.map { if (it.id == "p0") it.copy(lastWateredDate = today.toString()) else it }
+                unblock.complete(Unit)
+                waitUntil(timeoutMillis = TIMEOUT) { refresh.isDone && server.patches == listOf("p0") }
+                refresh.get()
+                waitUntilAtLeastOneExists(hasText("7 days left"), TIMEOUT)
+                assertSlot(0, before.x, before.y, "GET, not the queued tap, moved this plant")
+            } finally {
+                unblock.complete(Unit)
+            }
+        }
+    }
+
+    @Test
+    fun replaying_the_dashboard_tap_keeps_the_partly_clipped_slot() {
+        val server = Server(dueCount = 8, replyFrequency = 60).apply { patchOffline = true }
+        withDashboard(LayoutMode.List, server) { box ->
+            tapWater(0)
+            waitUntil(timeoutMillis = TIMEOUT) { server.failedPatches == listOf("p0") }
+            scrollPartlyPast(7, 0)
+            val before = firstSlot(0).positionInRoot
+            waitUntilAtLeastOneExists(hasText("7 days left"), TIMEOUT)
+            server.patchOffline = false
+            server.releaseReply.complete(Unit)
+            runBlocking { box.repo.replayPending() }
+            waitUntilDoesNotExist(hasText("7 days left"), TIMEOUT)
+            assertSlot(8, before.x, before.y, "acknowledged replay")
+            assertEquals(listOf("p0"), server.patches)
+        }
+    }
+
+    @Test
+    fun replay_refusal_does_not_scroll_past_the_restored_first_plant() {
+        val server = Server(reject = true).apply { patchOffline = true }
+        withDashboard(LayoutMode.List, server) { box ->
+            val before = firstSlot(0).positionInRoot
+            tapWater(0)
+            waitUntil(timeoutMillis = TIMEOUT) { server.failedPatches == listOf("p0") }
+            assertSlot(1, before.x, before.y, "queued watering")
+            server.patchOffline = false
+            server.releaseReply.complete(Unit)
+            runBlocking { box.repo.replayPending() }
+            assertEquals(server.plants.first().lastWateredDate, runBlocking {
+                box.repo.currentPlants().single { it.id == "p0" }.lastWateredDate
+            }, "the row was restored in Room")
+            waitUntilAtLeastOneExists(waterButton(0), TIMEOUT)
+            assertSlot(0, before.x, before.y, "replay rollback")
+            assertEquals(listOf("p0"), server.patches)
+        }
+    }
+
+    @Test
+    fun the_patch_of_a_newly_synced_plant_uses_its_server_key_for_the_hold() {
+        val server = Server(dueCount = 8, replyFrequency = 60).apply {
+            addOffline = true
+            plants = plants.drop(1)
+        }
+        val original = server.addedPlant
+        withDashboard(LayoutMode.List, server, seed = { box ->
+            box.repo.addOrQueue(InsertPlantDto(
+                name = original.name,
+                location = original.location,
+                waterFrequencyDays = original.waterFrequencyDays,
+                lastWateredDate = original.lastWateredDate,
+            ))
+        }) {
+            server.addOffline = false
+            onNode(waterButton(0)).performTouchInput { click(center) }
+            waitUntil(timeoutMillis = TIMEOUT) { server.patches == listOf("p0") }
+            onNodeWithTag("dashboard_plants").performScrollToIndex(0)
+            waitUntilAtLeastOneExists(waterButton(0), TIMEOUT)
+            val before = firstSlot(0).positionInRoot
+            server.releaseReply.complete(Unit)
+            waitUntilDoesNotExist(waterButton(0), TIMEOUT)
+            assertSlot(1, before.x, before.y, "acknowledged server id")
+        }
+    }
+
+    @Test
+    fun a_shorter_card_can_take_a_deeply_clipped_slot() {
+        val server = Server(dueCount = 7, replyFrequency = 60).apply {
+            plants = plants.map {
+                if (it.id == "p6") it.copy(
+                    lastWateredDate = today.minus(60, DateTimeUnit.DAY).toString(),
+                    waterFrequencyDays = 60,
+                ) else it
+            }
+        }
+        withDashboard(LayoutMode.Card, server) {
+            val list = onNodeWithTag("dashboard_plants")
+            list.performScrollToIndex(6)
+            val offset = firstSlot(6).size.height - 30f
+            list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, offset) }
+            assertTrue(firstSlot(6).boundsInRoot.height <= 31f)
+            mainClock.autoAdvance = false
+            onNode(waterButton(6)).performTouchInput { click(center) }
+            // Skiko может доскроллить обрезанную кнопку при фокусе ещё до полива.
+            mainClock.advanceTimeBy(Motion.WaterPressLeadMs.toLong() / 2)
+            val before = firstSlot(6).positionInRoot
+            assertTrue(server.patches.isEmpty())
+            mainClock.autoAdvance = true
+            waitUntilDoesNotExist(waterButton(6), TIMEOUT)
+            assertSlot(7, before.x, before.y, "partly clipped healthy card replaces the due card")
+            assertTrue(onAllNodes(waterButton(7)).fetchSemanticsNodes().isEmpty(), "no action on healthy card")
+        }
+    }
+
+    @Test
     fun watering_the_second_grid_cell_leaves_the_first_cell_still() {
         val server = Server()
         withDashboard(LayoutMode.Grid, server) { box ->
@@ -235,13 +378,21 @@ class DashboardWaterScrollTest {
         }
     }
 
-    private fun withDashboard(mode: LayoutMode, server: Server, block: ComposeUiTest.(RepoHarness) -> Unit) {
+    private fun withDashboard(
+        mode: LayoutMode,
+        server: Server,
+        seed: suspend (RepoHarness) -> Unit = {},
+        block: ComposeUiTest.(RepoHarness) -> Unit,
+    ) {
         openHarness(
             nowMillis = { Clock.System.now().toEpochMilliseconds() },
             zone = TimeZone.currentSystemDefault(),
             handler = server.handler,
         ).use { box ->
-            runBlocking { box.repo.refresh() }
+            runBlocking {
+                box.repo.refresh()
+                seed(box)
+            }
             val settings = MemorySettings()
             runBlocking { settings.setLayoutMode(mode) }
             val connectivity = Connectivity(Any())

@@ -43,6 +43,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -77,7 +78,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -93,6 +93,9 @@ import site.xmpp.greenthumb.core.storage.SessionManager
 import site.xmpp.greenthumb.core.storage.SessionState
 import site.xmpp.greenthumb.season.SeasonContext
 import site.xmpp.greenthumb.season.rememberSeasonContext
+import site.xmpp.greenthumb.data.DashboardPlantObservation
+import site.xmpp.greenthumb.data.DashboardPlantSnapshot
+import site.xmpp.greenthumb.data.DashboardWaterWrite
 import site.xmpp.greenthumb.data.PlantRepositoryOpener
 import site.xmpp.greenthumb.data.RefreshOutcome
 import site.xmpp.greenthumb.data.SyncBanner
@@ -124,6 +127,7 @@ import site.xmpp.greenthumb.ui.components.GtSkeleton
 import site.xmpp.greenthumb.ui.components.GtSkeletonMode
 import site.xmpp.greenthumb.ui.components.GtTextField
 import site.xmpp.greenthumb.ui.components.GtWaterButton
+import site.xmpp.greenthumb.ui.components.GtWaterButtonSlot
 import site.xmpp.greenthumb.ui.components.GtWaterDropMark
 import site.xmpp.greenthumb.ui.components.PrimaryButton
 import site.xmpp.greenthumb.ui.components.borderHairline
@@ -186,8 +190,6 @@ private const val BulkBannerBorderAlpha: Float = 36f / 255f
 
 /** Предел ожидания отката «Полить все» в списке; дольше снимок не держится. */
 private const val WATER_ALL_ROLLBACK_WAIT_MS: Long = 1_000
-/** Не держим одиночный полив, если его снимок пропущен более новой записью Room. */
-private const val WATER_SCROLL_WAIT_MS: Long = 1_000
 
 /**
  * Экран дашборда (Stage 7 п.7, фича screen-dashboard) — порт
@@ -271,13 +273,16 @@ public fun DashboardScreen(
     // ── Наблюдение данных (жизненный цикл — правило M6: Flow кэшируется
     // remember(repo), обращение к Room при коллекции; экран базу не закрывает).
     val observationFailed = remember(repo) { mutableStateOf(false) }
-    val plants by remember(repo) {
-        repo.observePlants()
+    val observation = remember(repo) { DashboardPlantObservation() }
+    DisposableEffect(observation) { onDispose { observation.close() } }
+    val room = remember(observation) {
+        repo.observeDashboardPlants(observation)
             .onEach { observationFailed.value = false }
             .catch { observationFailed.value = true }
-    }.collectAsState(initial = emptyList())
-    val renderedRoomPlants = remember(repo) { mutableStateOf(emptyList<PlantDto>()) }
-    SideEffect { renderedRoomPlants.value = plants }
+    }.collectAsState(initial = DashboardPlantSnapshot())
+    val plants by remember(room) { derivedStateOf { room.value.plants } }
+    val waterWrites = room.value.waterWrites
+    SideEffect { waterWrites.lastOrNull()?.let { observation.acknowledge(it.sequence) } }
     val unsavedIds by remember(repo) {
         repo.observeUnsavedPlantIds().catch { emit(emptySet()) }
     }.collectAsState(initial = emptySet())
@@ -325,6 +330,11 @@ public fun DashboardScreen(
         SideEffect { if (waterAllRun === stored) waterAllRun = null }
     }
     val run = if (refused) null else stored
+    val wateringOrder = if (filter == DashboardFilter.All && run == null) {
+        remember(searchQuery, today, season, viewMode) { WateringSlotOrder(searchQuery, today, season) }
+    } else {
+        null
+    }
     val frozen = run != null && !run.finished
     val shownPlants = if (run != null && frozen) run.snapshot else plants
     val shownUnsavedIds = if (run != null && frozen) run.unsavedSnapshot else unsavedIds
@@ -451,18 +461,7 @@ public fun DashboardScreen(
         wateringIds = wateringIds + plantId
         scope.launch {
             try {
-                try {
-                    repo.water(plantId)
-                } finally {
-                    // Запись или откат уже в Room, но экран может ещё показывать старый порядок.
-                    // Отпускаем привязку после применения снимка, а не сразу после ответа.
-                    if (isActive) {
-                        withTimeoutOrNull(WATER_SCROLL_WAIT_MS) {
-                            val saved = repo.currentPlants()
-                            snapshotFlow { renderedRoomPlants.value == saved || observationFailed.value }.first { it }
-                        }
-                    }
-                }
+                repo.water(plantId, observation)
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (error: Throwable) {
@@ -911,7 +910,8 @@ public fun DashboardScreen(
                                     plants = renderPlants,
                                     unsavedIds = shownUnsavedIds,
                                     wateringIds = wateringIds,
-                                    keepWateringSlot = filter == DashboardFilter.All && run == null,
+                                    wateringOrder = wateringOrder,
+                                    waterWrites = waterWrites,
                                     bulk = run,
                                     today = today,
                                     season = season,
@@ -922,7 +922,8 @@ public fun DashboardScreen(
                                     plants = renderPlants,
                                     unsavedIds = shownUnsavedIds,
                                     wateringIds = wateringIds,
-                                    keepWateringSlot = filter == DashboardFilter.All && run == null,
+                                    wateringOrder = wateringOrder,
+                                    waterWrites = waterWrites,
                                     bulk = run,
                                     today = today,
                                     season = season,
@@ -1262,7 +1263,8 @@ private fun PlantsList(
     plants: List<PlantDto>,
     unsavedIds: Set<String>,
     wateringIds: Set<String>,
-    keepWateringSlot: Boolean,
+    wateringOrder: WateringSlotOrder?,
+    waterWrites: List<DashboardWaterWrite>,
     bulk: WaterAllRun?,
     today: LocalDate,
     season: SeasonContext,
@@ -1271,8 +1273,8 @@ private fun PlantsList(
     onWater: (String) -> Unit,
 ) {
     val state = rememberLazyListState()
-    if (keepWateringSlot) {
-        HoldWateringSlot(plants, wateringIds, { state.firstVisibleItemIndex }) { index ->
+    if (wateringOrder != null) {
+        HoldWateringSlot(plants, wateringOrder, waterWrites, columns = 1, { state.firstVisibleItemIndex }) { index ->
             state.requestScrollToItem(index, state.firstVisibleItemScrollOffset)
         }
     }
@@ -1301,6 +1303,7 @@ private fun PlantsList(
                         statusBg = pill.bg,
                         isWatering = plant.id in wateringIds,
                         unsaved = plant.id in unsavedIds,
+                        reserveWaterAction = wateringOrder != null,
                         bulk = if (inBulk) bulk else null,
                         onOpenPlant = onOpenPlant,
                         onWater = onWater,
@@ -1335,7 +1338,8 @@ private fun PlantsGrid(
     plants: List<PlantDto>,
     unsavedIds: Set<String>,
     wateringIds: Set<String>,
-    keepWateringSlot: Boolean,
+    wateringOrder: WateringSlotOrder?,
+    waterWrites: List<DashboardWaterWrite>,
     bulk: WaterAllRun?,
     today: LocalDate,
     season: SeasonContext,
@@ -1343,8 +1347,8 @@ private fun PlantsGrid(
     onWater: (String) -> Unit,
 ) {
     val state = rememberLazyGridState()
-    if (keepWateringSlot) {
-        HoldWateringSlot(plants, wateringIds, { state.firstVisibleItemIndex }) { index ->
+    if (wateringOrder != null) {
+        HoldWateringSlot(plants, wateringOrder, waterWrites, GRID_COLS, { state.firstVisibleItemIndex }) { index ->
             state.requestScrollToItem(index, state.firstVisibleItemScrollOffset)
         }
     }
@@ -1373,46 +1377,6 @@ private fun PlantsGrid(
                 modifier = Modifier.animateItem(),
             )
         }
-    }
-}
-
-private class RenderedPlantOrder(var plants: List<PlantDto> = emptyList())
-
-/** Удерживает номер и смещение слота только при перестановке от одиночного полива. */
-@Composable
-private fun HoldWateringSlot(
-    plants: List<PlantDto>,
-    wateringIds: Set<String>,
-    firstVisibleIndex: () -> Int,
-    requestSamePosition: (Int) -> Unit,
-) {
-    val order = remember { RenderedPlantOrder() }
-    SideEffect {
-        val previous = order.plants
-        order.plants = plants
-        if (wateringIds.isEmpty() || previous === plants) return@SideEffect
-        val index = firstVisibleIndex()
-        val anchorId = previous.getOrNull(index)?.id ?: return@SideEffect
-        if (plants.getOrNull(index)?.id == anchorId) return@SideEffect
-        val nextAnchorIndex = plants.indexOfFirst { it.id == anchorId }
-        if (nextAnchorIndex < 0) return@SideEffect
-
-        val localReorder = wateringIds.any { id ->
-            val from = previous.indexOfFirst { it.id == id }
-            val to = plants.indexOfFirst { it.id == id }
-            if (from < 0 || to < 0 || from == to) return@any false
-            if (from != index && (from < index) == (to < nextAnchorIndex)) return@any false
-            val before = previous[from]
-            val after = plants[to]
-            before.lastWateredDate != after.lastWateredDate ||
-                before.snoozedUntil != after.snoozedUntil ||
-                before.waterFrequencyDays != after.waterFrequencyDays ||
-                // Room может переставить строки с одинаковым сроком при записи ответа.
-                previous.filterNot { it.id in wateringIds } == plants.filterNot { it.id in wateringIds }
-        }
-        // SideEffect идёт после применения нового содержимого и до измерения lazy-списка.
-        // Запрос текущей позиции на один layout не сбрасывает animateItem().
-        if (localReorder) requestSamePosition(index)
     }
 }
 
@@ -1604,6 +1568,7 @@ private fun PlantCard(
     statusBg: Color,
     isWatering: Boolean,
     unsaved: Boolean,
+    reserveWaterAction: Boolean,
     bulk: WaterAllRun?,
     onOpenPlant: (String) -> Unit,
     onWater: (String) -> Unit,
@@ -1704,17 +1669,25 @@ private fun PlantCard(
                     },
                     contentDescription = waterLabel,
                 )
-            } else if (wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season, plant.snoozedUntil) !=
-                WateringStatus.Healthy
-            ) {
-                // RN WaterButtonWithParticles fullWidth (спиннер/частицы внутри).
-                GtWaterButton(
-                    onWater = { onWater(plant.id) },
-                    isWatering = isWatering,
-                    label = stringResource(Res.string.plant_water),
-                    successLabel = stringResource(Res.string.plant_watered),
-                    contentDescription = waterLabel,
-                )
+            } else {
+                val status = wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season, plant.snoozedUntil)
+                if (reserveWaterAction || status != WateringStatus.Healthy) {
+                    val label = stringResource(Res.string.plant_water)
+                    val successLabel = stringResource(Res.string.plant_watered)
+                    val action: @Composable () -> Unit = {
+                        if (status != WateringStatus.Healthy) {
+                            GtWaterButton(
+                                onWater = { onWater(plant.id) },
+                                isWatering = isWatering,
+                                label = label,
+                                successLabel = successLabel,
+                                contentDescription = waterLabel,
+                            )
+                        }
+                    }
+                    // Иначе глубоко обрезанная карточка без кнопки выпадет из того же смещения.
+                    if (reserveWaterAction) GtWaterButtonSlot(label, successLabel, action) else action()
+                }
             }
         }
     }

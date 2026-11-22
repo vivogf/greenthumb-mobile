@@ -89,6 +89,8 @@ public class PlantRepository(
 ) {
     private val gate = Mutex()
     private val plantQueues = PlantMutationQueue()
+    // Под gate. Id строки журнала не меняется при замене временного id растения серверным.
+    private val dashboardWaterings = mutableMapOf<String, DashboardPlantObservation>()
 
     /**
      * Local id → server id, learned when an add (queued or not) was renamed by the server or by an add replay
@@ -128,6 +130,11 @@ public class PlantRepository(
 
     public fun observePlants(): Flow<List<PlantDto>> =
         observeWhileOpen { db.plants().observeAll().map { rows -> rows.map { it.toDto() } } }
+
+    internal fun observeDashboardPlants(observation: DashboardPlantObservation): Flow<DashboardPlantSnapshot> =
+        observeWhileOpen {
+            db.invalidationTracker.createFlow("plants").map { observation.readPlants(::currentPlants) }
+        }
 
     /**
      * The id the plant lives under now: the server id once the queued add was replayed, otherwise [plantId].
@@ -255,13 +262,15 @@ public class PlantRepository(
     public suspend fun hasPendingWrites(): Boolean =
         db.pendingMutations().listOldestFirst().isNotEmpty()
 
-    public suspend fun water(plantId: String) {
+    public suspend fun water(plantId: String): Unit = water(plantId, null)
+
+    internal suspend fun water(plantId: String, dashboard: DashboardPlantObservation?) {
         plantQueues.withPlant(plantId) {
-            waterQueued(plantId)
+            waterQueued(plantId, dashboard)
         }
     }
 
-    private suspend fun waterQueued(plantId: String) {
+    private suspend fun waterQueued(plantId: String, dashboard: DashboardPlantObservation?) {
         val today = clocks.todayString()
         runOptimistic(
             write = {
@@ -273,7 +282,15 @@ public class PlantRepository(
                     payload = json.encodeToString(WaterPayload(today)),
                     snapshotJson = json.encodeToString(current.toDto()),
                 )
-                db.store().savePlantWithPending(current.watered(today), entry)
+                val optimistic = current.watered(today)
+                if (dashboard == null) {
+                    db.store().savePlantWithPending(optimistic, entry)
+                } else {
+                    dashboard.waterWrite(::currentPlants) {
+                        db.store().savePlantWithPending(optimistic, entry)
+                        dashboardWaterings[entry.id] = dashboard
+                    }
+                }
                 entry
             },
             effect = PlantEffect.Water(plantId),
@@ -283,10 +300,25 @@ public class PlantRepository(
                     PatchPlantDto(lastWateredDate = Patch.Value(today)),
                 )
             },
-            onSuccess = { entry, server ->
-                db.store().replacePlantDropPending(requireNotNull(entry.plantId), server.toEntity(), entry.id)
-            },
+            onSuccess = ::confirmWater,
         )
+    }
+
+    private suspend fun confirmWater(entry: PendingMutationEntity, server: PlantDto) =
+        finishWaterWrite(entry) {
+            db.store().replacePlantDropPending(requireNotNull(entry.plantId), server.toEntity(), entry.id)
+        }
+
+    private suspend fun finishWaterWrite(entry: PendingMutationEntity, write: suspend () -> Unit) {
+        val dashboard = dashboardWaterings[entry.id]
+        if (dashboard == null) {
+            write()
+        } else {
+            dashboard.waterWrite(::currentPlants) {
+                write()
+                dashboardWaterings.remove(entry.id)
+            }
+        }
     }
 
     /**
@@ -682,11 +714,8 @@ public class PlantRepository(
                     decodePlants(requireNotNull(entry.snapshotJson)).map { it.toEntity() },
                     entry.id,
                 )
-            MutationType.WATER, MutationType.UPDATE, MutationType.DELETE, MutationType.POSTPONE ->
-                db.store().restorePlantDropPending(
-                    decodePlant(requireNotNull(entry.snapshotJson)).toEntity(),
-                    entry.id,
-                )
+            MutationType.WATER -> finishWaterWrite(entry) { restorePlant(entry) }
+            MutationType.UPDATE, MutationType.DELETE, MutationType.POSTPONE -> restorePlant(entry)
             MutationType.DELETE_EVENT ->
                 db.store().restorePlantAndEventDropPending(
                     decodePlant(requireNotNull(entry.snapshotJson)).toEntity(),
@@ -695,6 +724,10 @@ public class PlantRepository(
                 )
             else -> db.store().dropPending(entry.id)
         }
+    }
+
+    private suspend fun restorePlant(entry: PendingMutationEntity) {
+        db.store().restorePlantDropPending(decodePlant(requireNotNull(entry.snapshotJson)).toEntity(), entry.id)
     }
 
     private fun decodePlant(text: String): PlantDto = json.decodeFromString(text)
@@ -766,7 +799,7 @@ public class PlantRepository(
                         PatchPlantDto(lastWateredDate = Patch.Value(payload.lastWateredDate)),
                     )
                     ensureCurrent(stamp)
-                    db.store().replacePlantDropPending(plantId, server.toEntity(), entry.id)
+                    confirmWater(entry, server)
                 }
                 MutationType.WATER_ALL -> {
                     api.waterAll()
