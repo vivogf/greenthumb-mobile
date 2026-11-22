@@ -65,6 +65,13 @@ class WateringSlotOrderTest {
     }
 
     @Test
+    fun a_refused_watering_after_a_two_row_scroll_leaves_the_plant_on_top_to_compose() {
+        // The list is scrolled so that D (slot 2) is on top. The rollback puts A back above it, so D moves to
+        // slot 3. Without the guard the hold would show C (slot 2 of the restored list) on top instead of D.
+        assertNull(order.targetIndex(2, 1, afterWater, initial, listOf(DashboardWaterWrite(2, "a", afterWater, initial))))
+    }
+
+    @Test
     fun a_local_write_can_reorder_equal_watering_dates() {
         val tie = second.copy(lastWateredDate = first.lastWateredDate)
         val before = listOf(first, tie, third)

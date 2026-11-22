@@ -8,10 +8,12 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
@@ -149,7 +151,34 @@ class DashboardWaterScrollTest {
     fun card_dragged_one_row_before_the_write_lands_keeps_the_next_plant_on_top() = dragOneRowBeforeTheWriteLands(LayoutMode.Card)
 
     @Test
-    fun grid_dragged_one_row_before_the_write_lands_follows_the_key_as_today() = dragOneRowBeforeTheWriteLands(LayoutMode.Grid)
+    fun grid_dragged_one_row_before_the_write_lands_keeps_the_next_plant_on_top() = dragOneRowBeforeTheWriteLands(LayoutMode.Grid)
+
+    @Test
+    fun list_refusal_after_scrolling_two_rows_keeps_the_plant_on_top() = refusalAfterScrollKeepsTheTopPlant(LayoutMode.List)
+
+    @Test
+    fun card_refusal_after_scrolling_two_rows_keeps_the_plant_on_top() = refusalAfterScrollKeepsTheTopPlant(LayoutMode.Card)
+
+    @Test
+    fun grid_refusal_after_scrolling_two_rows_keeps_the_top_row() = refusalAfterScrollKeepsTheTopPlant(LayoutMode.Grid)
+
+    @Test
+    fun list_tap_still_sends_its_patch_when_the_row_leaves_during_the_press_lead() = pressLeadSurvivesRowRemoval(LayoutMode.List)
+
+    @Test
+    fun card_tap_still_sends_its_patch_when_the_row_leaves_during_the_press_lead() = pressLeadSurvivesRowRemoval(LayoutMode.Card)
+
+    @Test
+    fun grid_tap_still_sends_its_patch_when_the_row_leaves_during_the_press_lead() = pressLeadSurvivesRowRemoval(LayoutMode.Grid)
+
+    @Test
+    fun list_clipped_top_button_does_not_scroll_on_tap() = clippedTopButtonHoldsStillOnTap(LayoutMode.List)
+
+    @Test
+    fun card_clipped_top_button_does_not_scroll_on_tap() = clippedTopButtonHoldsStillOnTap(LayoutMode.Card)
+
+    @Test
+    fun grid_clipped_top_button_does_not_scroll_on_tap() = clippedTopButtonHoldsStillOnTap(LayoutMode.Grid)
 
     @Test
     fun late_server_reorder_keeps_the_position_the_user_scrolled_to() {
@@ -432,7 +461,9 @@ class DashboardWaterScrollTest {
             onNodeWithTag("dashboard_plants").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, pitch) }
             mainClock.advanceTimeBy(Motion.WaterPressLeadMs.toLong() + 32)
             mainClock.autoAdvance = true
-            waitUntilDoesNotExist(waterButton(0), TIMEOUT)
+            // Ждём PATCH, а не исчезновения кнопки: кнопка пропадает и тогда, когда строка ушла из окна.
+            waitUntil(timeoutMillis = TIMEOUT) { server.patches == listOf("p0") }
+            waitUntilSlotSettles(1, topLeft.x, topLeft.y)
             assertSlot(1, topLeft.x, topLeft.y, "write landed after a one-row drag")
             server.releaseReply.complete(Unit)
             waitUntil(timeoutMillis = TIMEOUT) { runBlocking { box.repo.pendingJournal() }.isEmpty() }
@@ -440,6 +471,104 @@ class DashboardWaterScrollTest {
             assertEquals(listOf("p0"), server.patches, "one PATCH for one tap")
         }
     }
+
+    /**
+     * Тап по первому растению, затем прокрутка на два ряда, пока PATCH ждёт ответа. Сервер отказывает: откат
+     * ставит растение обратно над экраном, и строка, которую видел пользователь, не должна сдвинуться.
+     */
+    private fun refusalAfterScrollKeepsTheTopPlant(mode: LayoutMode) {
+        val server = Server(reject = true)
+        withDashboard(mode, server) { box ->
+            tapWater(0)
+            waitUntilAtLeastOneExists(hasText("Water (${PLANT_COUNT - 1})"), TIMEOUT)
+            // В списке и карточках после двух рядов наверху Fern 03; в сетке — строка с Fern 07.
+            val grid = mode == LayoutMode.Grid
+            onNodeWithTag("dashboard_plants").performScrollToIndex(if (grid) 6 else 2)
+            val edge = topEdge()
+            val before = firstSlot(if (grid) 7 else 3).positionInRoot
+            server.releaseReply.complete(Unit)
+            waitUntil(timeoutMillis = TIMEOUT) { runBlocking { box.repo.pendingJournal() }.isEmpty() }
+            // Откат виден в UI, когда счётчик «Нужен полив» снова показывает все растения.
+            waitUntilAtLeastOneExists(hasText("Water ($PLANT_COUNT)"), TIMEOUT)
+            waitForIdle()
+            if (grid) {
+                assertTrue(abs(topEdge() - edge) <= 1f, "refused watering keeps the top row")
+            } else {
+                assertSlot(3, before.x, before.y, "refused watering keeps Fern 03 on top")
+            }
+            assertEquals(listOf("p0"), server.patches, "one PATCH for one tap")
+        }
+    }
+
+    /**
+     * Тап по строке, а до конца паузы нажатия поиск убирает её из списка. Кнопка уходит из композиции,
+     * но полив всё равно должен уйти на сервер один раз.
+     */
+    private fun pressLeadSurvivesRowRemoval(mode: LayoutMode) {
+        val server = Server()
+        withDashboard(mode, server) { box ->
+            mainClock.autoAdvance = false
+            onNode(waterButton(0)).performTouchInput { click(center) }
+            onNode(hasSetTextAction()).performTextReplacement("Fern 23")
+            mainClock.advanceTimeBy(Motion.WaterPressLeadMs.toLong() + 32)
+            mainClock.autoAdvance = true
+            waitUntil(timeoutMillis = TIMEOUT) { server.patches == listOf("p0") }
+            server.releaseReply.complete(Unit)
+            waitUntil(timeoutMillis = TIMEOUT) { runBlocking { box.repo.pendingJournal() }.isEmpty() }
+            assertEquals(listOf("p0"), server.patches, "one PATCH for one tap")
+        }
+    }
+
+    /**
+     * Кнопка полива первого растения обрезана верхним краем окна на 4 px. Тап по ней не сдвигает первый
+     * слот до записи: регрессионная проверка, кнопка не должна доскроллить список.
+     */
+    private fun clippedTopButtonHoldsStillOnTap(mode: LayoutMode) {
+        val server = Server()
+        withDashboard(mode, server) { box ->
+            clipTopButton(4f)
+            val before = firstSlot(0).positionInRoot
+            mainClock.autoAdvance = false
+            onNode(waterButton(0)).performTouchInput { click(center) }
+            // Пауза нажатия: запись ещё не ушла, первый слот стоит на месте.
+            mainClock.advanceTimeBy(Motion.WaterPressLeadMs.toLong() - 50)
+            assertSlot(0, before.x, before.y, "the first slot holds before the write")
+            mainClock.autoAdvance = true
+            waitUntil(timeoutMillis = TIMEOUT) { server.patches == listOf("p0") }
+            waitUntilSlotSettles(1, before.x, before.y)
+            assertSlot(1, before.x, before.y, "the next plant takes the clipped slot")
+            server.releaseReply.complete(Unit)
+            waitUntil(timeoutMillis = TIMEOUT) { runBlocking { box.repo.pendingJournal() }.isEmpty() }
+            assertSlot(1, before.x, before.y, "server reply")
+        }
+    }
+
+    /**
+     * Прокручивает список, пока кнопка полива первого растения не обрежется верхним краем окна примерно на [clip] px.
+     * Прокрутка анимируется: позиции читаем после простоя, иначе попадём на промежуточный кадр.
+     */
+    private fun ComposeUiTest.clipTopButton(clip: Float) {
+        waitForIdle()
+        val list = onNodeWithTag("dashboard_plants")
+        val window = list.fetchSemanticsNode().boundsInRoot
+        val button = onNode(waterButton(0)).fetchSemanticsNode()
+        // Прокрутка анимируется кадрами: ведём часы сами и даём анимации дойти до конца.
+        mainClock.autoAdvance = false
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, button.positionInRoot.y - window.top + clip) }
+        mainClock.advanceTimeBy(2_000)
+        mainClock.autoAdvance = true
+        waitForIdle()
+        // boundsInRoot обрезан окном списка, поэтому верх кнопки берём из позиции (она не обрезается).
+        val top = onNode(waterButton(0)).fetchSemanticsNode().positionInRoot.y
+        assertTrue(window.top - top >= 1f, "button top $top is not clipped by window top ${window.top}")
+    }
+
+    /** Верхний край самой верхней видимой карточки. */
+    private fun ComposeUiTest.topEdge(): Float =
+        onAllNodes(hasContentDescription("Open plant card ", substring = true))
+            .fetchSemanticsNodes()
+            .filter { it.boundsInRoot.height > 0f }
+            .minOf { it.positionInRoot.y }
 
     private fun waterFirst(mode: LayoutMode, scrolled: Boolean) {
         val server = Server()
