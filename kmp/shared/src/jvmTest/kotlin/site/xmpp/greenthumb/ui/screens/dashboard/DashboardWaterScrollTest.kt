@@ -322,19 +322,47 @@ class DashboardWaterScrollTest {
     }
 
     @Test
-    fun needs_water_filter_still_removes_the_watered_row_without_jumping() {
+    fun list_watering_the_second_row_leaves_the_first_row_still() {
         val server = Server()
         withDashboard(LayoutMode.List, server) { box ->
-            onNode(hasText("Water ($PLANT_COUNT)")).performTouchInput { click(center) }
             val before = firstSlot(0).positionInRoot
-            tapWater(0)
-            assertSlot(1, before.x, before.y, "removed from Needs water")
+            tapWater(1)
+            assertSlot(0, before.x, before.y, "non-anchor tap")
             server.releaseReply.complete(Unit)
             waitUntil(timeoutMillis = TIMEOUT) { runBlocking { box.repo.pendingJournal() }.isEmpty() }
-            assertSlot(1, before.x, before.y, "server reply")
-            assertTrue(onAllNodes(card(0)).fetchSemanticsNodes().isEmpty())
+            assertSlot(0, before.x, before.y, "server reply")
+            assertEquals(listOf("p1"), server.patches, "one PATCH for one tap")
         }
     }
+
+    @Test
+    fun card_watering_a_later_card_leaves_the_partly_scrolled_first_card_still() {
+        val server = Server()
+        withDashboard(LayoutMode.Card, server) { box ->
+            // Вторая карточка при нуле прокрутки ниже видимой области. Сдвигаем список: первая карточка
+            // остаётся первым видимым слотом и частично уходит за верхний край.
+            val fullTop = firstSlot(0).positionInRoot.y
+            onNodeWithTag("dashboard_plants").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, CARD_SCROLL_PX) }
+            assertTrue(firstSlot(0).positionInRoot.y < fullTop, "first card partly scrolled off")
+            // Кнопка второй карточки целиком в окне: иначе фокус при нажатии доскроллит список.
+            val window = onNodeWithTag("dashboard_plants").fetchSemanticsNode().boundsInRoot
+            assertTrue(onNode(waterButton(1)).fetchSemanticsNode().boundsInRoot.bottom <= window.bottom, "second button inside the window")
+            val before = firstSlot(0).positionInRoot
+            tapWater(1)
+            assertSlot(0, before.x, before.y, "non-anchor tap")
+            server.releaseReply.complete(Unit)
+            waitUntil(timeoutMillis = TIMEOUT) { runBlocking { box.repo.pendingJournal() }.isEmpty() }
+            assertSlot(0, before.x, before.y, "server reply")
+            assertEquals(listOf("p1"), server.patches, "one PATCH for one tap")
+        }
+    }
+
+    @Test
+    fun needs_water_filter_still_removes_the_watered_row_without_jumping() = needsWaterRemovesFirst(LayoutMode.List)
+
+    // Без сдвига кнопка первой карточки касается нижнего края окна, и фокус при нажатии доскроллит список на 2 px.
+    @Test
+    fun needs_water_filter_still_removes_the_watered_card_without_jumping() = needsWaterRemovesFirst(LayoutMode.Card, scrollPx = 24f)
 
     @Test
     fun a_second_tap_while_the_first_patch_waits_keeps_both_reorders_in_place() {
@@ -354,6 +382,27 @@ class DashboardWaterScrollTest {
             waitUntil(timeoutMillis = TIMEOUT) { runBlocking { box.repo.pendingJournal() }.isEmpty() }
             assertSlot(2, before.x, before.y, "both replies")
             assertEquals(listOf("p0", "p1"), server.patches)
+        }
+    }
+
+    private fun needsWaterRemovesFirst(mode: LayoutMode, scrollPx: Float = 0f) {
+        val server = Server()
+        withDashboard(mode, server) { box ->
+            onNode(hasText("Water ($PLANT_COUNT)")).performTouchInput { click(center) }
+            // Фильтр меняет список: снимаем позицию после того, как раскладка и анимации закончились.
+            waitForIdle()
+            if (scrollPx > 0f) {
+                onNodeWithTag("dashboard_plants").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, scrollPx) }
+                waitForIdle()
+            }
+            val before = firstSlot(0).positionInRoot
+            tapWater(0)
+            waitUntilSlotSettles(1, before.x, before.y)
+            assertSlot(1, before.x, before.y, "removed from Needs water")
+            server.releaseReply.complete(Unit)
+            waitUntil(timeoutMillis = TIMEOUT) { runBlocking { box.repo.pendingJournal() }.isEmpty() }
+            assertSlot(1, before.x, before.y, "server reply")
+            assertTrue(onAllNodes(card(0)).fetchSemanticsNodes().isEmpty())
         }
     }
 
@@ -447,6 +496,14 @@ class DashboardWaterScrollTest {
         return checkNotNull(first)
     }
 
+    /** Ждёт, пока перенос карточки [index] дойдёт до [x], [y] с допуском 1 px (анимация размещения). */
+    private fun ComposeUiTest.waitUntilSlotSettles(index: Int, x: Float, y: Float) {
+        waitUntil(timeoutMillis = TIMEOUT) {
+            onAllNodes(card(index)).fetchSemanticsNodes().singleOrNull()?.positionInRoot
+                ?.let { abs(it.x - x) <= 1f && abs(it.y - y) <= 1f } == true
+        }
+    }
+
     private fun ComposeUiTest.assertSlot(index: Int, x: Float, y: Float, phase: String) {
         val slot = firstSlot(index).positionInRoot
         assertTrue(abs(slot.x - x) <= 1f && abs(slot.y - y) <= 1f, "$phase: expected ($x, $y), got $slot")
@@ -459,5 +516,8 @@ class DashboardWaterScrollTest {
     private companion object {
         const val PLANT_COUNT = 24
         const val TIMEOUT = 10_000L
+
+        // Сдвиг: первая карточка частично видна, кнопка второй целиком в окне.
+        const val CARD_SCROLL_PX = 360f
     }
 }

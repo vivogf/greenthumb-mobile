@@ -8,6 +8,14 @@ import site.xmpp.greenthumb.core.network.PlantDto
 import site.xmpp.greenthumb.data.DashboardWaterWrite
 import site.xmpp.greenthumb.season.SeasonContext
 
+/**
+ * Строка, которая окажется первой видимой после одиночного полива на фильтре «Все».
+ *
+ * Compose ведёт первый видимый слот по ключу растения. Политое растение уходит вниз по сортировке,
+ * и экран поехал бы за ним. Здесь строка остаётся на том же номере. Ключ нужен только для того,
+ * чтобы пройти внешние изменения между поливами. [targetIndex] возвращает null, если полив
+ * строку не сдвинул: тогда работает обычное поведение Compose.
+ */
 internal class WateringSlotOrder(
     private val query: String,
     private val today: LocalDate,
@@ -54,7 +62,11 @@ private class RenderedWateringOrder {
     var lastWrite: Long = 0
 }
 
-/** Применяется после нового содержимого и до измерения. Запрос того же слота не сбрасывает animateItem(). */
+/**
+ * Просит список держать строку и смещение, которые были до полива. Вызывается после нового содержимого.
+ * Каждая запись полива этого экрана обрабатывается один раз: номер последовательности должен быть больше
+ * уже обработанного. Запрос того же слота не сбрасывает animateItem().
+ */
 @Composable
 internal fun HoldWateringSlot(
     plants: List<PlantDto>,
