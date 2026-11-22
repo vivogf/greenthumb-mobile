@@ -432,6 +432,17 @@ class DashboardWaterScrollTest {
     }
 
     @Test
+    fun list_at_the_list_end_watering_the_last_row_keeps_the_view_still() = listEndStaysStill(LayoutMode.List, tapLast = true)
+
+    @Test
+    fun list_at_the_list_end_watering_an_upper_row_keeps_the_view_still() = listEndStaysStill(LayoutMode.List, tapLast = false)
+
+    @Test
+    fun grid_at_the_list_end_watering_the_last_cell_keeps_the_view_still() = listEndStaysStill(LayoutMode.Grid, tapLast = true)
+
+    @Test
+    fun grid_at_the_list_end_watering_an_upper_cell_keeps_the_view_still() = listEndStaysStill(LayoutMode.Grid, tapLast = false)
+    @Test
     fun watering_the_second_grid_cell_leaves_the_first_cell_still() {
         val server = Server()
         withDashboard(LayoutMode.Grid, server) { box ->
@@ -660,6 +671,58 @@ class DashboardWaterScrollTest {
             .filter { it.boundsInRoot.height > 0f }
             .minOf { it.positionInRoot.y }
 
+    /**
+     * Список или сетка докручены до конца. Строки и ячейки при поливе не меняют высоту, поэтому длина
+     * списка та же и окно не прижимается к новому концу: верх первого видимого слота и низ последнего
+     * стоят на месте после записи и после ответа сервера. [tapLast] — поливаем последнее растение
+     * (оно остаётся последним), иначе растение из второго видимого ряда (оно уходит в конец).
+     */
+    private fun listEndStaysStill(mode: LayoutMode, tapLast: Boolean) {
+        val server = Server()
+        withDashboard(mode, server) { box ->
+            val last = PLANT_COUNT - 1
+            val list = onNodeWithTag("dashboard_plants")
+            list.performScrollToIndex(last)
+            list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 5_000f) }
+            waitForIdle()
+            val window = list.fetchSemanticsNode().boundsInRoot
+            val top = visibleCards().first()
+            val topIndex = plantIndex(top)
+            val target = if (tapLast) last else topIndex + if (mode == LayoutMode.Grid) 3 else 1
+            assertTrue(target in (topIndex + 1)..last, "target $target is below the first visible slot $topIndex")
+            // Кнопка целиком в окне: иначе фокус при нажатии доскроллит список.
+            val button = onNode(waterButton(target)).fetchSemanticsNode()
+            assertTrue(button.positionInRoot.y >= window.top && button.positionInRoot.y + button.size.height <= window.bottom, "button inside the window")
+            val before = top.positionInRoot
+            val bottom = bottomEdge()
+            assertTrue(onNode(card(last)).fetchSemanticsNode().boundsInRoot.height > 0f, "the last plant is in view: the list is at its end")
+
+            tapWater(target)
+            waitForIdle()
+            assertSlot(topIndex, before.x, before.y, "optimistic write")
+            assertTrue(abs(bottomEdge() - bottom) <= 1f, "optimistic write moved the list end by ${bottomEdge() - bottom} px")
+            assertEquals(target, plantIndex(visibleCards().last()), "the watered plant is the last one")
+
+            server.releaseReply.complete(Unit)
+            waitUntil(timeoutMillis = TIMEOUT) { runBlocking { box.repo.pendingJournal() }.isEmpty() }
+            waitForIdle()
+            assertSlot(topIndex, before.x, before.y, "server reply")
+            assertTrue(abs(bottomEdge() - bottom) <= 1f, "server reply moved the list end by ${bottomEdge() - bottom} px")
+            assertEquals(listOf("p$target"), server.patches, "one PATCH for one tap")
+        }
+    }
+
+    /** Видимые карточки в порядке чтения: сверху вниз, слева направо. */
+    private fun ComposeUiTest.visibleCards(): List<SemanticsNode> =
+        onAllNodes(hasContentDescription("Open plant card ", substring = true))
+            .fetchSemanticsNodes()
+            .filter { it.boundsInRoot.height > 0f }
+            .sortedWith(compareBy({ it.positionInRoot.y }, { it.positionInRoot.x }))
+
+    private fun ComposeUiTest.bottomEdge(): Float = visibleCards().maxOf { it.positionInRoot.y + it.size.height }
+
+    private fun plantIndex(card: SemanticsNode): Int =
+        card.config[SemanticsProperties.ContentDescription].single().substringAfterLast(' ').toInt()
     /** Последнее из [dueCount] растений к поливу после полива уходит в конец списка, за все здоровые. */
     private fun lastDueServer(dueCount: Int = 7, reject: Boolean = false) =
         Server(dueCount = dueCount, replyFrequency = 60, reject = reject).apply {
