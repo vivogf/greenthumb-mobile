@@ -62,8 +62,8 @@ if [ -z "${JAVA_HOME:-}" ] || [ ! -x "${JAVA_HOME}/bin/java" ]; then
 fi
 export JAVA_HOME
 
-# Каталог с Maestro-флоу относительно kmp/ (скрипт уже cd'нул в корень kmp/).
-MAESTRO_FLOW="maestro/smoke.yaml"
+# Maestro-флоу относительно kmp/ (скрипт уже cd'нул в корень kmp/): синтаксис проверяется у каждого.
+MAESTRO_FLOWS=("maestro/smoke.yaml" "maestro/water-single-scroll.yaml")
 
 # Найти maestro: явный путь в GT_MAESTRO_BIN, затем PATH, затем Homebrew.
 # Отсутствие maestro НЕ является падением гейта (см. maestro_syntax).
@@ -218,16 +218,19 @@ grep_rules() {
 # и гейт обязан оставаться зелёным без него (понятное сообщение + пропуск).
 # Ошибка РАЗБОРА флоу — падение: битый флоу ломает смоук на эмуляторе.
 maestro_syntax() {
-  echo "== [3/4] maestro flow syntax (maestro check-syntax ${MAESTRO_FLOW}) =="
+  echo "== [3/4] maestro flow syntax (maestro check-syntax ${MAESTRO_FLOWS[*]}) =="
   if [ "${GT_SKIP_MAESTRO:-0}" = "1" ]; then
     echo "SKIP: GT_SKIP_MAESTRO=1 — шаг maestro check-syntax пропущен по запросу."
     echo
     return 0
   fi
-  if [ ! -f "$MAESTRO_FLOW" ]; then
-    echo "FAIL: ${MAESTRO_FLOW} не найден — смоук-сценарий Stage 11 п.4 потерян."
-    return 1
-  fi
+  local flow
+  for flow in "${MAESTRO_FLOWS[@]}"; do
+    if [ ! -f "$flow" ]; then
+      echo "FAIL: ${flow} не найден — смоук-сценарий Stage 11 п.4 потерян."
+      return 1
+    fi
+  done
   local maestro
   if ! maestro=$(find_maestro); then
     echo "SKIP: maestro не найден в PATH, GT_MAESTRO_BIN и /opt/homebrew/bin/maestro."
@@ -236,12 +239,14 @@ maestro_syntax() {
     echo
     return 0
   fi
-  if ! "$maestro" check-syntax "$MAESTRO_FLOW"; then
-    echo
-    echo "FAIL: maestro check-syntax ${MAESTRO_FLOW} — флоу не разбирается (см. вывод выше)."
-    return 1
-  fi
-  echo "OK: ${MAESTRO_FLOW} — синтаксис валиден (${maestro})"
+  for flow in "${MAESTRO_FLOWS[@]}"; do
+    if ! "$maestro" check-syntax "$flow"; then
+      echo
+      echo "FAIL: maestro check-syntax ${flow} — флоу не разбирается (см. вывод выше)."
+      return 1
+    fi
+  done
+  echo "OK: ${MAESTRO_FLOWS[*]} — синтаксис валиден (${maestro})"
   echo
   return 0
 }
