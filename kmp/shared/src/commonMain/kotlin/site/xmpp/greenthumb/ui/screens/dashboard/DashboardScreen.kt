@@ -73,6 +73,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -916,6 +917,7 @@ public fun DashboardScreen(
                                     today = today,
                                     season = season,
                                     onOpenPlant = onOpenPlant,
+                                    leadScope = scope,
                                     onWater = ::water,
                                 )
                                 else -> PlantsList(
@@ -930,6 +932,7 @@ public fun DashboardScreen(
                                     cardMode = viewMode == LayoutMode.Card,
                                     onOpenPlant = onOpenPlant,
                                     onWater = ::water,
+                                    leadScope = scope,
                                 )
                             }
                         }
@@ -1271,6 +1274,7 @@ private fun PlantsList(
     cardMode: Boolean,
     onOpenPlant: (String) -> Unit,
     onWater: (String) -> Unit,
+    leadScope: CoroutineScope,
 ) {
     val state = rememberLazyListState()
     if (wateringOrder != null) {
@@ -1307,6 +1311,7 @@ private fun PlantsList(
                         bulk = if (inBulk) bulk else null,
                         onOpenPlant = onOpenPlant,
                         onWater = onWater,
+                        leadScope = leadScope,
                         modifier = mod,
                     )
                 } else {
@@ -1323,6 +1328,7 @@ private fun PlantsList(
                         bulk = if (inBulk) bulk else null,
                         onOpenPlant = onOpenPlant,
                         onWater = onWater,
+                        leadScope = leadScope,
                         modifier = mod,
                     )
                 }
@@ -1345,6 +1351,7 @@ private fun PlantsGrid(
     season: SeasonContext,
     onOpenPlant: (String) -> Unit,
     onWater: (String) -> Unit,
+    leadScope: CoroutineScope,
 ) {
     val state = rememberLazyGridState()
     if (wateringOrder != null) {
@@ -1374,6 +1381,7 @@ private fun PlantsGrid(
                 bulk = if (bulk != null && plant.id in bulk.allDueIds) bulk else null,
                 onOpenPlant = onOpenPlant,
                 onWater = onWater,
+                leadScope = leadScope,
                 modifier = Modifier.animateItem(),
             )
         }
@@ -1466,6 +1474,7 @@ private fun PlantListItem(
     bulk: WaterAllRun?,
     onOpenPlant: (String) -> Unit,
     onWater: (String) -> Unit,
+    leadScope: CoroutineScope,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -1541,6 +1550,7 @@ private fun PlantListItem(
         ) {
             GtWaterButton(
                 onWater = { onWater(plant.id) },
+                leadScope = leadScope,
                 isWatering = isWatering,
                 compact = true,
                 contentDescription = waterLabel,
@@ -1572,6 +1582,7 @@ private fun PlantCard(
     bulk: WaterAllRun?,
     onOpenPlant: (String) -> Unit,
     onWater: (String) -> Unit,
+    leadScope: CoroutineScope,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -1678,6 +1689,7 @@ private fun PlantCard(
                         if (status != WateringStatus.Healthy) {
                             GtWaterButton(
                                 onWater = { onWater(plant.id) },
+                                leadScope = leadScope,
                                 isWatering = isWatering,
                                 label = label,
                                 successLabel = successLabel,
@@ -1709,6 +1721,7 @@ private fun PlantGridCell(
     bulk: WaterAllRun?,
     onOpenPlant: (String) -> Unit,
     onWater: (String) -> Unit,
+    leadScope: CoroutineScope,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -1816,6 +1829,7 @@ private fun PlantGridCell(
             } else if (needsWater) {
                 GtWaterButton(
                     onWater = { onWater(plant.id) },
+                    leadScope = leadScope,
                     isWatering = isWatering,
                     compact = true,
                     contentDescription = waterLabel,

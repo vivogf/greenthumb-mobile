@@ -62,7 +62,7 @@ internal class DashboardPlantObservation {
         } catch (error: Exception) {
             // Ошибка чтения для прокрутки не должна отменять уже принятую сервером запись.
             // Без снимка эта запись не держит экран, поэтому сбой пишем в лог, а не глотаем молча.
-            println("GreenThumb: dashboard scroll read failed, this water write is not held: ${error.message}")
+            println("GreenThumb: dashboard scroll read failed: ${error::class.simpleName}")
             null
         }
 }

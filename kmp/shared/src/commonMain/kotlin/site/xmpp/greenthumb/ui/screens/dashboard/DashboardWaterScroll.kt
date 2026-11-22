@@ -15,8 +15,8 @@ import site.xmpp.greenthumb.season.SeasonContext
  * вниз по сортировке, и экран поехал бы за ним. Здесь строка остаётся на том же номере, а наверху
  * оказывается растение, которое встало на её место. Ключ нужен только для того, чтобы пройти внешние
  * изменения между поливами. Если политое растение лежит выше верхней строки (экран прокрутили после
- * тапа) или полив верхнюю строку не сдвинул, [targetIndex] возвращает null, и работает обычное поведение
- * Compose.
+ * тапа), откат вернул его выше удерживаемой строки или полив верхнюю строку не сдвинул,
+ * [targetIndex] возвращает null, и работает обычное поведение Compose.
  */
 internal class WateringSlotOrder(
     private val query: String,
@@ -45,6 +45,9 @@ internal class WateringSlotOrder(
             if (before.indexOfFirst { it.id == write.plantId } < row) continue
             val beforeKey = before.getOrNull(row)?.id
             val after = visible(write.after)
+            // Откат вернул растение выше удерживаемой строки (экран прокрутили после тапа). Номер строки держать
+            // нельзя: наверху стал бы её сосед. Верх ведёт Compose по ключу.
+            if (row > 0 && after.indexOfFirst { it.id == write.plantId } < after.rowFor(beforeKey, row, columns)) continue
             // Верхняя строка не сдвинулась, например полив ниже неё: ключ остаётся.
             if (after.rowFor(beforeKey, row, columns) == row) continue
             // Верхняя строка сдвинулась: держим её номер, наверху становится растение на её месте.

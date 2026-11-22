@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import kotlin.random.Random
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import site.xmpp.greenthumb.core.platform.Haptics
@@ -123,10 +124,14 @@ public fun GtWaterButton(
     label: String? = null,
     successLabel: String? = null,
     contentDescription: String? = null,
+    /**
+     * Скоуп лида перед [onWater]. Если строку убрали из композиции во время лида (поиск, обновление), её
+     * скоуп отменяется, и полив не уходит. Список передаёт скоуп экрана, который живёт дольше строки.
+     */
+    leadScope: CoroutineScope = rememberCoroutineScope(),
 ) {
     val scheme = MaterialTheme.colorScheme
     var celebrating by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     val a11yLabel: String? = contentDescription
     val watered = celebrating || isWatering
 
@@ -134,7 +139,7 @@ public fun GtWaterButton(
         if (isWatering || celebrating) return
         Haptics.medium()
         celebrating = true
-        scope.launch {
+        leadScope.launch {
             delay(Motion.WaterPressLeadMs.toLong())
             onWater()
             delay(Motion.WaterParticlesHoldMs.toLong())
