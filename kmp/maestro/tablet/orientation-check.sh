@@ -91,7 +91,8 @@ shape() { # shape <png>: portrait | landscape
     local w h
     w="$(sips -g pixelWidth "$1" | awk '/pixelWidth/ {print $2}')"
     h="$(sips -g pixelHeight "$1" | awk '/pixelHeight/ {print $2}')"
-    case "$w$h" in ''|*[!0-9]*) echo "unknown"; return ;; esac
+    case "$w" in ''|*[!0-9]*) echo "unknown"; return ;; esac
+    case "$h" in ''|*[!0-9]*) echo "unknown"; return ;; esac
     if [ "$h" -gt "$w" ]; then echo "portrait ${w}x${h}"; else echo "landscape ${w}x${h}"; fi
 }
 snapshot() { # snapshot <name>: screenshot + dumpsys lines into $OUT, prints nothing
@@ -163,7 +164,8 @@ phone() {
         flow check-detail
         snapshot phone-density320-deeplink-landscape
     else
-        say "SKIP deep link at 720dp: GT_PLANT_ID is not set"
+        say "FAIL deep link at 720dp: GT_PLANT_ID is not set, the step was skipped"
+        FAILED=1
         a shell am start -W -n "$ACTIVITY" > /dev/null
         sleep 8
     fi
@@ -174,7 +176,8 @@ phone() {
     check "requested orientation after the live reset" "$(field requestedOrientation)" "requestedOrientation=SCREEN_ORIENTATION_PORTRAIT"
     check "rotation after the live reset, still held in landscape" "$(rotation)" "mCurrentRotation=ROTATION_0"
     hold portrait
-    cold_start    snapshot phone-density-reset-start
+    cold_start
+    snapshot phone-density-reset-start
     check "requested orientation after the reset and a cold start" "$(field requestedOrientation)" "requestedOrientation=SCREEN_ORIENTATION_PORTRAIT"
 }
 

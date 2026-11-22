@@ -23,6 +23,7 @@ internal fun displaySmallestWidthDp(
     if (!sizeUsable) return windowSmallestWidthDp.toFloat()
     return minOf(displayWidthPx, displayHeightPx) / density
 }
+
 /** Телефоны — только портрет; планшеты и раскрытые складные (узкая сторона ≥ 600dp) — по повороту устройства. */
 internal fun orientationForDisplay(displaySmallestWidthDp: Float): Int =
     if (displaySmallestWidthDp >= FREE_ROTATION_MIN_DISPLAY_WIDTH_DP) {
