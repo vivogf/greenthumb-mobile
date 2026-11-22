@@ -286,7 +286,7 @@ public class PlantRepository(
                 if (dashboard == null) {
                     db.store().savePlantWithPending(optimistic, entry)
                 } else {
-                    dashboard.waterWrite(::currentPlants) {
+                    dashboard.waterWrite(plantId, ::currentPlants) {
                         db.store().savePlantWithPending(optimistic, entry)
                         dashboardWaterings[entry.id] = dashboard
                     }
@@ -314,7 +314,7 @@ public class PlantRepository(
         if (dashboard == null) {
             write()
         } else {
-            dashboard.waterWrite(::currentPlants) {
+            dashboard.waterWrite(requireNotNull(entry.plantId), ::currentPlants) {
                 write()
                 dashboardWaterings.remove(entry.id)
             }

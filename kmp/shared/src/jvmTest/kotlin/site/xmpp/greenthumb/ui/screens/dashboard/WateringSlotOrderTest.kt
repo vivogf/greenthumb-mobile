@@ -27,7 +27,7 @@ class WateringSlotOrderTest {
         val refreshed = listOf(movedBeforeSecond, second, fourth, fifth, sixth, watered)
 
         // Hold slot 0 for water (now B), then follow B to slot 1 for the external refresh.
-        assertEquals(1, order.targetIndex(0, 1, initial, refreshed, listOf(DashboardWaterWrite(1, initial, afterWater))))
+        assertEquals(1, order.targetIndex(0, 1, initial, refreshed, listOf(DashboardWaterWrite(1, "a", initial, afterWater))))
     }
 
     @Test
@@ -35,13 +35,33 @@ class WateringSlotOrderTest {
         val renamed = afterWater.dropLast(1) + watered.copy(name = "New name")
 
         // The GET moved A; the write after it did not change order. Leave Compose to follow A.
-        assertNull(order.targetIndex(0, 1, initial, renamed, listOf(DashboardWaterWrite(1, afterWater, renamed))))
+        assertNull(order.targetIndex(0, 1, initial, renamed, listOf(DashboardWaterWrite(1, "a", afterWater, renamed))))
     }
 
     @Test
-    fun a_write_can_keep_the_grid_row_when_the_old_key_moves_to_the_row_above() {
-        // D moves from slot 3 to 2. Request slot 3 so the grid doesn't follow D into row 0.
-        assertEquals(3, order.targetIndex(3, 3, initial, afterWater, listOf(DashboardWaterWrite(1, initial, afterWater))))
+    fun a_grid_write_above_the_top_row_leaves_the_row_to_compose() {
+        // D is the first cell of the top row (slot 3). A, above it, is the watered plant, so D is not the
+        // tapped plant: Compose keeps its key, as it does for every other tap.
+        assertNull(order.targetIndex(3, 3, initial, afterWater, listOf(DashboardWaterWrite(1, "a", initial, afterWater))))
+    }
+
+    @Test
+    fun a_list_write_above_the_top_plant_leaves_the_top_plant_to_compose() {
+        // B is on top after one row of scrolling. A, above it, is watered: B moves to slot 0 and stays on top.
+        assertNull(order.targetIndex(1, 1, initial, afterWater, listOf(DashboardWaterWrite(1, "a", initial, afterWater))))
+    }
+
+    @Test
+    fun the_grid_top_left_plant_holds_its_row_when_it_is_watered() {
+        assertEquals(0, order.targetIndex(0, 3, initial, afterWater, listOf(DashboardWaterWrite(1, "a", initial, afterWater))))
+    }
+
+    @Test
+    fun a_restored_plant_takes_the_first_slot_again() {
+        // Rollback after a refused PATCH: A returns above B, which was on top after the watering.
+        val afterWatering = afterWater
+        val restored = initial
+        assertEquals(0, order.targetIndex(0, 1, afterWatering, restored, listOf(DashboardWaterWrite(1, "a", afterWatering, restored))))
     }
 
     @Test
@@ -49,6 +69,6 @@ class WateringSlotOrderTest {
         val tie = second.copy(lastWateredDate = first.lastWateredDate)
         val before = listOf(first, tie, third)
         val after = listOf(tie, first, third)
-        assertEquals(0, order.targetIndex(0, 1, before, after, listOf(DashboardWaterWrite(1, before, after))))
+        assertEquals(0, order.targetIndex(0, 1, before, after, listOf(DashboardWaterWrite(1, "a", before, after))))
     }
 }

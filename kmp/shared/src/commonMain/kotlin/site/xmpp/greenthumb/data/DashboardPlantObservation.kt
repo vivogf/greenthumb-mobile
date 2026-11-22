@@ -14,6 +14,7 @@ internal data class DashboardPlantSnapshot(
 
 internal data class DashboardWaterWrite(
     val sequence: Long,
+    val plantId: String,
     val before: List<PlantDto>,
     val after: List<PlantDto>,
 )
@@ -31,14 +32,14 @@ internal class DashboardPlantObservation {
     suspend fun readPlants(read: suspend () -> List<PlantDto>): DashboardPlantSnapshot =
         gate.withLock { DashboardPlantSnapshot(read(), writes.value.orEmpty()) }
 
-    suspend fun waterWrite(read: suspend () -> List<PlantDto>, write: suspend () -> Unit) =
+    suspend fun waterWrite(plantId: String, read: suspend () -> List<PlantDto>, write: suspend () -> Unit) =
         gate.withLock {
             if (writes.value == null) return@withLock write()
             val before = readForScroll(read)
             write()
             val after = if (before != null) readForScroll(read) else null
             if (before != null && after != null && before != after) {
-                val change = DashboardWaterWrite(++sequence, before, after)
+                val change = DashboardWaterWrite(++sequence, plantId, before, after)
                 writes.update { it?.plus(change) }
             }
         }

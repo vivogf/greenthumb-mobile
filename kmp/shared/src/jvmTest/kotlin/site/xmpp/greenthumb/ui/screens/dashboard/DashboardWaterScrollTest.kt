@@ -143,6 +143,15 @@ class DashboardWaterScrollTest {
     fun grid_partly_scrolled_keeps_its_slot() = waterFirst(LayoutMode.Grid, scrolled = true)
 
     @Test
+    fun list_dragged_one_row_before_the_write_lands_keeps_the_next_plant_on_top() = dragOneRowBeforeTheWriteLands(LayoutMode.List)
+
+    @Test
+    fun card_dragged_one_row_before_the_write_lands_keeps_the_next_plant_on_top() = dragOneRowBeforeTheWriteLands(LayoutMode.Card)
+
+    @Test
+    fun grid_dragged_one_row_before_the_write_lands_follows_the_key_as_today() = dragOneRowBeforeTheWriteLands(LayoutMode.Grid)
+
+    @Test
     fun late_server_reorder_keeps_the_position_the_user_scrolled_to() {
         val server = Server(dueCount = 8, replyFrequency = 60)
         withDashboard(LayoutMode.List, server) { box ->
@@ -403,6 +412,32 @@ class DashboardWaterScrollTest {
             waitUntil(timeoutMillis = TIMEOUT) { runBlocking { box.repo.pendingJournal() }.isEmpty() }
             assertSlot(1, before.x, before.y, "server reply")
             assertTrue(onAllNodes(card(0)).fetchSemanticsNodes().isEmpty())
+        }
+    }
+
+    /**
+     * Тап по верхнему растению, затем прокрутка на строку до того, как полив лёг в Room. Политое растение уже
+     * выше верха, поэтому экран не держит номер строки: верх ведёт Compose по ключу, как при любом другом поливе.
+     * Проверка: после записи в левой верхней позиции растение 01.
+     */
+    private fun dragOneRowBeforeTheWriteLands(mode: LayoutMode) {
+        val server = Server()
+        withDashboard(mode, server) { box ->
+            val topLeft = firstSlot(0).positionInRoot
+            val rowStart = if (mode == LayoutMode.Grid) 3 else 1
+            val pitch = onNode(card(rowStart)).fetchSemanticsNode().positionInRoot.y - topLeft.y
+            // Запись ложится только после задержки нажатия, поэтому прокрутка успевает раньше полива.
+            mainClock.autoAdvance = false
+            onNode(waterButton(0)).performTouchInput { click(center) }
+            onNodeWithTag("dashboard_plants").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, pitch) }
+            mainClock.advanceTimeBy(Motion.WaterPressLeadMs.toLong() + 32)
+            mainClock.autoAdvance = true
+            waitUntilDoesNotExist(waterButton(0), TIMEOUT)
+            assertSlot(1, topLeft.x, topLeft.y, "write landed after a one-row drag")
+            server.releaseReply.complete(Unit)
+            waitUntil(timeoutMillis = TIMEOUT) { runBlocking { box.repo.pendingJournal() }.isEmpty() }
+            assertSlot(1, topLeft.x, topLeft.y, "server reply")
+            assertEquals(listOf("p0"), server.patches, "one PATCH for one tap")
         }
     }
 
