@@ -38,7 +38,7 @@ import site.xmpp.greenthumb.core.platform.PushTokens
 import site.xmpp.greenthumb.core.platform.platformSupportsDataTransfer
 import site.xmpp.greenthumb.data.export.DataTransfer
 import site.xmpp.greenthumb.data.export.exportFileName
-import site.xmpp.greenthumb.ui.screens.data.DataExportScreen
+import site.xmpp.greenthumb.ui.screens.data.DataExportRoute
 import site.xmpp.greenthumb.ui.screens.data.DataImportScreen
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -295,7 +295,14 @@ public fun GtAppNavGraph(
                             onDeleteAccount = { navController.navigate(NavRoutes.DELETE_ACCOUNT) },
                             onShowKeyQr = { navController.navigate(NavRoutes.KEY_QR) },
                             onOpenProgress = sessionUserId?.let { { navController.navigate(NavRoutes.PROGRESS) } },
-                            onExportData = transfer?.let { { navController.navigate(NavRoutes.DATA_EXPORT) } },
+                            onExportData = transfer?.let {
+                                {
+                                    if (navController.currentDestination?.route != NavRoutes.DATA_EXPORT) {
+                                        transfer.offerExport()
+                                        navController.navigate(NavRoutes.DATA_EXPORT) { launchSingleTop = true }
+                                    }
+                                }
+                            },
                             onImportData = transfer?.importFiles?.let { importFiles ->
                                 {
                                     // Системный диалог выбора файла; закрытый без выбора — тишина и никаких запросов.
@@ -353,16 +360,11 @@ public fun GtAppNavGraph(
                 }
             }
             composable(NavRoutes.DATA_EXPORT) {
-                AppLocalizedContent {
-                    if (transfer != null) {
-                        DataExportScreen(
-                            exporter = transfer.exporter,
-                            files = transfer.files,
-                            onClose = { navController.popBackStack() },
-                            fileName = { exportFileName(Clock.System.todayIn(TimeZone.currentSystemDefault())) },
-                        )
-                    }
-                }
+                DataExportRoute(
+                    transfer = transfer,
+                    onClose = { navController.popBackStack() },
+                    fileName = { exportFileName(Clock.System.todayIn(TimeZone.currentSystemDefault())) },
+                )
             }
             // Экран подтверждения удаления аккаунта (Stage 12 п.4, VAL-REL-003):
             // подтверждение → session.deleteAccount() → SignedOut пересобирает

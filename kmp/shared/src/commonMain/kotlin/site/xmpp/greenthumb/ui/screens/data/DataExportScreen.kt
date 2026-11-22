@@ -43,9 +43,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import site.xmpp.greenthumb.core.network.ApiError
+import site.xmpp.greenthumb.core.platform.AppLocalizedContent
 import site.xmpp.greenthumb.core.platform.SystemBackHandler
 import site.xmpp.greenthumb.data.export.DataExporter
 import site.xmpp.greenthumb.data.export.DataFiles
+import site.xmpp.greenthumb.data.export.DataTransfer
 import site.xmpp.greenthumb.data.export.ExportProgress
 import site.xmpp.greenthumb.data.export.ExportedFile
 import site.xmpp.greenthumb.data.export.SaveOutcome
@@ -104,9 +106,35 @@ private sealed interface ExportPhase {
 private enum class SaveNote { None, Saved, Failed, ShareFailed }
 
 /**
- * Экран экспорта (architecture §5): запуск при открытии, шаг и счётчик, отмена, вопрос при Back во время
- * работы, честные ошибки с повтором, затем «Поделиться» и «Сохранить в файл». Экспорт живёт, пока живёт
- * экран: уход с экрана отменяет его, недописанный архив удаляется.
+ * Маршрут экспорта в графе навигации: забирает разрешение на запуск из [transfer] до локализованной
+ * обёртки (смена языка не сбрасывает уже открытый экран), а после перезапуска процесса разрешения нет
+ * и восстановленная из стека запись закрывается назад в Профиль без нового экспорта.
+ */
+@Composable
+public fun DataExportRoute(
+    transfer: DataTransfer?,
+    onClose: () -> Unit,
+    fileName: () -> String,
+) {
+    val started = remember { transfer?.takeExport() == true }
+    AppLocalizedContent {
+        if (transfer != null) {
+            DataExportScreen(
+                exporter = transfer.exporter,
+                files = transfer.files,
+                onClose = onClose,
+                fileName = fileName,
+                started = started,
+            )
+        }
+    }
+}
+
+/**
+ * Экран экспорта (architecture §5): запуск при открытии из предупреждения, шаг и счётчик, отмена, вопрос
+ * при Back во время работы, честные ошибки с повтором, затем «Поделиться» и «Сохранить в файл». Экспорт
+ * живёт, пока живёт экран: уход с экрана отменяет его, недописанный архив удаляется. Без живого запуска
+ * в текущем процессе (экран восстановлен из стека после смерти процесса) экран сразу закрывается.
  */
 @Composable
 public fun DataExportScreen(
@@ -114,7 +142,13 @@ public fun DataExportScreen(
     files: DataFiles,
     onClose: () -> Unit,
     fileName: () -> String,
+    /** Разрешён ли запуск в этом процессе; после перезапуска процесса его нет — экран закрывается. */
+    started: Boolean = true,
 ) {
+    if (!started) {
+        LaunchedEffect(Unit) { onClose() }
+        return
+    }
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     var phase by remember { mutableStateOf<ExportPhase>(ExportPhase.Running(ExportProgress.Plants)) }

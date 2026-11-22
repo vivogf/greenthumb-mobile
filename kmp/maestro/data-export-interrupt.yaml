@@ -1,5 +1,6 @@
-# Прерывания экспорта на staging (VAL-XPORT-006..008). Без ключа, вход уже выполнен.
+# Прерывания экспорта на staging (VAL-XPORT-006..008, VAL-XPORT-031). Без ключа, вход уже выполнен.
 #   STAGE cancel | back | dead (сначала прогресс; медленный сервер делает шаг журнала видимым)
+#   STAGE after-dead (холодный старт после Home + am kill: нет прогресса, экран вернулся в Profile)
 #   STAGE offline (сначала выключить сеть эмулятора) | fail (ошибка сервера посреди экспорта) | retry
 #   STAGE ru | en (сменить язык приложения в Profile)
 appId: com.greenthumbplantcare.debug
@@ -56,6 +57,20 @@ name: GreenThumb export interruptions (${STAGE})
           visible: "Export data|Экспорт данных"
           timeout: 5000
       - assertNotVisible: ".*(Export failed|Экспорт не удался).*"
+- runFlow:
+    when:
+      true: ${STAGE == 'after-dead'}
+    commands:
+      - launchApp:
+          stopApp: false
+      - extendedWaitUntil:
+          visible: "Export data|Экспорт данных"
+          timeout: 30000
+      - assertNotVisible: "(Reading the journal|Читаем журнал): .*"
+      - assertNotVisible: "(Downloading photos|Загружаем фото): .*"
+      - assertNotVisible: "Cancel export|Отменить экспорт"
+      - assertNotVisible: "(The file is ready|Файл готов): .*"
+      - takeScreenshot: ${SHOT}-after-dead
 - runFlow:
     when:
       true: ${STAGE == 'offline'}

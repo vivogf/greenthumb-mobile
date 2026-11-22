@@ -107,9 +107,16 @@ class ProfileDataSectionTest {
         assertTrue(calls.none { it.path.startsWith("/api/plants") }, calls.toString())
 
         click("Export data")
-        click("Continue")
+        waitUntilAtLeastOneExists(hasText("Continue") and hasClickAction(), TIMEOUT)
+        val confirm = onNode(hasText("Continue") and hasClickAction())
+            .fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        runOnIdle {
+            confirm()
+            confirm()
+        }
         waitUntil(timeoutMillis = TIMEOUT) { counter.exports == 1 }
         waitUntilDoesNotExist(hasText("not encrypted", substring = true), TIMEOUT)
+        assertEquals(1, counter.exports)
     }
 
     @Test

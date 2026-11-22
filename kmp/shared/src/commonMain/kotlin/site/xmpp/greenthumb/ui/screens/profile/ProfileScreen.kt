@@ -1163,6 +1163,7 @@ public fun ProfileScreen(
 
     // Предупреждение до любого запроса и файла: файл не зашифрован, ключа в нём нет.
     if (showExportWarning && onExportData != null) {
+        var confirmed by remember { mutableStateOf(false) }
         GtAlertDialog(
             title = stringResource(Res.string.data_exportWarningTitle),
             message = stringResource(Res.string.data_exportWarningMessage),
@@ -1170,7 +1171,12 @@ public fun ProfileScreen(
                 GtAlertButton(text = cancelText, style = GtAlertButtonStyle.Cancel),
                 GtAlertButton(
                     text = stringResource(Res.string.data_exportContinue),
-                    onClick = { onExportData() },
+                    onClick = {
+                        if (!confirmed) {
+                            confirmed = true
+                            onExportData()
+                        }
+                    },
                 ),
             ),
             onDismissRequest = { showExportWarning = false },
