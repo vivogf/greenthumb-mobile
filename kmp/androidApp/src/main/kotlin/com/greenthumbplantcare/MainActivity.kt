@@ -23,6 +23,10 @@ import site.xmpp.greenthumb.core.platform.WindowColors
 import site.xmpp.greenthumb.ui.screens.diagnosis.ApiPlantDiagnoser
 import site.xmpp.greenthumb.ui.screens.species.ApiSpeciesIdentifier
 
+/** Отложенный plant_id для нового `onCreate`: свежий запуск читает intent, пересоздание — только сохранённое. */
+internal fun pendingPlantIdOnCreate(isRecreate: Boolean, savedId: String?, idFromIntent: () -> String?): String? =
+    if (isRecreate) savedId else idFromIntent()
+
 class MainActivity : ComponentActivity() {
 
     private lateinit var connectivity: Connectivity
@@ -63,11 +67,15 @@ class MainActivity : ComponentActivity() {
         // Deep-link пуша (Stage 9 п.7): plant_id читается при ХОЛОДНОМ старте
         // (тап по FCM-пуши убитого приложения — система кладёт data в extras
         // launch-intent'а). Пересоздание конфигурацией (savedInstanceState !=
-        // null) тот же intent НЕ перечитывает: id уже потреблён (или ещё ждёт
-        // входа в состоянии) — повторная навигация не повторяется.
-        if (savedInstanceState == null) {
-            launchPlantId = extractPlantId(intent)
-        }
+        // null) тот же intent НЕ перечитывает — повторная навигация не
+        // повторяется; ещё не потреблённый id берётся из сохранённого состояния.
+        // Без этого он терялся: планшет до Android 15 в альбомной ориентации
+        // пересоздаёт Activity сразу после запуска (портрет манифеста →
+        // FULL_USER), раньше чем вход успевает потребить id.
+        launchPlantId = pendingPlantIdOnCreate(
+            isRecreate = savedInstanceState != null,
+            savedId = savedInstanceState?.getString(STATE_PENDING_PLANT_ID),
+        ) { extractPlantId(intent) }
         setContent {
             App(
                 app.sessionGraph.manager,
@@ -103,6 +111,11 @@ class MainActivity : ComponentActivity() {
         // (обычный запуск иконкой) pending id не сбрасывает — отложенный
         // переход остаётся в силе.
         extractPlantId(intent)?.let { launchPlantId = it }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(STATE_PENDING_PLANT_ID, launchPlantId)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -160,5 +173,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** Ключ полезной нагрузки пуша (backend `data.plant_id`, RN-паритет) и строки виджета. */
         const val EXTRA_PLANT_ID = "plant_id"
+
+        private const val STATE_PENDING_PLANT_ID = "gt.pendingPlantId"
     }
 }

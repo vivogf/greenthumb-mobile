@@ -89,7 +89,10 @@
              FULL_USER, anything smaller PORTRAIT. Android 16+ ignores both
              values on sw600dp+ displays for apps targeting 36 and rotates
              freely by its own rule, so Android 15 and older tablets rotate
-             by our code and newer ones by the system. -->
+             by our code and newer ones by the system. Known cost: such an
+             older tablet held in landscape starts in portrait and is
+             recreated once at launch; MainActivity keeps a pending push or
+             widget plant id across that recreate. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -21,18 +21,18 @@ class OrientationPolicyTest {
     }
 
     @Test
-    fun api30UsesTheDisplayBoundsInEitherRotation() {
+    fun usesTheDisplaySizeInEitherRotation() {
         // Pixel Tablet: 2560x1600 px при плотности 2.0 → узкая сторона 800dp.
-        assertEquals(800f, displaySmallestWidthDp(36, 2560, 1600, 2f, windowSmallestWidthDp = 800))
-        assertEquals(800f, displaySmallestWidthDp(36, 1600, 2560, 2f, windowSmallestWidthDp = 800))
+        assertEquals(800f, displaySmallestWidthDp(2560, 1600, 2f, windowSmallestWidthDp = 800))
+        assertEquals(800f, displaySmallestWidthDp(1600, 2560, 2f, windowSmallestWidthDp = 800))
         // Телефон elt_test: 1440x3120 px при 560dpi → 411dp.
-        assertEquals(1440 / 3.5f, displaySmallestWidthDp(34, 1440, 3120, 3.5f, windowSmallestWidthDp = 411))
+        assertEquals(1440 / 3.5f, displaySmallestWidthDp(1440, 3120, 3.5f, windowSmallestWidthDp = 411))
     }
 
     @Test
     fun splitScreenOnATabletStillRotatesFreely() {
         // Окно в разделённом экране узкое (400dp), дисплей — 800dp.
-        val sw = displaySmallestWidthDp(34, 1600, 2560, 2f, windowSmallestWidthDp = 400)
+        val sw = displaySmallestWidthDp(1600, 2560, 2f, windowSmallestWidthDp = 400)
         assertEquals(800f, sw)
         assertEquals(ActivityInfo.SCREEN_ORIENTATION_FULL_USER, orientationForDisplay(sw))
     }
@@ -40,23 +40,16 @@ class OrientationPolicyTest {
     @Test
     fun densityOverrideMovesAPhonePanelAcrossTheThreshold() {
         // `wm density 320` на elt_test: 1440 px / 2.0 = 720dp.
-        val wide = displaySmallestWidthDp(34, 1440, 3120, 2f, windowSmallestWidthDp = 720)
+        val wide = displaySmallestWidthDp(1440, 3120, 2f, windowSmallestWidthDp = 720)
         assertEquals(ActivityInfo.SCREEN_ORIENTATION_FULL_USER, orientationForDisplay(wide))
-        val normal = displaySmallestWidthDp(34, 1440, 3120, 3.5f, windowSmallestWidthDp = 411)
+        val normal = displaySmallestWidthDp(1440, 3120, 3.5f, windowSmallestWidthDp = 411)
         assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, orientationForDisplay(normal))
     }
 
     @Test
-    fun belowApi30UsesTheConfigurationValue() {
-        assertEquals(600f, displaySmallestWidthDp(29, 0, 0, 2f, windowSmallestWidthDp = 600))
-        assertEquals(411f, displaySmallestWidthDp(24, 0, 0, 3.5f, windowSmallestWidthDp = 411))
-        // Границы ниже API 30 не читаются, даже если их передали.
-        assertEquals(411f, displaySmallestWidthDp(29, 1600, 2560, 2f, windowSmallestWidthDp = 411))
-    }
-
-    @Test
-    fun unusableBoundsFallBackToTheConfigurationValue() {
-        assertEquals(800f, displaySmallestWidthDp(34, 0, 0, 2f, windowSmallestWidthDp = 800))
-        assertEquals(411f, displaySmallestWidthDp(34, 1440, 3120, 0f, windowSmallestWidthDp = 411))
+    fun unusableSizeFallsBackToTheConfigurationValue() {
+        assertEquals(800f, displaySmallestWidthDp(0, 0, 2f, windowSmallestWidthDp = 800))
+        assertEquals(411f, displaySmallestWidthDp(1440, 0, 3.5f, windowSmallestWidthDp = 411))
+        assertEquals(411f, displaySmallestWidthDp(1440, 3120, 0f, windowSmallestWidthDp = 411))
     }
 }
