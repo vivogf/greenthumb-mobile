@@ -105,6 +105,15 @@ lockf -k -t 1800 /tmp/gt-gradle.lock bash maestro/render-smoke.sh run
   `lockf -k -t 1800 /tmp/gt-gradle.lock maestro test --udid emulator-5554 --no-ansi <flow>`.
   Maestro 2.12.1 rejects absolute `takeScreenshot` paths: use relative names and
   `--test-output-dir <dir>`.
+- `water-single-scroll.yaml` (VAL-CROSS-017) is keyless and needs the app in English. Run it from
+  the `kmp` directory with the dashboard open, one view mode and the filter `All`, and scroll so that
+  `FIRST` is the top plant or partly off the top. Pass the names with
+  `-e FIRST=<name> -e TARGET=<name> -e NEXT=<name>`: `FIRST` is the first visible plant before the tap,
+  `TARGET` is the plant whose water button is tapped, `NEXT` is the plant that must be first after the
+  tap (for a tap on another row, use the `FIRST` name again). Command, under the lock:
+  `lockf -k -t 1800 /tmp/gt-gradle.lock maestro test --udid emulator-5554 --no-ansi
+  --test-output-dir <dir> -e FIRST=… -e TARGET=… -e NEXT=… maestro/water-single-scroll.yaml`.
+  `render-smoke.sh` passes only `STEP`, so it cannot run this flow with these variables.
 
 ## 5. Read data
 

@@ -398,9 +398,12 @@ class DashboardWaterScrollTest {
     @Test
     fun needs_water_filter_still_removes_the_watered_row_without_jumping() = needsWaterRemovesFirst(LayoutMode.List)
 
-    // Без сдвига кнопка первой карточки касается нижнего края окна, и фокус при нажатии доскроллит список на 2 px.
+    // Сдвиг списка на 24 px перед тапом: удаление первой карточки проверяем в смещённом положении.
     @Test
     fun needs_water_filter_still_removes_the_watered_card_without_jumping() = needsWaterRemovesFirst(LayoutMode.Card, scrollPx = 24f)
+
+    @Test
+    fun needs_water_filter_still_removes_the_watered_grid_cell_without_jumping() = needsWaterRemovesFirst(LayoutMode.Grid)
 
     @Test
     fun a_second_tap_while_the_first_patch_waits_keeps_both_reorders_in_place() {
