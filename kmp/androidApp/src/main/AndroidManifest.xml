@@ -80,11 +80,16 @@
              adjustResize: клавиатура сжимает окно, а не сдвигает его — иначе
              скролл деталки не знает о клавиатуре, и кнопка «Add note» с
              сообщением «нужна сеть» остаются под ней.
-             screenOrientation portrait: 0.8.0 ships phone-portrait only (the
-             layouts are not built for landscape). Android 16 ignores this on
-             sw600dp+ screens for apps targeting 36; the property below opts
-             this activity out for now. The opt-out stops working once
-             targetSdk is 37 — landscape/tablet layouts are needed by then. -->
+             screenOrientation portrait: phones stay portrait, tablets and
+             unfolded foldables rotate freely. The manifest value makes a
+             phone held sideways start in portrait at once (a runtime-only
+             lock would start in landscape, then rotate and recreate).
+             MainActivity.onCreate then sets the request from the display
+             (OrientationPolicy.kt): narrow side 600dp or more gets
+             FULL_USER, anything smaller PORTRAIT. Android 16+ ignores both
+             values on sw600dp+ displays for apps targeting 36 and rotates
+             freely by its own rule, so Android 15 and older tablets rotate
+             by our code and newer ones by the system. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -93,9 +98,6 @@
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.GreenThumb"
             android:configChanges="uiMode">
-            <property
-                android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
-                android:value="true" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

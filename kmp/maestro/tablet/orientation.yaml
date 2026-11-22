@@ -1,0 +1,100 @@
+# Orientation checks (VAL-TAB-001, 002, 004). Keyless: the app is signed in, in English, and the account has a
+# plant named ${PLANT} that is due (so «Water Plant» shows on its detail screen).
+# Run through tablet/orientation-check.sh: it rotates the device with adb between stages, because Maestro
+# orientation names mean rotation, not shape (on the landscape-natural tablet PORTRAIT gives landscape).
+#   dashboard | detail | addplant | profile | camera   restart the app and open that screen
+#   check-<screen>                                     the same screen is still shown (after a rotation)
+#   landscape / portrait                               Maestro setOrientation (the phone checks use it)
+appId: com.greenthumbplantcare.debug
+name: GreenThumb orientation
+---
+- runFlow:
+    when:
+      true: ${['dashboard', 'detail', 'addplant', 'profile', 'camera'].indexOf(STEP) >= 0}
+    commands:
+      - launchApp:
+          stopApp: true
+      - extendedWaitUntil:
+          visible: "My Plants"
+          timeout: 40000
+
+- runFlow:
+    when:
+      true: ${STEP == 'detail'}
+    commands:
+      - tapOn: "Open plant card ${PLANT}"
+- runFlow:
+    when:
+      true: ${STEP == 'detail' || STEP == 'check-detail'}
+    commands:
+      # The photo header is the landmark: on a 1280dp landscape window it fills the whole window, so the name
+      # and «Water Plant» are below the fold there and the header buttons are clipped.
+      - extendedWaitUntil:
+          visible: "Plant photo"
+          timeout: 20000
+
+- runFlow:
+    when:
+      true: ${STEP == 'addplant'}
+    commands:
+      - tapOn: "Add Plant|Add a new plant"
+- runFlow:
+    when:
+      true: ${STEP == 'addplant' || STEP == 'check-addplant'}
+    commands:
+      - extendedWaitUntil:
+          visible: "Add New Plant"
+          timeout: 20000
+
+- runFlow:
+    when:
+      true: ${STEP == 'profile'}
+    commands:
+      - tapOn: "Profile"
+- runFlow:
+    when:
+      true: ${STEP == 'profile' || STEP == 'check-profile'}
+    commands:
+      - extendedWaitUntil:
+          visible: "My Profile"
+          timeout: 20000
+
+- runFlow:
+    when:
+      true: ${STEP == 'camera'}
+    commands:
+      - tapOn: "Smart camera"
+      - runFlow:
+          when:
+            visible: "While using the app"
+          commands:
+            - tapOn: "While using the app"
+- runFlow:
+    when:
+      true: ${STEP == 'camera' || STEP == 'check-camera'}
+    commands:
+      - extendedWaitUntil:
+          visible: "Photograph the plant"
+          timeout: 20000
+      - assertVisible: "Close the camera"
+
+- runFlow:
+    when:
+      true: ${STEP == 'check-dashboard'}
+    commands:
+      - extendedWaitUntil:
+          visible: "My Plants"
+          timeout: 20000
+
+- runFlow:
+    when:
+      true: ${STEP == 'landscape'}
+    commands:
+      - setOrientation: LANDSCAPE_LEFT
+      - waitForAnimationToEnd
+- runFlow:
+    when:
+      true: ${STEP == 'portrait'}
+    commands:
+      - setOrientation: PORTRAIT
+      - waitForAnimationToEnd

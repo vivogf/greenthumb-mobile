@@ -37,6 +37,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // До первого кадра: телефон остаётся в портрете манифеста, планшет получает свободный поворот.
+        applyOrientationPolicy()
         // Activity для activity-result'ов пикера фото (Stage 8 п.1): registry
         // живёт на Activity, Application-контекста недостаточно. Пишется до
         // setContent — pickImage вызывается уже из первого кадра экранов.
