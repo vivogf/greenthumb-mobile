@@ -442,6 +442,7 @@ class DashboardWaterScrollTest {
 
     @Test
     fun grid_at_the_list_end_watering_an_upper_cell_keeps_the_view_still() = listEndStaysStill(LayoutMode.Grid, tapLast = false)
+
     @Test
     fun watering_the_second_grid_cell_leaves_the_first_cell_still() {
         val server = Server()
@@ -695,7 +696,8 @@ class DashboardWaterScrollTest {
             assertTrue(button.positionInRoot.y >= window.top && button.positionInRoot.y + button.size.height <= window.bottom, "button inside the window")
             val before = top.positionInRoot
             val bottom = bottomEdge()
-            assertTrue(onNode(card(last)).fetchSemanticsNode().boundsInRoot.height > 0f, "the last plant is in view: the list is at its end")
+            val lastCard = onNode(card(last)).fetchSemanticsNode()
+            assertTrue(lastCard.positionInRoot.y + lastCard.size.height <= window.bottom, "the whole last plant is in view: the list is at its end")
 
             tapWater(target)
             waitForIdle()
@@ -723,20 +725,22 @@ class DashboardWaterScrollTest {
 
     private fun plantIndex(card: SemanticsNode): Int =
         card.config[SemanticsProperties.ContentDescription].single().substringAfterLast(' ').toInt()
+
     /** Последнее из [dueCount] растений к поливу после полива уходит в конец списка, за все здоровые. */
     private fun lastDueServer(dueCount: Int = 7, reject: Boolean = false) =
         Server(dueCount = dueCount, replyFrequency = 60, reject = reject).apply {
-        plants = plants.map {
-            if (it.id == "p${dueCount - 1}") it.copy(
-                lastWateredDate = today.minus(60, DateTimeUnit.DAY).toString(),
-                waterFrequencyDays = 60,
-            ) else it
+            plants = plants.map {
+                if (it.id == "p${dueCount - 1}") it.copy(
+                    lastWateredDate = today.minus(60, DateTimeUnit.DAY).toString(),
+                    waterFrequencyDays = 60,
+                ) else it
+            }
         }
-    }
 
     /**
      * Поливаем последнее растение к поливу в первом видимом слоте. На его место встаёт здоровая карточка
      * без места под кнопку: верх слота не двигается ни после записи, ни после ответа сервера.
+     * Следующий ряд поднимается не больше, чем на убранное место кнопки.
      */
     private fun lastDueCardHandsItsSlotOver(scrollPx: Float) {
         val server = lastDueServer()
@@ -748,9 +752,14 @@ class DashboardWaterScrollTest {
             val due = firstSlot(6)
             val before = due.positionInRoot
             val dueHeight = due.size.height
+            // Второй ряд до полива — Fern 07, после полива на его месте Fern 08.
+            val nextRow = onNode(card(7)).fetchSemanticsNode().positionInRoot.y
             tapWater(6)
             assertSlot(7, before.x, before.y, "optimistic write")
-            assertTrue(firstSlot(7).size.height < dueHeight, "healthy successor is shorter than the due card")
+            val buttonSpace = dueHeight - firstSlot(7).size.height
+            assertTrue(buttonSpace > 0, "healthy successor is shorter than the due card")
+            val movedUp = nextRow - onNode(card(8)).fetchSemanticsNode().positionInRoot.y
+            assertTrue(movedUp in 0f..buttonSpace + 1f, "next row moved up $movedUp px, button space $buttonSpace px")
 
             server.releaseReply.complete(Unit)
             waitUntil(timeoutMillis = TIMEOUT) { runBlocking { box.repo.pendingJournal() }.isEmpty() }
