@@ -72,7 +72,7 @@ class DashboardWaterScrollTest {
     private inner class Server(
         dueCount: Int = PLANT_COUNT,
         replyFrequency: Int = 7,
-        @Volatile var reject: Boolean = false,
+        val reject: Boolean = false,
     ) {
         // Даты и частоты разные, поэтому порядок не зависит от порядка строк в Room.
         @Volatile var plants = List(PLANT_COUNT) { index ->
@@ -330,6 +330,7 @@ class DashboardWaterScrollTest {
             assertTrue(onAllNodes(waterButton(2)).fetchSemanticsNodes().isEmpty(), "no action on healthy card")
             onNode(hasClickAction() and hasText("Healthy")).performTouchInput { click(center) }
             waitForIdle()
+            assertTrue(onAllNodes(card(0)).fetchSemanticsNodes().isEmpty(), "the Healthy filter hides due plants")
             assertEquals(firstSlot(2).size.height, inAll, "healthy card height in All")
             assertTrue(inAll < dueHeight, "healthy card $inAll is shorter than due card $dueHeight")
         }
@@ -343,7 +344,7 @@ class DashboardWaterScrollTest {
 
     @Test
     fun card_refusal_returns_the_plant_to_the_top_slot_without_scrolling() {
-        val server = lastDueServer(dueCount = 1).apply { reject = true }
+        val server = lastDueServer(dueCount = 1, reject = true)
         withDashboard(LayoutMode.Card, server) {
             val before = firstSlot(0).positionInRoot
             val dueHeight = firstSlot(0).size.height
@@ -377,7 +378,7 @@ class DashboardWaterScrollTest {
             // Skiko может доскроллить обрезанную кнопку при фокусе ещё до полива.
             mainClock.advanceTimeBy(Motion.WaterPressLeadMs.toLong() / 2)
             val buttonSpace = firstSlot(6).size.height - onNode(card(7)).fetchSemanticsNode().size.height
-            assertTrue(buttonSpace > 0, "healthy card is shorter than the due card by the button space")
+            assertTrue(buttonSpace > 30, "the 30 px sliver is less than the button space, so the successor leaves the window")
             val before = onNode(card(7)).fetchSemanticsNode().positionInRoot.y
             assertTrue(server.patches.isEmpty())
             mainClock.autoAdvance = true
@@ -394,6 +395,39 @@ class DashboardWaterScrollTest {
             val replied = onNode(card(8)).fetchSemanticsNode().positionInRoot.y
             assertTrue(abs(replied - after) <= 1f, "server reply moved the view by ${replied - after} px")
             assertEquals(listOf("p6"), server.patches, "one PATCH for one tap")
+        }
+    }
+
+    /**
+     * Список докручен до конца. Политая карточка теряет место кнопки, список становится короче, и окно
+     * прижимается к новому концу: строки опускаются не больше, чем на убранное место кнопки, и ответ
+     * сервера их больше не двигает. Без запаса высоты этот сдвиг не убрать.
+     */
+    @Test
+    fun at_the_list_end_a_watered_card_shifts_the_view_by_no_more_than_the_button_space() {
+        val server = Server()
+        withDashboard(LayoutMode.Card, server) { box ->
+            val last = PLANT_COUNT - 1
+            val list = onNodeWithTag("dashboard_plants")
+            list.performScrollToIndex(last)
+            list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 5_000f) }
+            waitForIdle()
+            val dueHeight = onNode(card(last)).fetchSemanticsNode().size.height
+            val before = onNode(card(last - 1)).fetchSemanticsNode().positionInRoot.y
+            onNode(waterButton(last)).performTouchInput { click(center) }
+            waitUntilDoesNotExist(waterButton(last), TIMEOUT)
+            waitForIdle()
+            val buttonSpace = dueHeight - onNode(card(last)).fetchSemanticsNode().size.height
+            assertTrue(buttonSpace > 0, "watered card lost its button space")
+            val after = onNode(card(last - 1)).fetchSemanticsNode().positionInRoot.y
+            assertTrue(after - before in -1f..buttonSpace + 1f, "moved ${after - before} px, button space $buttonSpace px")
+
+            server.releaseReply.complete(Unit)
+            waitUntil(timeoutMillis = TIMEOUT) { runBlocking { box.repo.pendingJournal() }.isEmpty() }
+            waitForIdle()
+            val replied = onNode(card(last - 1)).fetchSemanticsNode().positionInRoot.y
+            assertTrue(abs(replied - after) <= 1f, "server reply moved the view by ${replied - after} px")
+            assertEquals(listOf("p$last"), server.patches, "one PATCH for one tap")
         }
     }
 
@@ -627,7 +661,8 @@ class DashboardWaterScrollTest {
             .minOf { it.positionInRoot.y }
 
     /** Последнее из [dueCount] растений к поливу после полива уходит в конец списка, за все здоровые. */
-    private fun lastDueServer(dueCount: Int = 7) = Server(dueCount = dueCount, replyFrequency = 60).apply {
+    private fun lastDueServer(dueCount: Int = 7, reject: Boolean = false) =
+        Server(dueCount = dueCount, replyFrequency = 60, reject = reject).apply {
         plants = plants.map {
             if (it.id == "p${dueCount - 1}") it.copy(
                 lastWateredDate = today.minus(60, DateTimeUnit.DAY).toString(),
