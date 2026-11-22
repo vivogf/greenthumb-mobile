@@ -34,14 +34,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
@@ -77,8 +73,6 @@ internal data class WaterParticleSpec(
 private const val WaterDropBackDp: Float = 12f
 
 internal const val WaterParticleShades: Int = 3
-
-private val WaterLabelIconSize = Spacing.md + Spacing.xxs
 
 /** Серия сердец полива: 14–18 штук (в RN было 8–12). Внутренняя — для jvmTest инвариантов. */
 internal fun generateWaterParticles(random: Random): List<WaterParticleSpec> {
@@ -181,7 +175,7 @@ public fun GtWaterButton(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.xs, Alignment.CenterHorizontally),
             ) {
-                WaterStateIcon(watered = watered, size = WaterLabelIconSize)
+                WaterStateIcon(watered = watered, size = Spacing.md + Spacing.xxs)
                 val text = if (watered) successLabel ?: label else label
                 if (text != null) {
                     Text(
@@ -196,25 +190,6 @@ public fun GtWaterButton(
         if (celebrating) {
             GtWaterParticles(modifier = Modifier.matchParentSize())
         }
-    }
-}
-
-/** Высота полноразмерной кнопки с учётом языка и масштаба шрифта, даже если кнопки нет. */
-@Composable
-internal fun GtWaterButtonSlot(label: String, successLabel: String, content: @Composable () -> Unit) {
-    val style = MaterialTheme.typography.labelLarge
-    val measurer = rememberTextMeasurer()
-    Layout(content = content, modifier = Modifier.fillMaxWidth()) { children, constraints ->
-        val icon = WaterLabelIconSize.roundToPx()
-        val textWidth = (constraints.maxWidth - icon - Spacing.xs.roundToPx()).coerceAtLeast(0)
-        val textConstraints = Constraints(maxWidth = textWidth)
-        val normal = measurer.measure(label, style, constraints = textConstraints).size.height
-        val success = measurer.measure(successLabel, style, constraints = textConstraints).size.height
-        val height = constraints.constrainHeight(
-            maxOf(Sizes.touch.roundToPx(), maxOf(icon, normal, success) + 2 * Spacing.sm.roundToPx()),
-        )
-        val button = children.singleOrNull()?.measure(constraints.copy(minHeight = height))
-        layout(constraints.maxWidth, button?.height ?: height) { button?.placeRelative(0, 0) }
     }
 }
 

@@ -128,7 +128,6 @@ import site.xmpp.greenthumb.ui.components.GtSkeleton
 import site.xmpp.greenthumb.ui.components.GtSkeletonMode
 import site.xmpp.greenthumb.ui.components.GtTextField
 import site.xmpp.greenthumb.ui.components.GtWaterButton
-import site.xmpp.greenthumb.ui.components.GtWaterButtonSlot
 import site.xmpp.greenthumb.ui.components.GtWaterDropMark
 import site.xmpp.greenthumb.ui.components.PrimaryButton
 import site.xmpp.greenthumb.ui.components.borderHairline
@@ -1307,7 +1306,6 @@ private fun PlantsList(
                         statusBg = pill.bg,
                         isWatering = plant.id in wateringIds,
                         unsaved = plant.id in unsavedIds,
-                        reserveWaterAction = wateringOrder != null,
                         bulk = if (inBulk) bulk else null,
                         onOpenPlant = onOpenPlant,
                         onWater = onWater,
@@ -1578,7 +1576,6 @@ private fun PlantCard(
     statusBg: Color,
     isWatering: Boolean,
     unsaved: Boolean,
-    reserveWaterAction: Boolean,
     bulk: WaterAllRun?,
     onOpenPlant: (String) -> Unit,
     onWater: (String) -> Unit,
@@ -1682,23 +1679,15 @@ private fun PlantCard(
                 )
             } else {
                 val status = wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season, plant.snoozedUntil)
-                if (reserveWaterAction || status != WateringStatus.Healthy) {
-                    val label = stringResource(Res.string.plant_water)
-                    val successLabel = stringResource(Res.string.plant_watered)
-                    val action: @Composable () -> Unit = {
-                        if (status != WateringStatus.Healthy) {
-                            GtWaterButton(
-                                onWater = { onWater(plant.id) },
-                                leadScope = leadScope,
-                                isWatering = isWatering,
-                                label = label,
-                                successLabel = successLabel,
-                                contentDescription = waterLabel,
-                            )
-                        }
-                    }
-                    // Иначе глубоко обрезанная карточка без кнопки выпадет из того же смещения.
-                    if (reserveWaterAction) GtWaterButtonSlot(label, successLabel, action) else action()
+                if (status != WateringStatus.Healthy) {
+                    GtWaterButton(
+                        onWater = { onWater(plant.id) },
+                        leadScope = leadScope,
+                        isWatering = isWatering,
+                        label = stringResource(Res.string.plant_water),
+                        successLabel = stringResource(Res.string.plant_watered),
+                        contentDescription = waterLabel,
+                    )
                 }
             }
         }
