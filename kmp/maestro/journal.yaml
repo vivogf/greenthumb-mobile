@@ -7,7 +7,8 @@
 #                   network-required message is on screen without scrolling, text kept
 #   add-note        online: open PLANT, save NOTE, it appears in the journal
 #   retry-note      no relaunch (continues offline-note): tap "Add note" again, note saved
-#   delete-note     open PLANT: NOTE survived reopen; the dialog names NOTE (0.8.3), Cancel keeps, Delete removes
+#   delete-note     open PLANT: NOTE survived reopen; the dialog names NOTE (0.8.3), Cancel keeps, Delete removes.
+#                   NOTE is picked by its text, so the plant may hold other notes (use a NOTE no other note contains)
 #   delete-care     open PLANT (en or ru UI): the trash of the Fertilized entry opens a dialog that names it
 #                   («Fertilized · <row date>») with the "card date goes back" text; Cancel keeps the entry
 #   cancel-note     open PLANT (en or ru UI): the note's trash opens a dialog that names NOTE; Cancel keeps it
@@ -153,7 +154,13 @@ name: GreenThumb journal (${STEP})
           element: ${NOTE}
           direction: DOWN
       - takeScreenshot: ${SHOT}-reopened
-      - tapOn: "Delete note"
+      # The plant can hold other notes: the trash is the one in NOTE's row (row > text column > NOTE).
+      - tapOn:
+          text: "Delete note"
+          childOf:
+            containsChild:
+              containsChild:
+                text: ${NOTE}
       - assertVisible: "Delete this note?"
       # 0.8.3: the dialog names the note between its title and its message (a short NOTE is shown whole).
       - assertVisible:
@@ -164,13 +171,17 @@ name: GreenThumb journal (${STEP})
       - tapOn: "Cancel"
       - assertNotVisible: "Delete this note?"
       - assertVisible: ${NOTE}
-      - tapOn: "Delete note"
+      - tapOn:
+          text: "Delete note"
+          childOf:
+            containsChild:
+              containsChild:
+                text: ${NOTE}
       - assertVisible: "Delete this note?"
       - tapOn: "Delete"
       - extendedWaitUntil:
           notVisible: ${NOTE}
           timeout: 10000
-      - assertNotVisible: "Delete note"
       - takeScreenshot: ${SHOT}-deleted
 
 - runFlow:

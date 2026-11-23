@@ -6,7 +6,8 @@
   wide-layout-measure.py grid <xml>              plant cells are 140 dp or wider and narrower than 280 dp
   wide-layout-measure.py card <xml>              plant cards are at most 420 dp wide and fit the window height
   wide-layout-measure.py detail <xml>            photo header at most 40% of the window; name and water button shown
-  wide-layout-measure.py keyboard <xml> <ime top px> <text> <save regex>   both are above the keyboard
+  wide-layout-measure.py keyboard <xml> <ime top px> <text> <save regex> [count]   both are above the keyboard;
+                                                 with count, exactly that many save controls are whole above it
   wide-layout-measure.py kept <xml> <text>       the typed text is on screen
 Prints PASS/FAIL lines; exit 1 when a line fails.
 """
@@ -28,9 +29,14 @@ def report(ok, text):
     print(("PASS " if ok else "FAIL ") + text)
 
 
+PARENT = {}
+
+
 def nodes(path):
     out = []
-    for node in ET.parse(path).getroot().iter("node"):
+    root = ET.parse(path).getroot()
+    PARENT.update({child: parent for parent in root.iter() for child in parent})
+    for node in root.iter("node"):
         match = BOUNDS.match(node.get("bounds", ""))
         if not match:
             continue
@@ -42,6 +48,15 @@ def nodes(path):
 
 def label(node):
     return node.get("text") or node.get("content-desc") or ""
+
+
+def clickable_box(node):
+    while node is not None and node.tag == "node":
+        match = BOUNDS.match(node.get("bounds", ""))
+        if node.get("clickable") == "true" and match:
+            return tuple(map(int, match.groups()))
+        node = PARENT.get(node)
+    return None
 
 
 def dp(px):
@@ -108,6 +123,16 @@ def main():
             shown = [n for n in buttons if n[4] <= ime_top and n[4] - n[2] >= 18 * PX_PER_DP and "true" in (n[0].get("clickable"), n[0].get("enabled"))]
             whole = [n for n in shown if n[4] < ime_top]
             report(len(whole) > 0, f"save button above the keyboard: {[(label(n[0]), dp(n[2]), dp(n[4])) for n in buttons]}")
+            if len(sys.argv) > 6:
+                # A label keeps bounds while its button is cut by the keyboard, so the button itself is measured:
+                # the nearest clickable node around the label, at full touch height and ending above the keyboard.
+                expected = int(sys.argv[6])
+                boxes = [clickable_box(n[0]) for n in buttons]
+                whole_boxes = [b for b in boxes if b and b[3] <= ime_top and b[3] - b[1] >= 48 * PX_PER_DP]
+                report(
+                    len(boxes) == expected and len(whole_boxes) == expected,
+                    f"all {expected} save controls whole above the keyboard: {[(dp(b[1]), dp(b[3])) if b else None for b in boxes]}",
+                )
     elif kind == "kept":
         text = sys.argv[3]
         # Only a text field counts: a plant name on the page can hold the same letters.

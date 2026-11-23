@@ -5,7 +5,7 @@
 #   maestro test --udid emulator-5554 --no-ansi --test-output-dir . -e STEP=<stage> [-e "PLANT=<name>"] phone-layout.yaml
 #
 #   login      signed-out app (clears the app data): login choice and the key entry screen
-#   dashboard  list, card and grid view (ends in list view)
+#   dashboard  list, card (also with the Healthy filter) and grid view (ends in list view)
 #   detail     PLANT's detail: top, timeline, photo viewer
 #   addplant   Add Plant collapsed and with «More options» open
 #   profile    Profile top and bottom
@@ -65,6 +65,12 @@ name: GreenThumb phone layout (${STEP})
       - tapOn: "Card view"
       - waitForAnimationToEnd
       - takeScreenshot: phone-dashboard-card
+      # Healthy cards only: the first card of «All» can be a due one, which fills the screen with its Water button.
+      - tapOn: "Healthy"
+      - waitForAnimationToEnd
+      - takeScreenshot: phone-dashboard-card-healthy
+      - tapOn: "All"
+      - waitForAnimationToEnd
       - tapOn: "Grid view"
       - waitForAnimationToEnd
       - takeScreenshot: phone-dashboard-grid

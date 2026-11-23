@@ -25,7 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
@@ -41,7 +40,6 @@ import site.xmpp.greenthumb.ui.components.GtInputField
 import site.xmpp.greenthumb.ui.components.GtModal
 import site.xmpp.greenthumb.ui.components.GtPencilMark
 import site.xmpp.greenthumb.ui.components.PrimaryButton
-import site.xmpp.greenthumb.ui.components.keepAboveKeyboard
 import site.xmpp.greenthumb.ui.res.Res
 import site.xmpp.greenthumb.ui.res.plantDetails_cancel
 import site.xmpp.greenthumb.ui.res.plantDetails_nameLabel
@@ -131,13 +129,14 @@ internal fun PlantNamePlaceSheet(
             }
         }
 
-        var nameFocused by remember { mutableStateOf(false) }
-        var customFocused by remember { mutableStateOf(false) }
+        // Takes what the header and the button leave: in a short window (landscape with the keyboard open) only
+        // the fields scroll, and the button under them is never cut by the window edge.
         Column(
             modifier = Modifier
+                .weight(1f, fill = false)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(Spacing.lg),
+                .padding(start = Spacing.lg, end = Spacing.lg, top = Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.lg),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -153,9 +152,7 @@ internal fun PlantNamePlaceSheet(
                         nameText = next.name
                         onFormChange(next)
                     },
-                    modifier = Modifier
-                        .onFocusChanged { nameFocused = it.hasFocus }
-                        .testTag(NamePlaceTags.NAME),
+                    modifier = Modifier.testTag(NamePlaceTags.NAME),
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Sentences,
                         imeAction = ImeAction.Done,
@@ -168,20 +165,18 @@ internal fun PlantNamePlaceSheet(
                 form = form,
                 onFormChange = onFormChange,
                 onDone = { modalFocus.clearFocus() },
-                onCustomFocusChanged = { customFocused = it },
-            )
-
-            PrimaryButton(
-                text = saveText,
-                onClick = save,
-                enabled = form.isValid,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = Sizes.sheetRow)
-                    .keepAboveKeyboard(nameFocused || (customFocused && form.custom))
-                    .testTag(NamePlaceTags.SAVE),
             )
         }
+        PrimaryButton(
+            text = saveText,
+            onClick = save,
+            enabled = form.isValid,
+            modifier = Modifier
+                .padding(Spacing.lg)
+                .fillMaxWidth()
+                .heightIn(min = Sizes.sheetRow)
+                .testTag(NamePlaceTags.SAVE),
+        )
     }
 }
 
@@ -191,7 +186,6 @@ private fun PlaceChooser(
     form: NamePlaceForm,
     onFormChange: (NamePlaceForm) -> Unit,
     onDone: () -> Unit,
-    onCustomFocusChanged: (Boolean) -> Unit,
 ) {
     // Set only by a tap on «Своё…», so a sheet that opens with a custom place does not pop the keyboard.
     var focusCustom by remember { mutableStateOf(false) }
@@ -247,7 +241,6 @@ private fun PlaceChooser(
                 modifier = Modifier
                     .padding(top = Spacing.xs)
                     .focusRequester(customRequester)
-                    .onFocusChanged { onCustomFocusChanged(it.hasFocus) }
                     .testTag(NamePlaceTags.CUSTOM_FIELD),
                 placeholder = stringResource(Res.string.plantDetails_placeCustomHint),
                 keyboardOptions = KeyboardOptions(

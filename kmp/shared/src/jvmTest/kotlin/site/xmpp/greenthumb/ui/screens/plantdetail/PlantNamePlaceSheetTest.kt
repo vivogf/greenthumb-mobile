@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
@@ -211,6 +212,39 @@ class PlantNamePlaceSheetTest {
             val fields = Json.parseToJsonElement(patches.single()).jsonObject
             assertEquals("Changed name", (fields["name"] as JsonPrimitive).content)
             assertEquals("Bedroom", (fields["location"] as JsonPrimitive).content)
+        }
+    }
+
+    /**
+     * Tablet landscape with the keyboard open leaves about 430dp for the whole sheet, less than the form needs.
+     * The bottom «Save» stays whole at any scroll position; only the fields scroll.
+     */
+    @Test
+    fun bottom_save_stays_whole_in_a_window_shorter_than_the_form() {
+        val repo = openRepo()
+        runDesktopComposeUiTest(width = 800, height = 400) {
+            showPlant(repo)
+            openSheet()
+            waitForIdle()
+            fun assertWhole(tag: String, what: String) {
+                val node = onAllNodes(hasTestTag(tag), useUnmergedTree = true)[0].fetchSemanticsNode()
+                val scrim = onAllNodes(hasTestTag(GT_MODAL_SCRIM_TAG), useUnmergedTree = true)[0].fetchSemanticsNode()
+                assertTrue(node.size.height > 0, "$what is laid out")
+                assertEquals(node.size.height.toFloat(), node.boundsInRoot.height, 0.5f, "$what is not cut: ${node.boundsInRoot}")
+                assertTrue(node.boundsInRoot.bottom <= scrim.boundsInRoot.bottom, "$what ends inside the window: ${node.boundsInRoot}")
+            }
+            assertWhole(NamePlaceTags.SAVE, "Save with the form at its top")
+            assertWhole(NamePlaceTags.NAME, "the name field")
+            // The form is taller than what is left for it: the last chip is reached by scrolling.
+            val chip = onAllNodes(hasTestTag(NamePlaceTags.CUSTOM_CHIP), useUnmergedTree = true)[0]
+            val before = chip.fetchSemanticsNode()
+            assertTrue(before.boundsInRoot.height < before.size.height, "the window is short enough to cut the form: ${before.boundsInRoot}")
+            chip.performScrollTo()
+            waitForIdle()
+            assertWhole(NamePlaceTags.CUSTOM_CHIP, "the last chip after scrolling")
+            assertWhole(NamePlaceTags.SAVE, "Save with the form scrolled")
+            click(hasTestTag(NamePlaceTags.SAVE))
+            waitUnmerged(hasTestTag(NamePlaceTags.TITLE), present = false)
         }
     }
 

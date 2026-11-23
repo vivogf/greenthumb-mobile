@@ -7,8 +7,9 @@
 # pages       every signed-in screen in landscape and portrait: screenshot, `uiautomator dump`, measured bounds
 #             (readable column, grid cells, cards, detail header). GT_LANG=ru switches the app language first
 #             and back to English at the end.
-# keyboard    landscape, keyboard open: the typed text and its save button are above the keyboard; the text is
-#             still there after a rotation to portrait with the keyboard open.
+# keyboard    landscape, keyboard open: the typed text and its save button are above the keyboard (both save
+#             controls of the name and place sheet, each at full height); the text is still there after a
+#             rotation to portrait with the keyboard open.
 # signed-out  CLEARS THE APP DATA. Login choice, create and key entry in both rotations, and the key field's
 #             keyboard check. Sign in again afterwards (tablet/two-pane-signin.yaml).
 #
@@ -116,14 +117,14 @@ pages() {
     if [ "$LANG_TAG" = ru ]; then rotate 0; flow lang-en "$PLANT"; fi
 }
 
-keyboard_case() { # keyboard_case <stage> <plant> <text> <save regex or ''>
+keyboard_case() { # keyboard_case <stage> <plant> <text> <save regex or ''> [number of save controls, all whole]
     local stage="$1" text="$3" top
     rotate 0
     flow "$stage" "$2" "$text" || return
     top="$(ime_top)"
     snapshot "$LANG_TAG-keyboard-$stage"
     if [ -z "$top" ]; then fail "$stage: the keyboard is not shown"; return; fi
-    measure keyboard "$LANG_TAG-keyboard-$stage" "$top" "$text" "$4"
+    measure keyboard "$LANG_TAG-keyboard-$stage" "$top" "$text" "$4" ${5:+"$5"}
     rotate 1
     snapshot "$LANG_TAG-keyboard-$stage-rotated"
     # A taller window lays the page out again, so the field can be below the fold: scroll the page to it.
@@ -145,7 +146,8 @@ keyboard() {
     say "== keyboard, landscape =="
     keyboard_case search "$PLANT" "onst" ""
     keyboard_case detail-note "$PLANT" "Typednote" "Add note|Сохранить заметку"
-    keyboard_case nameplace "$PLANT" "Typedname" "Save|Сохранить"
+    # The sheet has two: the tick in its header and the button under the fields.
+    keyboard_case nameplace "$PLANT" "Typedname" "Save|Сохранить" 2
     keyboard_case addplant-name "$PLANT" "Typedplant" "Add|Добавить"
     keyboard_case addplant-notes "$PLANT" "Typednotes" "Add|Добавить"
 }

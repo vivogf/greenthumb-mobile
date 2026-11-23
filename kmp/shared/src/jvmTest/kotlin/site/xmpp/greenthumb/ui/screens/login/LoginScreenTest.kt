@@ -570,6 +570,76 @@ class LoginScreenTest {
         restoreLocale()
     }
 
+    /** The saved-key button signs in without the typed text; what was typed must not stay in the ViewModel. */
+    @Test
+    fun saved_key_sign_in_forgets_the_typed_key() = try {
+        rememberLocale()
+        val calls = java.util.concurrent.CopyOnWriteArrayList<RecordedCall>()
+        val session = vaultSession(calls, loginRecoveryResponder())
+        val vault = FakeVault(getResult = site.xmpp.greenthumb.core.platform.VaultGetResult.Found(VAULT_TEST_KEY))
+        val entry = object : androidx.lifecycle.ViewModelStoreOwner {
+            override val viewModelStore = androidx.lifecycle.ViewModelStore()
+        }
+        runDesktopComposeUiTest {
+            setContent {
+                AppEnvironment(customAppLocale = "en") {
+                    GreenThumbTheme(darkTheme = false) {
+                        androidx.compose.runtime.CompositionLocalProvider(
+                            site.xmpp.greenthumb.core.platform.LocalRecoveryKeyVault provides vault,
+                        ) {
+                            val state = session.state.collectAsState().value
+                            if (state !is site.xmpp.greenthumb.core.storage.SessionState.SignedIn) {
+                                LoginScreen(session = session, initialMode = LoginMode.Login, keyOwner = entry)
+                            }
+                        }
+                    }
+                }
+            }
+            waitUntilAtLeastOneExists(hasText("Welcome Back"), TIMEOUT)
+            onNode(hasSetTextAction()).performTextInput("typed-key-1234")
+            waitForIdle()
+            val draft = androidx.lifecycle.ViewModelProvider.create(entry.viewModelStore)[LoginKeyDraft::class]
+            kotlin.test.assertEquals("typed-key-1234", draft.text, "the typed text is in the draft before the sign-in")
+            onNodeWithText("Sign in with saved key").performClick()
+            waitUntil(timeoutMillis = TIMEOUT) { session.state.value is site.xmpp.greenthumb.core.storage.SessionState.SignedIn }
+            waitForIdle()
+            kotlin.test.assertEquals("", draft.text)
+            kotlin.test.assertEquals(1, calls.size)
+            kotlin.test.assertFalse(calls[0].body.contains("typed-key"), "only the saved key was sent")
+        }
+    } finally {
+        restoreLocale()
+    }
+
+    /** A saved key the server refuses leaves the user on the form: the text typed so far is still theirs. */
+    @Test
+    fun refused_saved_key_keeps_the_typed_key() = try {
+        rememberLocale()
+        val calls = java.util.concurrent.CopyOnWriteArrayList<RecordedCall>()
+        val session = vaultSession(calls, loginRecoveryResponder(acceptedKey = VAULT_TEST_NEW_KEY))
+        val vault = FakeVault(getResult = site.xmpp.greenthumb.core.platform.VaultGetResult.Found(VAULT_TEST_KEY))
+        runDesktopComposeUiTest {
+            setContent {
+                AppEnvironment(customAppLocale = "en") {
+                    GreenThumbTheme(darkTheme = false) {
+                        androidx.compose.runtime.CompositionLocalProvider(
+                            site.xmpp.greenthumb.core.platform.LocalRecoveryKeyVault provides vault,
+                        ) {
+                            LoginScreen(session = session, initialMode = LoginMode.Login)
+                        }
+                    }
+                }
+            }
+            waitUntilAtLeastOneExists(hasText("Welcome Back"), TIMEOUT)
+            onNode(hasSetTextAction()).performTextInput("typed-key-1234")
+            onNodeWithText("Sign in with saved key").performClick()
+            waitUntilAtLeastOneExists(hasText("This saved key is out of date. Enter your current recovery key manually."), TIMEOUT)
+            waitUntilAtLeastOneExists(hasSetTextAction() and hasText("typed-key-1234"), TIMEOUT)
+        }
+    } finally {
+        restoreLocale()
+    }
+
     @Test
     fun back_from_the_key_form_forgets_the_typed_key() = try {
         rememberLocale()
