@@ -14,15 +14,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.savedstate.read
@@ -35,6 +40,7 @@ import org.jetbrains.compose.resources.stringResource
 import site.xmpp.greenthumb.core.platform.AppLocalizedContent
 import site.xmpp.greenthumb.core.platform.Connectivity
 import site.xmpp.greenthumb.core.platform.PushTokens
+import site.xmpp.greenthumb.core.platform.SystemBackHandler
 import site.xmpp.greenthumb.core.platform.platformSupportsDataTransfer
 import site.xmpp.greenthumb.data.export.DataTransfer
 import site.xmpp.greenthumb.data.export.exportFileName
@@ -229,6 +235,15 @@ public fun GtAppNavGraph(
     val addPlantDrafts = remember { AddPlantDraftStore() }
     val graphScope = rememberCoroutineScope()
     var pickingImport by remember { mutableStateOf(false) }
+    // The plant open in the detail pane of the two-pane dashboard. Kept above the navigation host: it lives
+    // through tab switches, full-screen routes (cameras, Add Plant), rotation and process death.
+    var paneSelection by rememberSaveable(sessionUserId, stateSaver = PaneSelectionSaver) {
+        mutableStateOf<PaneSelection?>(null)
+    }
+    val selectedPlantId = paneSelection.plantFor(sessionUserId)
+    fun selectPlant(plantId: String?) {
+        paneSelection = if (plantId != null && sessionUserId != null) PaneSelection(sessionUserId, plantId) else null
+    }
     GtPageRoot {
         NavHost(
             navController = navController,
@@ -267,17 +282,51 @@ public fun GtAppNavGraph(
                 AppLocalizedContent {
                     TabShell(selected = GtTab.Plants, onSelect = { navController.navigateTab(it.route) }) {
                         if (sessionUserId != null && season != null) {
-                            DashboardScreen(
-                                userId = sessionUserId,
-                                session = session,
-                                onlineSession = onlineSession,
-                                connectivity = connectivity,
-                                opener = plants,
-                                settings = settings,
-                                onOpenPlant = { plantId -> navController.navigate("plant/$plantId") },
-                                onAddPlant = { navController.navigate(NavRoutes.ADD_PLANT) },
-                                season = season,
-                                onOpenSmartCamera = { navController.navigate("smartcam") },
+                            val widthClass = LocalGtWidthClass.current
+                            val twoPane = widthClass.twoPane
+                            val repo = remember(sessionUserId) { plants.open(sessionUserId) }
+                            val paneSelection = selectedPlantId.takeIf { twoPane }
+                            val listSelection = livePaneSelection(repo, paneSelection) { selectPlant(null) }
+                            // Declared before the detail: a handler inside the detail (an open editor) gets Back first.
+                            SystemBackHandler(enabled = paneSelection != null) { selectPlant(null) }
+                            var listCareSaves by remember { mutableIntStateOf(0) }
+                            DashboardPanes(
+                                widthClass = widthClass,
+                                selectedPlantId = paneSelection,
+                                list = {
+                                    DashboardScreen(
+                                        userId = sessionUserId,
+                                        session = session,
+                                        onlineSession = onlineSession,
+                                        connectivity = connectivity,
+                                        opener = plants,
+                                        settings = settings,
+                                        onOpenPlant = { plantId ->
+                                            if (twoPane) selectPlant(plantId) else navController.navigate("plant/$plantId")
+                                        },
+                                        onAddPlant = { navController.navigate(NavRoutes.ADD_PLANT) },
+                                        season = season,
+                                        onOpenSmartCamera = { navController.navigate("smartcam") },
+                                        selectedPlantId = listSelection,
+                                        onCareSaved = { listCareSaves++ },
+                                    )
+                                },
+                                detail = { plantId ->
+                                    PlantDetailScreen(
+                                        userId = sessionUserId,
+                                        plantId = plantId,
+                                        opener = plants,
+                                        onBack = { selectPlant(null) },
+                                        onDeleted = { selectPlant(null) },
+                                        deleteErrorState = deleteErrorState,
+                                        isOnline = connectivity.isOnline,
+                                        season = season,
+                                        onOpenDiagnosis = plantDiagnoser?.let { { navController.navigate("plant/$plantId/camera") } },
+                                        onCheckPhoto = plantDiagnoser?.let { { navController.navigate("plant/$plantId/camera/cover") } },
+                                        settings = settings,
+                                        careSavedElsewhere = listCareSaves,
+                                    )
+                                },
                             )
                         }
                     }
@@ -510,50 +559,60 @@ public fun GtAppNavGraph(
                 }
             }
         }
-    }
-    // Deep-link пуша (Stage 9 п.7): тап по FCM-пуши с `data.plant_id`
-    // (number|string — RN-контракт app/_layout.tsx:50-54; FCM кладёт data
-    // в launch-intent; тап по строке виджета — так же) открывает plant/{id}.
-    // Переход только при аккаунте (SignedIn или Offline): без сессии (ветки
-    // welcome/login) extra не читается и вход не обходится — id ждёт в
-    // держателе точки входа до входа.
-    // Пустой id — no-op (локальное тестовое уведомление extras не несёт).
-    // Порядок: переход → refresh → consume (consume меняет ключи эффекта —
-    // работа ДО него не должна ждать, работа ПОСЛЕ — не планироваться).
-    LaunchedEffect(pendingPlantId, sessionUserId) {
-        val plantId = pendingPlantId
-        if (plantId.isNullOrEmpty() || sessionUserId == null) return@LaunchedEffect
-        try {
-            navController.navigate("plant/$plantId")
-        } catch (malformed: IllegalArgumentException) {
-            // id вне формата маршрута (`/`, `?` — произвол FCM data) —
-            // не крашить: карточка не открывается, id потребляется.
-        }
-        // Холодный старт: кадр ушёл на карточку раньше первого sync дашборда —
-        // Room пуст, и данные карточке доставляет refresh (наблюдение экрана
-        // реактивно: Loading/NotFound → карточка, когда ответ ляжет в Room).
-        // Тёплый тап по уже кэшированному растению — без лишнего GET (тяжёлые
-        // photo_url в ответе; паритет RN — из кэша). Провал refresh — честный
-        // NotFound экрана (RN error-ветка), ошибку сюда не поднимаем.
-        val repo = plants.open(sessionUserId)
-        val cached = try {
-            repo.observePlants().first()
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (error: Throwable) {
-            null
-        }
-        if (cached == null || cached.none { it.id == plantId }) {
-            try {
-                repo.refresh()
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Throwable) {
-                // Тихо: карточка уже показывает NotFound; при возврате на
-                // дашборд его собственный sync повторит попытку.
+        PaneNormalisationEffect(navController, selectedPlantId, ::selectPlant)
+        // Deep-link пуша (Stage 9 п.7): тап по FCM-пуши с `data.plant_id`
+        // (number|string — RN-контракт app/_layout.tsx:50-54; FCM кладёт data
+        // в launch-intent; тап по строке виджета — так же) открывает растение:
+        // на телефоне экраном plant/{id}, в двух панелях — в панели деталей.
+        // Переход только при аккаунте (SignedIn или Offline): без сессии (ветки
+        // welcome/login) extra не читается и вход не обходится — id ждёт в
+        // держателе точки входа до входа.
+        // Пустой id — no-op (локальное тестовое уведомление extras не несёт).
+        val twoPane by rememberUpdatedState(LocalGtWidthClass.current.twoPane)
+        LaunchedEffect(pendingPlantId, sessionUserId) {
+            val plantId = pendingPlantId
+            if (plantId.isNullOrEmpty() || sessionUserId == null) return@LaunchedEffect
+            val top = navController.currentBackStackEntry
+            when (deepLinkTarget(twoPane, top?.destination?.route, top?.plantIdArgument(), plantId)) {
+                DeepLinkTarget.AlreadyOpen -> Unit
+                DeepLinkTarget.Pane -> selectPlant(plantId)
+                DeepLinkTarget.PaneAfterTabSwitch -> {
+                    selectPlant(plantId)
+                    navController.navigateTab(NavRoutes.TABS_DASHBOARD)
+                }
+                DeepLinkTarget.FullScreen -> navController.navigatePlant(plantId)
             }
+            // Холодный старт: кадр ушёл на карточку раньше первого sync дашборда —
+            // Room пуст, и данные карточке доставляет refresh (наблюдение экрана
+            // реактивно: Loading/NotFound → карточка, когда ответ ляжет в Room).
+            // Тёплый тап по уже кэшированному растению — без лишнего GET (тяжёлые
+            // photo_url в ответе; паритет RN — из кэша). Провал refresh — честный
+            // NotFound экрана (RN error-ветка), ошибку сюда не поднимаем.
+            // The refresh runs in the graph scope: consuming the id below restarts this effect.
+            graphScope.launch {
+                val repo = plants.open(sessionUserId)
+                val cached = try {
+                    repo.observePlants().first()
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (error: Throwable) {
+                    null
+                }
+                if (cached == null || cached.none { it.id == plantId }) {
+                    try {
+                        repo.refresh()
+                    } catch (cancellation: CancellationException) {
+                        throw cancellation
+                    } catch (error: Throwable) {
+                        // Тихо: карточка уже показывает NotFound; при возврате на
+                        // дашборд его собственный sync повторит попытку.
+                    }
+                }
+            }
+            // Consumed as soon as the plant is on screen: an Activity recreated during the refresh would
+            // otherwise restore the id and open the plant a second time.
+            onPendingPlantIdConsumed()
         }
-        onPendingPlantIdConsumed()
     }
     // Алерт отказа удаления — НАД графом (RN onError deleteMutation: мутация
     // уже увела экран на дашборд, Alert показывается поверх нового экрана).
@@ -576,6 +635,50 @@ public fun GtAppNavGraph(
                 buttons = listOf(GtAlertButton(text = "OK")),
                 onDismissRequest = { deleteErrorState.notice = null },
             )
+        }
+    }
+}
+
+/** The `{id}` argument of a plant route entry. */
+private fun NavBackStackEntry.plantIdArgument(): String? =
+    arguments?.read { getStringOrNull(NavRoutes.PLANT_ARG) }
+
+/** Opens plant/{id}. An id outside the route format (`/`, `?` in push data) opens nothing instead of crashing. */
+private fun NavHostController.navigatePlant(plantId: String) {
+    try {
+        navigate("plant/$plantId")
+    } catch (malformed: IllegalArgumentException) {
+    }
+}
+
+/** Applies [normalisePanes] whenever the window class, the top route or the selection changes. */
+@Composable
+private fun PaneNormalisationEffect(
+    navController: NavHostController,
+    selectedPlantId: String?,
+    selectPlant: (String?) -> Unit,
+) {
+    val twoPane = LocalGtWidthClass.current.twoPane
+    val top by navController.currentBackStackEntryAsState()
+    LaunchedEffect(twoPane, top, selectedPlantId) {
+        val entry = navController.currentBackStackEntry ?: return@LaunchedEffect
+        val step = normalisePanes(
+            twoPane = twoPane,
+            topRoute = entry.destination.route,
+            topPlantId = entry.plantIdArgument(),
+            previousRoute = navController.previousBackStackEntry?.destination?.route,
+            selection = selectedPlantId,
+        )
+        when (step) {
+            PaneNormalisation.None -> Unit
+            is PaneNormalisation.Select -> {
+                selectPlant(step.plantId)
+                navController.popBackStack()
+            }
+            is PaneNormalisation.Open -> {
+                selectPlant(null)
+                navController.navigatePlant(step.plantId)
+            }
         }
     }
 }

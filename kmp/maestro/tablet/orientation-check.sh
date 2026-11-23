@@ -48,6 +48,10 @@ USER_ROT_BEFORE="$(number_or "$(a shell settings get system user_rotation | tr -
 # Empty when the device runs at its physical density.
 DENSITY_OVERRIDE_BEFORE="$(a shell wm density | tr -d '\r' | awk '/Override density/ {print $3}')"
 restore() {
+    # A Maestro driver that dies after this point would put back the rotation it saw when it connected.
+    a shell am force-stop dev.mobile.maestro.test >/dev/null 2>&1
+    a shell am force-stop dev.mobile.maestro >/dev/null 2>&1
+    sleep 1
     if [ "$MODE" = phone ]; then
         a emu sensor set acceleration 0:9.81:0 >/dev/null 2>&1
         a shell wm density "${DENSITY_OVERRIDE_BEFORE:-reset}" >/dev/null 2>&1

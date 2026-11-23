@@ -82,10 +82,12 @@ internal fun HoldWateringSlot(
     order: WateringSlotOrder,
     writes: List<DashboardWaterWrite>,
     columns: Int,
+    /** Where [writes] come from. Its write numbers start at 1, so another source starts the count again. */
+    source: Any,
     firstVisibleIndex: () -> Int,
     requestPosition: (Int) -> Unit,
 ) {
-    val rendered = remember(order) { RenderedWateringOrder() }
+    val rendered = remember(order, source) { RenderedWateringOrder() }
     SideEffect {
         val previous = rendered.plants
         rendered.plants = plants

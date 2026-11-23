@@ -91,6 +91,15 @@ object Sizes {
      */
     val fabBand = smartCameraButton + Spacing.xl * 2
 
+    /** Plant list pane of the two-pane dashboard in a Medium window (tablet portrait). */
+    val listPaneMedium = 360.dp
+
+    /** Plant list pane of the two-pane dashboard in an Expanded window (tablet landscape). */
+    val listPaneExpanded = 400.dp
+
+    /** Ring around the plant that is open in the detail pane. */
+    val selectionBorder = 2.dp
+
     /** Shutter of the in-app camera. */
     val cameraShutter = 72.dp
 

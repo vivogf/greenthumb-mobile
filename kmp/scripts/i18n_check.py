@@ -111,6 +111,8 @@ KMP_ONLY_KEYS = {
     "plantDetails.careUndo",
     # M11 owner fixes: short dashboard filter label, reminders time row in the same card.
     "dashboard.waterFilter",
+    # M7 two-pane dashboard: placeholder of the empty detail pane on tablets.
+    "dashboard.selectPlant",
     # M5 «Полить все» variant C: honest offline message in the bulk slot.
     "dashboard.waterAllOffline",
     "profile.notificationEveryDay",

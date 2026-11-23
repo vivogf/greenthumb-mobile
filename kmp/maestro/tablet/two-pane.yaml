@@ -1,0 +1,497 @@
+# Two-pane dashboard on a tablet (VAL-TAB-006…014, VAL-CROSS-006, VAL-CROSS-007). Keyless: sign in first with
+# tablet/two-pane-signin.yaml. English UI, staging build, emulator-5556 (1280dp landscape, 800dp portrait).
+# Rotate with adb between stages (Maestro orientation names mean rotation, not shape); kill the process, send
+# deep links and switch airplane mode with adb too. The detail is scrolled by swipes that start in its lowest
+# part: in landscape the photo header covers most of the pane and only a low strip under it scrolls. Stages
+# that look for something near the top of the detail move it by short slow drags, so nothing is flung past. Run from the directory that should get the screenshots:
+#   maestro test --udid emulator-5556 --no-ansi -e STEP=<stage> [-e "PLANT=<name>"] [-e N=<count>] two-pane.yaml
+#
+#   start          cold start: list pane + «Select a plant», bottom tabs, FAB
+#   placeholder    the dashboard shows the placeholder and no detail (no restart)
+#   empty          account without plants: empty state in the list pane + placeholder
+#   select         filter All, scroll the list to PLANT and tap it: its detail opens beside the list
+#   selected       PLANT's detail is beside the list (after a rotation, a relaunch, a deep link; no restart)
+#   resume         bring the app back without a restart (after `am kill`), then check like `selected`
+#   back           system Back: placeholder, dashboard stays
+#   back-exit      system Back with no selection: the app leaves the screen
+#   detail-back    the detail's own back button: placeholder
+#   open-full      compact window (phone): tap PLANT, its detail opens full-screen (no list, no tabs)
+#   fullscreen     compact window: PLANT's detail is full-screen (after a deep link or a narrowed window)
+#   fullscreen-back  compact window: system Back returns to the list, no placeholder, no detail
+#   delete         delete the selected PLANT: placeholder, the row leaves the list
+#   refresh-gone   pull to refresh after PLANT was deleted elsewhere: placeholder, no row
+#   tabs           Profile and back: PLANT still selected
+#   search         type PLANT into the search field: one row, the detail stays; clear
+#   smartcam       smart camera full-screen and back: PLANT still selected
+#   diagnosis      «Check for diseases» camera full-screen and back
+#   addplant       Add Plant from the FAB full-screen and back
+#   signout        Profile → Sign Out → login choice
+#   sheet-back     «Postpone» → sheet → system Back: the sheet closes, PLANT stays selected
+#   postpone       «Postpone» → sheet → «No, remind me tomorrow»: no Postpone button left, list row not due
+#   notnow         suggestion card in the detail → «Not now»: the card goes away
+#   change         suggestion card → «Change»: the card goes away
+#   nocard         PLANT's detail shows no suggestion card
+#   waterall       N due plants, PLANT selected: Water All (three quick taps) → «N plants watered»
+#   waterall-off   airplane mode on: Water All → offline message, «not saved yet», no success banner
+appId: com.greenthumbplantcare.debug
+name: GreenThumb two-pane (${STEP})
+---
+- runFlow:
+    when:
+      true: ${STEP == 'start' || STEP == 'empty'}
+    commands:
+      - launchApp:
+          stopApp: true
+- runFlow:
+    when:
+      true: ${STEP == 'resume'}
+    commands:
+      - launchApp:
+          stopApp: false
+- extendedWaitUntil:
+    visible: "My Plants|I Have a Key|Plant photo"
+    timeout: 40000
+
+- runFlow:
+    when:
+      true: ${STEP == 'start' || STEP == 'placeholder' || STEP == 'empty'}
+    commands:
+      - extendedWaitUntil:
+          visible: "Select a plant"
+          timeout: 10000
+      - assertVisible: "My Plants"
+      - assertVisible: "Profile"
+      - assertNotVisible: "Plant photo"
+      - takeScreenshot: ${STEP}
+- runFlow:
+    when:
+      true: ${STEP == 'start'}
+    commands:
+      - assertVisible: "Add a new plant"
+- runFlow:
+    when:
+      true: ${STEP == 'empty'}
+    commands:
+      - assertVisible: "No plants yet.*"
+
+- runFlow:
+    when:
+      true: ${STEP == 'select'}
+    commands:
+      - tapOn: "All"
+      # Up first: the list may stand anywhere (at the top the swipe is a pull to refresh).
+      - repeat:
+          times: 6
+          while:
+            notVisible: "Open plant card ${PLANT}"
+          commands:
+            - swipe:
+                start: 15%, 45%
+                end: 15%, 85%
+                duration: 600
+      - repeat:
+          times: 12
+          while:
+            notVisible: "Open plant card ${PLANT}"
+          commands:
+            - swipe:
+                start: 15%, 80%
+                end: 15%, 45%
+                duration: 600
+      - tapOn: "Open plant card ${PLANT}"
+- runFlow:
+    when:
+      true: ${STEP == 'select' || STEP == 'selected' || STEP == 'resume'}
+    commands:
+      - extendedWaitUntil:
+          visible: "Plant photo"
+          timeout: 20000
+      - assertVisible: "My Plants"
+      - assertVisible: "Profile"
+      - assertVisible: "Add a new plant"
+      - assertVisible: "Open plant card ${PLANT}"
+      # The name stands in the list row and in the detail: the detail one is right of the list pane's title.
+      - assertVisible:
+          text: "${PLANT}"
+          rightOf: "My Plants"
+      - assertNotVisible: "Select a plant"
+      - takeScreenshot: ${STEP}
+
+- runFlow:
+    when:
+      true: ${STEP == 'back'}
+    commands:
+      - assertVisible: "Plant photo"
+      - pressKey: back
+      - extendedWaitUntil:
+          visible: "Select a plant"
+          timeout: 10000
+      - assertVisible: "My Plants"
+      - assertNotVisible: "Plant photo"
+      - takeScreenshot: back
+- runFlow:
+    when:
+      true: ${STEP == 'back-exit'}
+    commands:
+      - assertVisible: "Select a plant"
+      - pressKey: back
+      - extendedWaitUntil:
+          notVisible: "My Plants"
+          timeout: 10000
+      - takeScreenshot: back-exit
+
+- runFlow:
+    when:
+      true: ${STEP == 'open-full' || STEP == 'fullscreen'}
+    commands:
+      - runFlow:
+          when:
+            true: ${STEP == 'open-full'}
+          commands:
+            - tapOn: "Open plant card ${PLANT}"
+      - extendedWaitUntil:
+          visible: "Plant photo"
+          timeout: 20000
+      - assertVisible: "${PLANT}"
+      - assertNotVisible: "My Plants"
+      - assertNotVisible: "Profile"
+      - takeScreenshot: ${STEP}
+- runFlow:
+    when:
+      true: ${STEP == 'fullscreen-back'}
+    commands:
+      - assertVisible: "Plant photo"
+      - pressKey: back
+      - extendedWaitUntil:
+          visible: "My Plants"
+          timeout: 10000
+      - assertNotVisible: "Plant photo"
+      - assertNotVisible: "Select a plant"
+      - takeScreenshot: fullscreen-back
+
+- runFlow:
+    when:
+      true: ${STEP == 'detail-back'}
+    commands:
+      - assertVisible: "Plant photo"
+      - tapOn: "Back"
+      - extendedWaitUntil:
+          visible: "Select a plant"
+          timeout: 10000
+      - assertVisible: "My Plants"
+      - takeScreenshot: detail-back
+
+- runFlow:
+    when:
+      true: ${STEP == 'delete'}
+    commands:
+      - assertVisible: "Plant photo"
+      - repeat:
+          times: 12
+          while:
+            notVisible: "Delete plant"
+          commands:
+            - swipe:
+                start: 70%, 88%
+                end: 70%, 45%
+                duration: 600
+      - tapOn: "Delete plant"
+      - extendedWaitUntil:
+          visible: "Delete this plant\\?"
+          timeout: 10000
+      - tapOn: "Delete"
+      - extendedWaitUntil:
+          visible: "Select a plant"
+          timeout: 15000
+      - assertVisible: "My Plants"
+      - assertNotVisible: "Open plant card ${PLANT}"
+      - takeScreenshot: delete
+
+- runFlow:
+    when:
+      true: ${STEP == 'refresh-gone'}
+    commands:
+      # The first swipes bring a scrolled list back to its top; the pull that follows refreshes.
+      - repeat:
+          times: 4
+          while:
+            notVisible: "Select a plant"
+          commands:
+            - swipe:
+                start: 15%, 45%
+                end: 15%, 85%
+                duration: 900
+            - waitForAnimationToEnd
+      - extendedWaitUntil:
+          visible: "Select a plant"
+          timeout: 20000
+      - assertNotVisible: "Open plant card ${PLANT}"
+      - assertNotVisible: "Plant not found"
+      - takeScreenshot: refresh-gone
+
+- runFlow:
+    when:
+      true: ${STEP == 'tabs'}
+    commands:
+      - tapOn: "Profile"
+      - extendedWaitUntil:
+          visible: "My Profile"
+          timeout: 20000
+      - assertNotVisible: "Plant photo"
+      - tapOn: "Plants"
+      - extendedWaitUntil:
+          visible: "Plant photo"
+          timeout: 20000
+      - assertVisible:
+          text: "${PLANT}"
+          rightOf: "My Plants"
+      - takeScreenshot: tabs
+
+- runFlow:
+    when:
+      true: ${STEP == 'search'}
+    commands:
+      - tapOn: "Search plants.*"
+      - inputText: ${PLANT}
+      - hideKeyboard
+      - assertVisible: "Open plant card ${PLANT}"
+      - assertVisible: "Plant photo"
+      - takeScreenshot: search
+      - tapOn: "Clear search"
+
+- runFlow:
+    when:
+      true: ${STEP == 'smartcam'}
+    commands:
+      - assertVisible: "Plant photo"
+      - tapOn: "Smart camera"
+      - runFlow:
+          when:
+            visible: "While using the app"
+          commands:
+            - tapOn: "While using the app"
+      - extendedWaitUntil:
+          visible: "Close the camera"
+          timeout: 20000
+      - assertNotVisible: "My Plants"
+      - assertNotVisible: "Profile"
+      - takeScreenshot: smartcam-open
+      - tapOn: "Close the camera"
+- runFlow:
+    when:
+      true: ${STEP == 'diagnosis'}
+    commands:
+      - assertVisible: "Plant photo"
+      - repeat:
+          times: 8
+          while:
+            notVisible: "Check for diseases"
+          commands:
+            - swipe:
+                start: 70%, 88%
+                end: 70%, 45%
+                duration: 600
+      - tapOn: "Check for diseases"
+      - runFlow:
+          when:
+            visible: "While using the app"
+          commands:
+            - tapOn: "While using the app"
+      - extendedWaitUntil:
+          visible: "Close the camera"
+          timeout: 20000
+      - assertNotVisible: "My Plants"
+      - assertNotVisible: "Profile"
+      - takeScreenshot: diagnosis-open
+      - tapOn: "Close the camera"
+- runFlow:
+    when:
+      true: ${STEP == 'addplant'}
+    commands:
+      - assertVisible: "Plant photo"
+      - tapOn: "Add a new plant"
+      - extendedWaitUntil:
+          visible: "Add New Plant"
+          timeout: 20000
+      - assertNotVisible: "My Plants"
+      - assertNotVisible: "Profile"
+      - takeScreenshot: addplant-open
+      - pressKey: back
+- runFlow:
+    when:
+      true: ${STEP == 'smartcam' || STEP == 'diagnosis' || STEP == 'addplant'}
+    commands:
+      - extendedWaitUntil:
+          visible: "My Plants"
+          timeout: 20000
+      - assertVisible: "Open plant card ${PLANT}"
+      - assertVisible:
+          text: "${PLANT}"
+          rightOf: "My Plants"
+      - assertNotVisible: "Select a plant"
+      - takeScreenshot: ${STEP}-back
+
+- runFlow:
+    when:
+      true: ${STEP == 'signout'}
+    commands:
+      - tapOn: "Profile"
+      - scrollUntilVisible:
+          element:
+            text: "Sign Out"
+          direction: DOWN
+      - tapOn: "Sign Out"
+      - extendedWaitUntil:
+          visible: "Sign out\\?"
+          timeout: 10000
+      - tapOn: "Sign Out"
+      - extendedWaitUntil:
+          visible: "I Have a Key"
+          timeout: 30000
+
+- runFlow:
+    when:
+      true: ${STEP == 'postpone' || STEP == 'sheet-back'}
+    commands:
+      - assertVisible: "Plant photo"
+      - repeat:
+          times: 30
+          while:
+            notVisible: "Postpone"
+          commands:
+            - swipe:
+                start: 70%, 90%
+                end: 70%, 84%
+                duration: 800
+            - waitForAnimationToEnd
+      - tapOn: "Postpone"
+      - extendedWaitUntil:
+          visible: "Is the soil still moist\\?"
+          timeout: 10000
+      - assertVisible: "Yes, postpone 2 days"
+      - takeScreenshot: postpone-sheet
+- runFlow:
+    when:
+      true: ${STEP == 'sheet-back'}
+    commands:
+      - pressKey: back
+      - extendedWaitUntil:
+          notVisible: "Is the soil still moist\\?"
+          timeout: 10000
+      - assertVisible: "Plant photo"
+      - assertVisible: "My Plants"
+      - assertNotVisible: "Select a plant"
+      - takeScreenshot: sheet-back
+- runFlow:
+    when:
+      true: ${STEP == 'postpone'}
+    commands:
+      - tapOn: "No, remind me tomorrow"
+      - extendedWaitUntil:
+          notVisible: "Is the soil still moist\\?"
+          timeout: 10000
+      - assertNotVisible: "Postpone"
+      # The list row of the selected plant changes at once, without a refresh.
+      - assertVisible:
+          text: "1 day left"
+          below: "Open plant card ${PLANT}"
+      - takeScreenshot: postpone-done
+
+- runFlow:
+    when:
+      true: ${STEP == 'notnow' || STEP == 'change'}
+    commands:
+      - assertVisible: "Plant photo"
+      - repeat:
+          times: 30
+          while:
+            notVisible: "Not now"
+          commands:
+            - swipe:
+                start: 70%, 90%
+                end: 70%, 84%
+                duration: 800
+            - waitForAnimationToEnd
+      - assertVisible: "Looks like .+ can be watered every \\d+ days? instead of \\d+\\."
+      - assertVisible: "My Plants"
+      - takeScreenshot: suggestion-card
+- runFlow:
+    when:
+      true: ${STEP == 'notnow'}
+    commands:
+      - tapOn: "Not now"
+- runFlow:
+    when:
+      true: ${STEP == 'change'}
+    commands:
+      - tapOn:
+          text: "Change"
+          rightOf: "Not now"
+- runFlow:
+    when:
+      true: ${STEP == 'notnow' || STEP == 'change'}
+    commands:
+      - extendedWaitUntil:
+          notVisible: "Not now"
+          timeout: 15000
+      - takeScreenshot: suggestion-${STEP}
+- runFlow:
+    when:
+      true: ${STEP == 'nocard'}
+    commands:
+      - assertVisible: "Plant photo"
+      - repeat:
+          times: 14
+          commands:
+            - assertNotVisible: "Not now"
+            - assertNotVisible: "Looks like .+"
+            - swipe:
+                start: 70%, 90%
+                end: 70%, 84%
+                duration: 800
+            - waitForAnimationToEnd
+      - takeScreenshot: suggestion-nocard
+
+- runFlow:
+    when:
+      true: ${STEP == 'waterall' || STEP == 'waterall-off'}
+    commands:
+      - assertVisible: "Plant photo"
+      - tapOn: "Water( \\(\\d+\\))?"
+      - extendedWaitUntil:
+          visible: "Water \\(${N}\\)"
+          timeout: 30000
+      - extendedWaitUntil:
+          visible: "Water All"
+          timeout: 10000
+      - takeScreenshot: ${STEP}-before
+- runFlow:
+    when:
+      true: ${STEP == 'waterall'}
+    commands:
+      - tapOn:
+          text: "Water All"
+          repeat: 3
+          delay: 50
+      - extendedWaitUntil:
+          visible: "${N} plants? watered"
+          timeout: 10000
+      - assertNotVisible: "Water \\(\\d+\\)"
+      - assertNotVisible: "No plants found"
+      - assertVisible: "Plant photo"
+      - assertNotVisible: "Water Plant"
+      - takeScreenshot: waterall-after
+- runFlow:
+    when:
+      true: ${STEP == 'waterall-off'}
+    commands:
+      - tapOn: "Water All"
+      - extendedWaitUntil:
+          visible: "No connection. The watering is saved on the phone and will be sent when the network is back."
+          timeout: 3000
+      - extendedWaitUntil:
+          visible: "not saved yet"
+          timeout: 5000
+      - assertNotVisible: ".*plants? watered"
+      - assertVisible: "Plant photo"
+      - takeScreenshot: waterall-off-after

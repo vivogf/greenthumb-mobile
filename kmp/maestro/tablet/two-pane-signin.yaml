@@ -1,0 +1,54 @@
+# Two-pane dashboard: sign-in helper (VAL-TAB-014). Run only through render-smoke.sh, which replaces
+# ${GT_RECOVERY_KEY} in a 0600 copy and redacts the Maestro output. No screenshots while the key is on screen.
+#   GT_FLOW=tablet/two-pane-signin.yaml GT_STEP=fresh|switch GT_KEY_FILE=<key file> GT_DEVICE=emulator-5556 \
+#     bash kmp/maestro/render-smoke.sh run
+#   fresh   clears the app data, then signs in
+#   switch  the app is on the login choice after Sign Out (two-pane.yaml STEP=signout): signs in without
+#           clearing anything, so a selection kept from the last account would show
+# Both end on the dashboard with the placeholder in the detail pane.
+appId: com.greenthumbplantcare.debug
+name: GreenThumb two-pane sign in (${STEP})
+---
+- runFlow:
+    when:
+      true: ${STEP == 'fresh'}
+    commands:
+      - launchApp:
+          clearState: true
+- repeat:
+    times: 15
+    while:
+      notVisible: "Welcome Back"
+    commands:
+      - runFlow:
+          when:
+            visible: "Your plants, organized"
+          commands:
+            - tapOn: Skip
+      - runFlow:
+          when:
+            visible: "Key not found"
+          commands:
+            - tapOn: "Enter recovery key"
+      - runFlow:
+          when:
+            visible: "I Have a Key"
+          commands:
+            - tapOn: "I Have a Key"
+- assertVisible: Welcome Back
+- tapOn: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+- inputText: ${GT_RECOVERY_KEY}
+- hideKeyboard
+- tapOn: Sign In
+- runFlow:
+    when:
+      visible: "Maybe later"
+    commands:
+      - tapOn: "Maybe later"
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "Select a plant"
+    timeout: 10000
+- assertNotVisible: "Plant photo"

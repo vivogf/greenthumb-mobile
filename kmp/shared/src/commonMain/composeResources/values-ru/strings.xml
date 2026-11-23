@@ -69,6 +69,7 @@
     <string name="dashboard_noPlantsFound">Растения не найдены</string>
     <string name="dashboard_tryDifferentSearch">Попробуйте другой запрос</string>
     <string name="dashboard_tryDifferentFilter">Попробуйте другой фильтр</string>
+    <string name="dashboard_selectPlant">Выберите растение</string>
     <string name="dashboard_waterAll">Полить все</string>
     <string name="dashboard_wateringNow">Поливаем...</string>
     <plurals name="dashboard_wateringAllPending">

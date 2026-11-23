@@ -5,9 +5,13 @@ package site.xmpp.greenthumb.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.ktor.client.engine.mock.MockEngine
@@ -23,6 +27,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -179,6 +184,10 @@ class PushDeepLinkRoutingTest {
         /** Растения, отдаваемые GET /api/plants (для карточки deep-link). */
         var plantsJson: String = "[]"
 
+        /** When set, GET /api/plants answers only after the gate opens. */
+        @Volatile var plantsGate: CompletableDeferred<Unit>? = null
+        @Volatile var plantsAnswered = 0
+
         private val JSON_HEADERS = headersOf("Content-Type", "application/json")
 
         private fun userJson(): String =
@@ -198,6 +207,8 @@ class PushDeepLinkRoutingTest {
                 }
                 "/api/plants" -> {
                     plantsCount++
+                    plantsGate?.await()
+                    plantsAnswered++
                     respond(plantsJson, HttpStatusCode.OK, JSON_HEADERS)
                 }
                 "/api/auth/login-recovery" -> {
@@ -448,6 +459,98 @@ class PushDeepLinkRoutingTest {
         }
     }
 
+    // ------------------------------------------------------------------
+    // The id is consumed right after the navigation, not after the refresh
+    // ------------------------------------------------------------------
+
+    @Test
+    fun pendingPlantId_isConsumedWhileTheRefreshStillWaits() {
+        val graph = newHarness()
+        runBlocking { graph.settings.setLanguage(AppLanguage.En) }
+        graph.server.plantsJson = "[${plantJson("plant-9", "Fern")}]"
+        val gate = CompletableDeferred<Unit>()
+        graph.server.plantsGate = gate
+        var pendingPlantId by mutableStateOf<String?>("plant-9")
+        var consumeCalls = 0
+        try {
+            runDesktopComposeUiTest(width = 384, height = 800) {
+                setContent {
+                    App(
+                        graph.session,
+                        graph.connectivity,
+                        graph.opener,
+                        graph.settings,
+                        PushTokens(),
+                        launchPlantId = pendingPlantId,
+                        onLaunchPlantIdConsumed = {
+                            consumeCalls++
+                            pendingPlantId = null
+                        },
+                    )
+                }
+
+                // A recreated Activity restores an id that is still held. The holder must be empty as soon
+                // as the plant route is on the stack, also while the server has not answered yet.
+                waitUntil(timeoutMillis = TIMEOUT) { consumeCalls >= 1 }
+                assertEquals(0, graph.server.plantsAnswered, "the id was consumed before any plant list arrived")
+
+                // The refresh still delivers the plant to the open card.
+                gate.complete(Unit)
+                waitUntilAtLeastOneExists(hasText("Last watered:", substring = true), TIMEOUT)
+                assertEquals(1, consumeCalls, "id consumed once")
+
+                runOnIdle { graph.close() }
+            }
+        } finally {
+            gate.complete(Unit)
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // The same id delivered again does not put the plant on the stack twice
+    // ------------------------------------------------------------------
+
+    @Test
+    fun redeliveredPlantId_doesNotOpenThePlantTwice() {
+        val graph = newHarness()
+        runBlocking { graph.settings.setLanguage(AppLanguage.En) }
+        graph.server.plantsJson = "[${plantJson("plant-9", "Fern")}]"
+        var pendingPlantId by mutableStateOf<String?>("plant-9")
+        var consumeCalls = 0
+        runDesktopComposeUiTest(width = 384, height = 800) {
+            setContent {
+                App(
+                    graph.session,
+                    graph.connectivity,
+                    graph.opener,
+                    graph.settings,
+                    PushTokens(),
+                    launchPlantId = pendingPlantId,
+                    onLaunchPlantIdConsumed = {
+                        consumeCalls++
+                        pendingPlantId = null
+                    },
+                )
+            }
+            val detail = hasText("Last watered:", substring = true)
+            waitUntil(timeoutMillis = TIMEOUT) { consumeCalls >= 1 }
+            waitUntilAtLeastOneExists(detail, TIMEOUT)
+
+            // The holder hands the same id over once more (an Activity recreated before the holder was cleared).
+            pendingPlantId = "plant-9"
+            waitUntil(timeoutMillis = TIMEOUT) { consumeCalls >= 2 }
+            waitForIdle()
+
+            // One Back leaves the plant: there is no second copy under it.
+            val back = hasClickAction() and hasContentDescription("Back")
+            onAllNodes(back, useUnmergedTree = true)[0].performSemanticsAction(SemanticsActions.OnClick)
+            waitUntilAtLeastOneExists(hasContentDescription("Open plant card Fern"), TIMEOUT)
+            waitForIdle()
+            assertEquals(0, onAllNodes(detail).fetchSemanticsNodes().size, "the plant was on the stack once")
+
+            runOnIdle { graph.close() }
+        }
+    }
     private companion object {
         /** Дедлайн ожиданий теста (мс): бут сессии + пересборка дерева. */
         const val TIMEOUT: Long = 10_000L

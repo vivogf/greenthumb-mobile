@@ -27,6 +27,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
@@ -438,11 +439,17 @@ class DashboardScreenTest {
 
     /**
      * One pull-down gesture in the content area below the header, search and
-     * chips (the desktop test window is 1024×768).
+     * chips (the desktop test window is 1024×768, so the dashboard is two-pane
+     * and the list is the left pane).
      */
     private fun androidx.compose.ui.test.ComposeUiTest.pullDownOnce() {
         onRoot().performTouchInput {
-            swipeDown(startY = height * 0.45f, endY = height * 0.85f, durationMillis = 400)
+            val x = width * 0.15f
+            swipe(
+                start = androidx.compose.ui.geometry.Offset(x, height * 0.45f),
+                end = androidx.compose.ui.geometry.Offset(x, height * 0.85f),
+                durationMillis = 400,
+            )
         }
     }
 

@@ -4,6 +4,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -60,11 +61,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
@@ -259,6 +262,10 @@ public fun DashboardScreen(
     season: SeasonContext = SeasonContext.Off,
     /** Opens «Умная камера»; null hides the button. */
     onOpenSmartCamera: (() -> Unit)? = null,
+    /** The plant open in the detail pane of the two-pane layout; its row is marked. */
+    selectedPlantId: String? = null,
+    /** The server confirmed a care write made here: the detail pane next to this list reloads its journal. */
+    onCareSaved: () -> Unit = {},
 ) {
     val repo = remember(userId) { opener.open(userId) }
     // Источник ON_RESUME (VAL-DASH-010): подписка живёт, пока открыт дашборд.
@@ -462,6 +469,7 @@ public fun DashboardScreen(
         scope.launch {
             try {
                 repo.water(plantId, observation)
+                onCareSaved()
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (error: Throwable) {
@@ -529,6 +537,7 @@ public fun DashboardScreen(
                 }
                 started.offline = false
                 started.requestDone = true
+                onCareSaved()
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (error: Throwable) {
@@ -566,6 +575,7 @@ public fun DashboardScreen(
         scope.launch {
             try {
                 repo.postponeAll()
+                onCareSaved()
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (error: Throwable) {
@@ -912,6 +922,8 @@ public fun DashboardScreen(
                                     wateringIds = wateringIds,
                                     wateringOrder = wateringOrder,
                                     waterWrites = waterWrites,
+                                    waterSource = observation,
+                                    selectedPlantId = selectedPlantId,
                                     bulk = run,
                                     today = today,
                                     season = season,
@@ -925,6 +937,8 @@ public fun DashboardScreen(
                                     wateringIds = wateringIds,
                                     wateringOrder = wateringOrder,
                                     waterWrites = waterWrites,
+                                    waterSource = observation,
+                                    selectedPlantId = selectedPlantId,
                                     bulk = run,
                                     today = today,
                                     season = season,
@@ -1267,6 +1281,8 @@ private fun PlantsList(
     wateringIds: Set<String>,
     wateringOrder: WateringSlotOrder?,
     waterWrites: List<DashboardWaterWrite>,
+    waterSource: Any,
+    selectedPlantId: String?,
     bulk: WaterAllRun?,
     today: LocalDate,
     season: SeasonContext,
@@ -1277,7 +1293,7 @@ private fun PlantsList(
 ) {
     val state = rememberLazyListState()
     if (wateringOrder != null) {
-        HoldWateringSlot(plants, wateringOrder, waterWrites, columns = 1, { state.firstVisibleItemIndex }) { index ->
+        HoldWateringSlot(plants, wateringOrder, waterWrites, columns = 1, waterSource, { state.firstVisibleItemIndex }) { index ->
             state.requestScrollToItem(index, state.firstVisibleItemScrollOffset)
         }
     }
@@ -1306,6 +1322,7 @@ private fun PlantsList(
                         statusBg = pill.bg,
                         isWatering = plant.id in wateringIds,
                         unsaved = plant.id in unsavedIds,
+                        selected = plant.id == selectedPlantId,
                         bulk = if (inBulk) bulk else null,
                         onOpenPlant = onOpenPlant,
                         onWater = onWater,
@@ -1323,6 +1340,7 @@ private fun PlantsList(
                         accentColor = waterColor,
                         isWatering = plant.id in wateringIds,
                         unsaved = plant.id in unsavedIds,
+                        selected = plant.id == selectedPlantId,
                         bulk = if (inBulk) bulk else null,
                         onOpenPlant = onOpenPlant,
                         onWater = onWater,
@@ -1344,6 +1362,8 @@ private fun PlantsGrid(
     wateringIds: Set<String>,
     wateringOrder: WateringSlotOrder?,
     waterWrites: List<DashboardWaterWrite>,
+    waterSource: Any,
+    selectedPlantId: String?,
     bulk: WaterAllRun?,
     today: LocalDate,
     season: SeasonContext,
@@ -1353,7 +1373,7 @@ private fun PlantsGrid(
 ) {
     val state = rememberLazyGridState()
     if (wateringOrder != null) {
-        HoldWateringSlot(plants, wateringOrder, waterWrites, GRID_COLS, { state.firstVisibleItemIndex }) { index ->
+        HoldWateringSlot(plants, wateringOrder, waterWrites, GRID_COLS, waterSource, { state.firstVisibleItemIndex }) { index ->
             state.requestScrollToItem(index, state.firstVisibleItemScrollOffset)
         }
     }
@@ -1376,6 +1396,7 @@ private fun PlantsGrid(
                 season = season,
                 isWatering = plant.id in wateringIds,
                 unsaved = plant.id in unsavedIds,
+                selected = plant.id == selectedPlantId,
                 bulk = if (bulk != null && plant.id in bulk.allDueIds) bulk else null,
                 onOpenPlant = onOpenPlant,
                 onWater = onWater,
@@ -1384,6 +1405,16 @@ private fun PlantsGrid(
             )
         }
     }
+}
+
+/**
+ * Outline of a plant row, card or grid cell. The plant open in the detail pane gets the accent ring;
+ * the ring is drawn over the content, so a photo does not hide it.
+ */
+private fun Modifier.plantOutline(selected: Boolean, idle: Color?, accent: Color, shape: Shape): Modifier = when {
+    selected -> border(Sizes.selectionBorder, accent, shape)
+    idle != null -> borderHairline(idle, shape)
+    else -> this
 }
 
 /** Test tag of the scrolling plant list/grid. */
@@ -1469,6 +1500,7 @@ private fun PlantListItem(
     accentColor: Color,
     isWatering: Boolean,
     unsaved: Boolean,
+    selected: Boolean,
     bulk: WaterAllRun?,
     onOpenPlant: (String) -> Unit,
     onWater: (String) -> Unit,
@@ -1485,8 +1517,11 @@ private fun PlantListItem(
             .fillMaxWidth()
             .clip(shape)
             .background(scheme.surface)
-            .borderHairline(extended.cardBorder, shape)
-            .semantics { contentDescription = openLabel }
+            .plantOutline(selected, extended.cardBorder, scheme.tertiary, shape)
+            .semantics {
+                contentDescription = openLabel
+                if (selected) this.selected = true
+            }
             .clickable(role = Role.Button, onClick = { onOpenPlant(plant.id) })
             // Левый акцент статуса (RN borderLeftWidth 3): поверх фона и
             // рамки, под контентом.
@@ -1576,6 +1611,7 @@ private fun PlantCard(
     statusBg: Color,
     isWatering: Boolean,
     unsaved: Boolean,
+    selected: Boolean,
     bulk: WaterAllRun?,
     onOpenPlant: (String) -> Unit,
     onWater: (String) -> Unit,
@@ -1592,9 +1628,12 @@ private fun PlantCard(
             .fillMaxWidth()
             .clip(shape)
             .background(scheme.surface)
-            .borderHairline(extended.cardBorder, shape)
+            .plantOutline(selected, extended.cardBorder, scheme.tertiary, shape)
             .clickable(role = Role.Button, onClick = { onOpenPlant(plant.id) })
-            .semantics { contentDescription = openLabel },
+            .semantics {
+                contentDescription = openLabel
+                if (selected) this.selected = true
+            },
     ) {
         // Фото с градиентом и именем (RN LinearGradient нижние 45%).
         Box(
@@ -1707,6 +1746,7 @@ private fun PlantGridCell(
     season: SeasonContext,
     isWatering: Boolean,
     unsaved: Boolean,
+    selected: Boolean,
     bulk: WaterAllRun?,
     onOpenPlant: (String) -> Unit,
     onWater: (String) -> Unit,
@@ -1736,7 +1776,11 @@ private fun PlantGridCell(
                 .fillMaxSize()
                 .clip(shape)
                 .background(Color.Black)
-                .semantics { contentDescription = openLabel }
+                .plantOutline(selected, null, scheme.tertiary, shape)
+                .semantics {
+                    contentDescription = openLabel
+                    if (selected) this.selected = true
+                }
                 .clickable(role = Role.Button, onClick = { onOpenPlant(plant.id) })
                 // Левый акцент статуса — RN borderLeftWidth 3.
                 .drawBehind {

@@ -295,6 +295,8 @@ public fun PlantDetailScreen(
      * рестарт и выход из аккаунта). null — решение живёт, пока жив экран.
      */
     settings: AppPreferencesStore? = null,
+    /** Changes when another pane saved care on the server: the journal and the timeline reload. */
+    careSavedElsewhere: Int = 0,
 ) {
     val repo = remember(userId) { opener.open(userId) }
     // Наблюдение из кэша списка — pattern DashboardScreen: Flow один раз на
@@ -1028,7 +1030,7 @@ public fun PlantDetailScreen(
                             timeline = repo.timeline,
                             plantId = plant.id,
                             online = online,
-                            refreshKey = journalRefreshKey,
+                            refreshKey = journalRefreshKey + careSavedElsewhere,
                             locale = locale,
                             picker = timelinePicker,
                             pick = timelinePick,
@@ -1040,7 +1042,7 @@ public fun PlantDetailScreen(
                             timeline = repo.timeline,
                             plantId = plant.id,
                             online = online,
-                            refreshKey = journalRefreshKey,
+                            refreshKey = journalRefreshKey + careSavedElsewhere,
                             locale = locale,
                             modifier = readingAnchor.section,
                             readingAnchor = readingAnchor,
