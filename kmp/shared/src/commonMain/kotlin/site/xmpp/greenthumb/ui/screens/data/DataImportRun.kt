@@ -14,6 +14,8 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlin.concurrent.Volatile
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +27,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import site.xmpp.greenthumb.core.platform.LocalHostRecreating
 import site.xmpp.greenthumb.data.export.DataImporter
 import site.xmpp.greenthumb.data.export.ImportDocument
 import site.xmpp.greenthumb.data.export.ImportEnd
@@ -50,8 +53,10 @@ internal sealed interface ImportPhase {
  * The file check, the run and the summary of one import screen. It is kept in the ViewModel store of the
  * navigation entry, so an Activity recreation (tablet rotation) composes a new screen over the same
  * state: the file is opened once and every import request is sent once. The run ends with [end]: the
- * entry left the back stack or another screen covered it. A new process has no holder and no document.
+ * entry left the back stack, or its screen left the composition for any reason other than a recreation.
+ * A new process has no holder and no document.
  */
+@OptIn(ExperimentalAtomicApi::class)
 internal class DataImportHolder : ViewModel() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var check: Job? = null
@@ -72,7 +77,10 @@ internal class DataImportHolder : ViewModel() {
         private set
     var askAbort: Boolean by mutableStateOf(false)
 
-    /** The run wrote to the server and no screen has reloaded the plants for it yet. */
+    /** The run wrote to the server and nobody has reloaded the plants for it yet; taken exactly once. */
+    private val change = AtomicBoolean(false)
+
+    /** Tells the screen to call [takeChange]. */
     var unreportedChange: Boolean by mutableStateOf(false)
         private set
     var ended: Boolean by mutableStateOf(false)
@@ -135,11 +143,12 @@ internal class DataImportHolder : ViewModel() {
     }
 
     private fun reportChange() {
-        if (ended) onDataChanged?.invoke() else unreportedChange = true
+        change.store(true)
+        unreportedChange = true
     }
 
     /** True once per finished run: the caller reloads the plants. */
-    fun takeChange(): Boolean = unreportedChange.also { unreportedChange = false }
+    fun takeChange(): Boolean = change.compareAndSet(expectedValue = true, newValue = false).also { unreportedChange = false }
 
     fun stop() {
         askAbort = false
@@ -151,10 +160,11 @@ internal class DataImportHolder : ViewModel() {
         if (ended) return
         ended = true
         askAbort = false
-        if (takeChange()) onDataChanged?.invoke()
         scope.cancel()
-        // Закрываем архив только после остановки импорта: иначе он закроется посреди чтения фото.
+        // Только после остановки импорта: его последний отчёт об изменении уже записан, и архив не
+        // закроется посреди чтения фото.
         scope.coroutineContext.job.invokeOnCompletion {
+            if (takeChange()) onDataChanged?.invoke()
             opened?.close()
             onDataChanged = null
         }
@@ -174,8 +184,9 @@ internal fun rememberDataImportHolder(owner: ViewModelStoreOwner?, stillOnTop: (
         if (owner == null) DataImportHolder() else ViewModelProvider.create(owner.viewModelStore, importHolderFactory)[DataImportHolder::class]
     }
     val onTop by rememberUpdatedState(stillOnTop)
+    val recreating = LocalHostRecreating.current
     DisposableEffect(holder) {
-        onDispose { if (owner == null || !onTop()) holder.end() }
+        onDispose { if (owner == null || !onTop() || !recreating()) holder.end() }
     }
     return holder
 }
@@ -188,9 +199,12 @@ internal class ImportPickHolder : ViewModel() {
     /** The chosen document until the screen takes it. */
     var picked: ImportDocument? by mutableStateOf(null)
 
+    /** The dialog is open and has not answered yet. */
+    val open: Boolean get() = picking?.isActive == true
+
     /** Opens the dialog; a tap while it is open opens no second one. A closed dialog leaves [picked] null. */
     fun pick(files: ImportFiles) {
-        if (picking?.isActive == true) return
+        if (open) return
         picking = scope.launch {
             picked = try {
                 files.pick()
@@ -200,6 +214,12 @@ internal class ImportPickHolder : ViewModel() {
                 null
             }
         }
+    }
+
+    /** Forgets the open dialog and an answer nobody took; the next tap opens a new dialog. */
+    fun drop() {
+        picking?.cancel()
+        picked = null
     }
 
     fun end() {
@@ -216,7 +236,8 @@ private val pickHolderFactory = viewModelFactory { initializer { ImportPickHolde
 /**
  * The action that opens the system file dialog for an import. The dialog belongs to the entry [owner]
  * (the screen with the «Импорт данных» row), so a rotation while it is open does not lose the choice:
- * [onPicked] runs once on the screen that is composed when the document arrives.
+ * [onPicked] runs once on the screen that is composed when the document arrives. A screen that leaves
+ * the composition for any other reason drops the open dialog.
  */
 @Composable
 public fun rememberImportPicker(
@@ -227,9 +248,10 @@ public fun rememberImportPicker(
     val holder = remember(owner) {
         if (owner == null) ImportPickHolder() else ViewModelProvider.create(owner.viewModelStore, pickHolderFactory)[ImportPickHolder::class]
     }
-    if (owner == null) {
-        DisposableEffect(holder) {
-            onDispose { holder.end() }
+    val recreating = LocalHostRecreating.current
+    DisposableEffect(holder) {
+        onDispose {
+            if (owner == null) holder.end() else if (!recreating()) holder.drop()
         }
     }
     val deliver by rememberUpdatedState(onPicked)

@@ -3,6 +3,7 @@ package site.xmpp.greenthumb.ui.screens.data
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -14,8 +15,11 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -40,6 +44,7 @@ import site.xmpp.greenthumb.ui.nav.NavRoutes
 import site.xmpp.greenthumb.ui.theme.GreenThumbTheme
 import java.util.Locale
 import kotlin.test.AfterTest
+import kotlin.reflect.KClass
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -77,6 +82,9 @@ class DataTransferRotationTest {
     /** Контроллер навигации текущей композиции и ViewModel-хранилища записей стека одного процесса. */
     private class Process {
         var nav: NavHostController? = null
+
+        /** Ложь — приложение показывает вход вместо графа вошедшего пользователя. */
+        val signedIn = mutableStateOf(true)
         private val stores = mutableMapOf<String, ViewModelStoreOwner>()
 
         /**
@@ -88,6 +96,10 @@ class DataTransferRotationTest {
                 override val viewModelStore = ViewModelStore()
             }
         }
+
+        /** Хранитель записи стека с маршрутом [route]: тот же объект, что держит экран. */
+        inline fun <reified T : ViewModel> holder(route: String): T =
+            ViewModelProvider.create(nav!!.getBackStackEntry(route).viewModelStore, NeverCreates)[T::class]
 
         /** Процесс умер: у нового хранилища пустые, старые запуски остановлены. */
         fun die() {
@@ -117,14 +129,18 @@ class DataTransferRotationTest {
         setContent {
             AppEnvironment(customAppLocale = "en") {
                 GreenThumbTheme(darkTheme = false) {
-                    val nav = rememberNavController()
-                    process.nav = nav
-                    NavHost(nav, startDestination = NavRoutes.TABS_PROFILE) {
-                        composable(NavRoutes.TABS_PROFILE) { entry -> profile(nav, entry) }
-                        composable(route) { entry ->
-                            screen(entry, { nav.currentBackStackEntry?.id == entry.id }) { nav.popBackStack() }
+                    if (process.signedIn.value) {
+                        val nav = rememberNavController()
+                        process.nav = nav
+                        NavHost(nav, startDestination = NavRoutes.TABS_PROFILE) {
+                            composable(NavRoutes.TABS_PROFILE) { entry -> profile(nav, entry) }
+                            composable(route) { entry ->
+                                screen(entry, { nav.currentBackStackEntry?.id == entry.id }) { nav.popBackStack() }
+                            }
+                            composable(OTHER) { Text("Other screen") }
                         }
-                        composable(OTHER) { Text("Other screen") }
+                    } else {
+                        Text("Signed out")
                     }
                 }
             }
@@ -366,6 +382,56 @@ class DataTransferRotationTest {
     }
 
     @Test
+    fun exportStopsWhenTheWholeGraphLeavesWithoutARecreation() = runSkikoComposeUiTest {
+        val gate = CompletableDeferred<Unit>()
+        val source = onePlant().apply { downloadGate = gate }
+        val files = MemoryDataFiles()
+        val calls = Calls()
+        val process = Process()
+        val recreation = Recreation(this)
+        val transfer = exportTransfer(source, files)
+        recreation.exportHost({ transfer }, calls, process)
+        click("Open")
+        waitUntilAtLeastOneExists(hasText("Downloading photos: 0 of 1"), TIMEOUT)
+
+        // Сессия кончилась: граф вошедшего пользователя убран целиком, запись экспорта из стека не снята.
+        runOnIdle { process.signedIn.value = false }
+        waitUntilAtLeastOneExists(hasText("Signed out"), TIMEOUT)
+        waitUntil(timeoutMillis = TIMEOUT) { files.archives.single().discarded }
+        gate.complete(Unit)
+        waitForIdle()
+        assertEquals(null, files.archives.single().manifest)
+        assertEquals(1, source.downloads.size)
+        assertEquals(0, calls.closed)
+    }
+
+    @Test
+    fun importStopsClosesItsFileAndReportsTheChangeWhenTheWholeGraphLeaves() = runSkikoComposeUiTest {
+        val server = FakeImportServer().apply { photoGate = CompletableDeferred() }
+        val file = sampleFile()
+        val calls = Calls()
+        val process = Process()
+        val recreation = Recreation(this)
+        val transfer = importTransfer(server, FakeImportFiles(file = file))
+        recreation.importHost({ transfer }, calls, process)
+        click("Open")
+        clickTag(DataImportTags.CONFIRM)
+        waitUntil(timeoutMillis = TIMEOUT) { server.photoStarted.isCompleted }
+
+        runOnIdle { process.signedIn.value = false }
+        waitUntilAtLeastOneExists(hasText("Signed out"), TIMEOUT)
+        // Архив закрывается только после остановки импорта: новых запросов после этого быть не может.
+        waitUntil(timeoutMillis = TIMEOUT) { file.closed }
+        waitUntil(timeoutMillis = TIMEOUT) { calls.changed == 1 }
+        server.photoGate!!.complete(Unit)
+        waitForIdle()
+        assertEquals(1, server.plantBodies.size)
+        assertEquals(1, server.photoBodies.size)
+        assertEquals(1, calls.changed)
+        assertEquals(0, calls.closed)
+    }
+
+    @Test
     fun rotationOnImportPreviewProgressAndSummaryKeepsTheRunAndEveryRequestIsSentOnce() = runSkikoComposeUiTest {
         val server = FakeImportServer()
         val file = sampleFile()
@@ -429,17 +495,17 @@ class DataTransferRotationTest {
         val server = FakeImportServer().apply { photoGate = CompletableDeferred() }
         val importFiles = FakeImportFiles(file = sampleFile())
         val calls = Calls()
+        val process = Process()
         val recreation = Recreation(this)
-        recreation.importHost({ importTransfer(server, importFiles) }.perRecreation(recreation), calls)
+        recreation.importHost({ importTransfer(server, importFiles) }.perRecreation(recreation), calls, process)
         click("Open")
         clickTag(DataImportTags.CONFIRM)
         waitUntil(timeoutMillis = TIMEOUT) { server.photoStarted.isCompleted }
+        val holder = process.holder<DataImportHolder>(NavRoutes.DATA_IMPORT)
 
         recreation.recreate(whileGone = {
             server.photoGate!!.complete(Unit)
-            waitFor { server.photoBodies.size == 3 }
-            // Запуск дописывает итог уже после последнего ответа сервера.
-            Thread.sleep(300)
+            waitFor { holder.phase is ImportPhase.Done }
         })
 
         waitUntilAtLeastOneExists(hasText("Import finished"), TIMEOUT)
@@ -512,10 +578,12 @@ class DataTransferRotationTest {
         val server = FakeImportServer()
         val importFiles = FakeImportFiles(file = sampleFile()).apply { pickGate = CompletableDeferred() }
         val calls = Calls()
+        val process = Process()
         val recreation = Recreation(this)
-        recreation.importHost({ importTransfer(server, importFiles) }.perRecreation(recreation), calls)
+        recreation.importHost({ importTransfer(server, importFiles) }.perRecreation(recreation), calls, process)
         click("Open")
         waitUntil(timeoutMillis = TIMEOUT) { importFiles.picks.size == 1 }
+        val picker = process.holder<ImportPickHolder>(NavRoutes.TABS_PROFILE)
         // Второе нажатие при открытом диалоге второго диалога не открывает.
         click("Open")
         waitForIdle()
@@ -526,7 +594,7 @@ class DataTransferRotationTest {
         assertEquals(1, importFiles.picks.size)
         recreation.recreate(whileGone = {
             importFiles.pickGate!!.complete(Unit)
-            Thread.sleep(300)
+            waitFor { picker.picked != null }
         })
 
         waitUntilAtLeastOneExists(hasText("The file holds 2 plants, 4 journal entries and 2 photos.", substring = true), TIMEOUT)
@@ -547,16 +615,18 @@ class DataTransferRotationTest {
     fun closedFileDialogOpensNothingAndTheNextTapAsksAgain() = runSkikoComposeUiTest {
         val importFiles = FakeImportFiles(file = sampleFile()).apply { pickResult = null }
         val calls = Calls()
+        val process = Process()
         val recreation = Recreation(this)
         val transfer = importTransfer(FakeImportServer(), importFiles)
-        recreation.importHost({ transfer }, calls)
+        recreation.importHost({ transfer }, calls, process)
         click("Open")
         waitUntil(timeoutMillis = TIMEOUT) { importFiles.picks.size == 1 }
+        // Первый диалог закрыт: его ответ дошёл до хранителя.
+        val picker = process.holder<ImportPickHolder>(NavRoutes.TABS_PROFILE)
+        waitFor { !picker.open }
         waitForIdle()
         assertTrue(importFiles.opened.isEmpty())
         importFiles.pickResult = document
-        // Первый диалог уже закрыт: его ответ дошёл до хранителя.
-        Thread.sleep(300)
         click("Open")
         waitUntil(timeoutMillis = TIMEOUT) { importFiles.picks.size == 2 }
         waitUntilAtLeastOneExists(hasTestTag(DataImportTags.PREVIEW), TIMEOUT)
@@ -599,6 +669,32 @@ class DataTransferRotationTest {
             @Suppress("UNCHECKED_CAST")
             value as T
         }
+    }
+
+    @Test
+    fun fileDialogLeftOpenWhenTheGraphLeavesDeliversNothingLater() = runSkikoComposeUiTest {
+        val importFiles = FakeImportFiles(file = sampleFile()).apply { pickGate = CompletableDeferred() }
+        val calls = Calls()
+        val process = Process()
+        val recreation = Recreation(this)
+        val transfer = importTransfer(FakeImportServer(), importFiles)
+        recreation.importHost({ transfer }, calls, process)
+        click("Open")
+        waitUntil(timeoutMillis = TIMEOUT) { importFiles.picks.size == 1 }
+        val picker = process.holder<ImportPickHolder>(NavRoutes.TABS_PROFILE)
+
+        runOnIdle { process.signedIn.value = false }
+        waitUntilAtLeastOneExists(hasText("Signed out"), TIMEOUT)
+        waitFor { !picker.open }
+        importFiles.pickGate!!.complete(Unit)
+        waitForIdle()
+        assertEquals(null, picker.picked)
+        assertTrue(importFiles.opened.isEmpty())
+    }
+
+    private object NeverCreates : ViewModelProvider.Factory {
+        override fun <T : ViewModel> create(modelClass: KClass<T>, extras: CreationExtras): T =
+            error("no holder of ${modelClass.simpleName} in this entry")
     }
 
     private fun waitFor(condition: () -> Boolean) {

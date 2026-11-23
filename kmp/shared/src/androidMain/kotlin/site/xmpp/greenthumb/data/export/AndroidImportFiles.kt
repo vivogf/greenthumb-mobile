@@ -9,6 +9,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import site.xmpp.greenthumb.core.platform.AppActivityHolder
 import site.xmpp.greenthumb.core.platform.awaitActivityResult
+import site.xmpp.greenthumb.core.platform.newActivityResultKey
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -24,8 +25,6 @@ private val importDirLock = Any()
 
 /** Каталог уже очищен в этом процессе: стартовой очисткой или открытием нового файла. */
 private var importDirCleared = false
-
-private var importRequestCounter = 0
 
 private var importFileCounter = 0
 
@@ -60,7 +59,7 @@ public class AndroidImportFiles(context: Context) : ImportFiles {
     override suspend fun pick(): ImportDocument? {
         if (AppActivityHolder.activity == null) return null
         return awaitActivityResult(
-            key = "gt-import-open-${importRequestCounter++}",
+            key = newActivityResultKey("gt-import-open"),
             contract = ActivityResultContracts.OpenDocument(),
             input = DOCUMENT_TYPES,
         )?.let { ImportDocument(it.toString()) }
@@ -108,7 +107,6 @@ public class AndroidImportFiles(context: Context) : ImportFiles {
             target.write(buffer, 0, read)
         }
     }
-
 
     private class ZipImportFile(private val zip: ZipFile, private val copy: File) : ImportFile {
         override val names: Set<String> =

@@ -23,6 +23,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import site.xmpp.greenthumb.core.network.ApiError
+import site.xmpp.greenthumb.core.platform.LocalHostRecreating
 import site.xmpp.greenthumb.data.export.DataExporter
 import site.xmpp.greenthumb.data.export.DataFiles
 import site.xmpp.greenthumb.data.export.ExportProgress
@@ -42,8 +43,8 @@ internal enum class SaveNote { None, Saved, Failed, ShareFailed }
  * The run of one export screen. It is kept in the ViewModel store of the navigation entry, so an Activity
  * recreation (tablet rotation) composes a new screen over the same run: no request is sent twice, and
  * the archive and the answer of an open «Сохранить в файл» dialog reach the new screen. The run ends
- * with [end]: the entry left the back stack or another screen covered it. A new process has no holder,
- * so it has no run.
+ * with [end]: the entry left the back stack, or its screen left the composition for any reason other
+ * than a recreation. A new process has no holder, so it has no run.
  */
 internal class DataExportHolder : ViewModel() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -157,8 +158,10 @@ private val exportHolderFactory = viewModelFactory { initializer { DataExportHol
 
 /**
  * The export holder of the entry [owner]; without an owner it lives as long as the composition.
- * When the screen leaves the composition and [stillOnTop] is false (another screen covers it), the run
- * ends, as it did before the holder; a recreated Activity leaves the entry on top and the run goes on.
+ * The run goes on only when the screen leaves the composition for a host recreation
+ * ([LocalHostRecreating]) with its entry still on top ([stillOnTop]). In every other case it ends, as it
+ * did before the holder: another screen covers it, or the whole signed-in graph is removed (sign-out,
+ * lost session) while the entry stays in the back stack of a navigation controller nobody shows.
  */
 @Composable
 internal fun rememberDataExportHolder(owner: ViewModelStoreOwner?, stillOnTop: () -> Boolean): DataExportHolder {
@@ -166,8 +169,9 @@ internal fun rememberDataExportHolder(owner: ViewModelStoreOwner?, stillOnTop: (
         if (owner == null) DataExportHolder() else ViewModelProvider.create(owner.viewModelStore, exportHolderFactory)[DataExportHolder::class]
     }
     val onTop by rememberUpdatedState(stillOnTop)
+    val recreating = LocalHostRecreating.current
     DisposableEffect(holder) {
-        onDispose { if (owner == null || !onTop()) holder.end() }
+        onDispose { if (owner == null || !onTop() || !recreating()) holder.end() }
     }
     return holder
 }

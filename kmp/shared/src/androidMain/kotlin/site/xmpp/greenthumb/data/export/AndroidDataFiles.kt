@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import site.xmpp.greenthumb.core.platform.AppActivityHolder
 import site.xmpp.greenthumb.core.platform.awaitActivityResult
+import site.xmpp.greenthumb.core.platform.newActivityResultKey
 import java.io.File
 import java.io.FileOutputStream
 import java.util.zip.ZipEntry
@@ -19,8 +20,6 @@ import java.util.zip.ZipOutputStream
 
 /** Подкаталог кэша для архивов экспорта; FileProvider открывает только его (res/xml/file_paths.xml). */
 private const val EXPORT_DIR = "gt-export"
-
-private var exportRequestCounter = 0
 
 private val exportDirLock = Any()
 
@@ -71,7 +70,7 @@ public class AndroidDataFiles(context: Context) : DataFiles {
         // The Activity that opened the dialog may be gone when the answer comes (rotation): the application
         // context writes the document.
         val target = awaitActivityResult(
-            key = "gt-export-save-${exportRequestCounter++}",
+            key = newActivityResultKey("gt-export-save"),
             contract = ActivityResultContracts.CreateDocument(ZIP_TYPE),
             input = file.fileName,
         ) ?: return SaveOutcome.Cancelled
@@ -102,7 +101,6 @@ public class AndroidDataFiles(context: Context) : DataFiles {
     override fun delete(file: ExportedFile) {
         File(file.path).delete()
     }
-
 
     private class ZipArchive(private val file: File) : ExportArchive {
         private val zip = ZipOutputStream(FileOutputStream(file).buffered()).apply {

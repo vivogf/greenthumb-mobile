@@ -92,7 +92,6 @@ class DataExportScreenTest {
         override val viewModelStore = ViewModelStore()
     }
 
-
     private fun ComposeUiTest.click(text: String) {
         waitUntilAtLeastOneExists(hasText(text) and hasClickAction(), TIMEOUT)
         onNode(hasText(text) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)

@@ -74,6 +74,8 @@ flow() { # flow <step>
 rotation() { a shell dumpsys window | grep -o 'mCurrentRotation=ROTATION_[0-9]*' | head -1; }
 creates() { a logcat -b events -d | grep -c 'wm_on_create_called.*com.greenthumbplantcare.MainActivity'; }
 pid() { a shell pidof "$PKG" | tr -d '\r'; }
+# A cold start inside the run would add its own onCreate and its dashboard GET /api/plants to the counts.
+[ -n "$(pid)" ] || { echo "the app is not running: open it and sign in first" >&2; exit 2; }
 CREATES=0
 ROTATIONS=0
 turn() { # turn <0|1> [covered]: rotate the device; the Activity must be created again in the same process

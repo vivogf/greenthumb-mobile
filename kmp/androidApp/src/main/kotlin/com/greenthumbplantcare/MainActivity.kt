@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,6 +20,7 @@ import site.xmpp.greenthumb.data.export.AndroidImportFiles
 import site.xmpp.greenthumb.data.export.DataTransfer
 import site.xmpp.greenthumb.core.platform.AppLocale
 import site.xmpp.greenthumb.core.platform.Connectivity
+import site.xmpp.greenthumb.core.platform.LocalHostRecreating
 import site.xmpp.greenthumb.core.platform.WindowColors
 import site.xmpp.greenthumb.ui.screens.diagnosis.ApiPlantDiagnoser
 import site.xmpp.greenthumb.ui.screens.species.ApiSpeciesIdentifier
@@ -77,31 +79,34 @@ class MainActivity : ComponentActivity() {
             savedId = savedInstanceState?.getString(STATE_PENDING_PLANT_ID),
         ) { extractPlantId(intent) }
         setContent {
-            App(
-                app.sessionGraph.manager,
-                connectivity,
-                app.plantGate,
-                app.sessionGraph.settings,
-                app.sessionGraph.push,
-                launchPlantId = launchPlantId,
-                onLaunchPlantIdConsumed = { launchPlantId = null },
-                // Kill-switch (Stage 12 п.1): вердикт на процесс — пересоздание
-                // Activity конфигурацией не перечитывает Remote Config.
-                killSwitch = app.sessionGraph.killSwitch,
-                apiClient = app.sessionGraph.client,
-                speciesIdentifier = ApiSpeciesIdentifier(app.sessionGraph.api),
-                plantDiagnoser = ApiPlantDiagnoser(app.sessionGraph.api),
-                // Один экземпляр на композицию: выбранный документ живёт в нём до открытия экрана импорта.
-                // Запуск экспорта и импорта держит запись стека навигации, поворот его не пересоздаёт.
-                dataTransfer = remember {
-                    DataTransfer(
-                        files = AndroidDataFiles(applicationContext),
-                        api = app.sessionGraph.api,
-                        appVersion = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty(),
-                        importFiles = AndroidImportFiles(applicationContext),
-                    )
-                },
-            )
+            // Rotation disposes the content with this flag set: an export or import run is kept for the next Activity.
+            CompositionLocalProvider(LocalHostRecreating provides { isChangingConfigurations }) {
+                App(
+                    app.sessionGraph.manager,
+                    connectivity,
+                    app.plantGate,
+                    app.sessionGraph.settings,
+                    app.sessionGraph.push,
+                    launchPlantId = launchPlantId,
+                    onLaunchPlantIdConsumed = { launchPlantId = null },
+                    // Kill-switch (Stage 12 п.1): вердикт на процесс — пересоздание
+                    // Activity конфигурацией не перечитывает Remote Config.
+                    killSwitch = app.sessionGraph.killSwitch,
+                    apiClient = app.sessionGraph.client,
+                    speciesIdentifier = ApiSpeciesIdentifier(app.sessionGraph.api),
+                    plantDiagnoser = ApiPlantDiagnoser(app.sessionGraph.api),
+                    // Один экземпляр на композицию: выбранный документ живёт в нём до открытия экрана импорта.
+                    // Запуск экспорта и импорта держит запись стека навигации, поворот его не пересоздаёт.
+                    dataTransfer = remember {
+                        DataTransfer(
+                            files = AndroidDataFiles(applicationContext),
+                            api = app.sessionGraph.api,
+                            appVersion = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty(),
+                            importFiles = AndroidImportFiles(applicationContext),
+                        )
+                    },
+                )
+            }
         }
     }
 
