@@ -27,7 +27,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import site.xmpp.greenthumb.core.platform.KeepAcrossRecreation
 import site.xmpp.greenthumb.core.platform.LocalHostRecreating
+import site.xmpp.greenthumb.core.platform.LocalRecreationKeep
 import site.xmpp.greenthumb.data.export.DataImporter
 import site.xmpp.greenthumb.data.export.ImportDocument
 import site.xmpp.greenthumb.data.export.ImportEnd
@@ -65,7 +67,11 @@ internal class DataImportHolder : ViewModel() {
     @Volatile
     private var opened: ImportFile? = null
 
-    /** The last screen's "plants changed" callback; used only when the run ends with no screen to tell. */
+    /**
+     * The last screen's "plants changed" callback; used only when the run ends with no screen to tell.
+     * It may then be called on a [Dispatchers.Default] thread (the completion of the cancelled scope).
+     * That is safe for the one callback the app passes: it only launches a coroutine in the graph scope.
+     */
     @Volatile
     var onDataChanged: (() -> Unit)? = null
 
@@ -183,11 +189,7 @@ internal fun rememberDataImportHolder(owner: ViewModelStoreOwner?, stillOnTop: (
     val holder = remember(owner) {
         if (owner == null) DataImportHolder() else ViewModelProvider.create(owner.viewModelStore, importHolderFactory)[DataImportHolder::class]
     }
-    val onTop by rememberUpdatedState(stillOnTop)
-    val recreating = LocalHostRecreating.current
-    DisposableEffect(holder) {
-        onDispose { if (owner == null || !onTop() || !recreating()) holder.end() }
-    }
+    KeepAcrossRecreation(holder, ownedByEntry = owner != null, stillOnTop = stillOnTop, end = holder::end)
     return holder
 }
 
@@ -249,9 +251,15 @@ public fun rememberImportPicker(
         if (owner == null) ImportPickHolder() else ViewModelProvider.create(owner.viewModelStore, pickHolderFactory)[ImportPickHolder::class]
     }
     val recreating = LocalHostRecreating.current
+    val keep = LocalRecreationKeep.current
     DisposableEffect(holder) {
+        keep?.claim(holder)
         onDispose {
-            if (owner == null) holder.end() else if (!recreating()) holder.drop()
+            when {
+                owner == null -> holder.end()
+                recreating() -> keep?.keep(holder, holder::drop)
+                else -> holder.drop()
+            }
         }
     }
     val deliver by rememberUpdatedState(onPicked)

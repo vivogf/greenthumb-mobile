@@ -9,6 +9,8 @@ import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import site.xmpp.greenthumb.core.platform.LocalHostRecreating
+import site.xmpp.greenthumb.core.platform.LocalRecreationKeep
+import site.xmpp.greenthumb.core.platform.RecreationKeep
 
 /**
  * Activity recreation on the desktop: [androidx.compose.ui.test.StateRestorationTester] is a TODO on
@@ -21,6 +23,9 @@ internal class Recreation(private val test: ComposeUiTest) {
     private val shown = mutableStateOf(true)
     private var registry: SaveableStateRegistry? = null
     private var recreating = false
+
+    /** Lives as long as the Activity ViewModel store: across every recreation of this host. */
+    val keep = RecreationKeep()
 
     /** What the last [recreate] put into the saved state; `null` before the first one. */
     var saved: Map<String, List<Any?>>? = null
@@ -36,6 +41,7 @@ internal class Recreation(private val test: ComposeUiTest) {
                 CompositionLocalProvider(
                     LocalSaveableStateRegistry provides current,
                     LocalHostRecreating provides { recreating },
+                    LocalRecreationKeep provides keep,
                 ) { content() }
             }
         }

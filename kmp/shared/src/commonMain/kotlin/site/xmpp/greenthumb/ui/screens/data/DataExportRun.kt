@@ -1,11 +1,9 @@
 package site.xmpp.greenthumb.ui.screens.data
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -23,7 +21,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import site.xmpp.greenthumb.core.network.ApiError
-import site.xmpp.greenthumb.core.platform.LocalHostRecreating
+import site.xmpp.greenthumb.core.platform.KeepAcrossRecreation
 import site.xmpp.greenthumb.data.export.DataExporter
 import site.xmpp.greenthumb.data.export.DataFiles
 import site.xmpp.greenthumb.data.export.ExportProgress
@@ -158,20 +156,13 @@ private val exportHolderFactory = viewModelFactory { initializer { DataExportHol
 
 /**
  * The export holder of the entry [owner]; without an owner it lives as long as the composition.
- * The run goes on only when the screen leaves the composition for a host recreation
- * ([LocalHostRecreating]) with its entry still on top ([stillOnTop]). In every other case it ends, as it
- * did before the holder: another screen covers it, or the whole signed-in graph is removed (sign-out,
- * lost session) while the entry stays in the back stack of a navigation controller nobody shows.
+ * When the run goes on and when it ends: [KeepAcrossRecreation].
  */
 @Composable
 internal fun rememberDataExportHolder(owner: ViewModelStoreOwner?, stillOnTop: () -> Boolean): DataExportHolder {
     val holder = remember(owner) {
         if (owner == null) DataExportHolder() else ViewModelProvider.create(owner.viewModelStore, exportHolderFactory)[DataExportHolder::class]
     }
-    val onTop by rememberUpdatedState(stillOnTop)
-    val recreating = LocalHostRecreating.current
-    DisposableEffect(holder) {
-        onDispose { if (owner == null || !onTop() || !recreating()) holder.end() }
-    }
+    KeepAcrossRecreation(holder, ownedByEntry = owner != null, stillOnTop = stillOnTop, end = holder::end)
     return holder
 }

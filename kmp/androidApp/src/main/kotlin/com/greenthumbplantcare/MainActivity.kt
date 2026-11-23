@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModelProvider
 import kotlin.math.floor
 import site.xmpp.greenthumb.App
 import site.xmpp.greenthumb.core.platform.AppActivityHolder
@@ -21,6 +22,8 @@ import site.xmpp.greenthumb.data.export.DataTransfer
 import site.xmpp.greenthumb.core.platform.AppLocale
 import site.xmpp.greenthumb.core.platform.Connectivity
 import site.xmpp.greenthumb.core.platform.LocalHostRecreating
+import site.xmpp.greenthumb.core.platform.LocalRecreationKeep
+import site.xmpp.greenthumb.core.platform.RecreationKeep
 import site.xmpp.greenthumb.core.platform.WindowColors
 import site.xmpp.greenthumb.ui.screens.diagnosis.ApiPlantDiagnoser
 import site.xmpp.greenthumb.ui.screens.species.ApiSpeciesIdentifier
@@ -78,9 +81,14 @@ class MainActivity : ComponentActivity() {
             isRecreate = savedInstanceState != null,
             savedId = savedInstanceState?.getString(STATE_PENDING_PLANT_ID),
         ) { extractPlantId(intent) }
+        val recreationKeep = ViewModelProvider(this)[RecreationKeep::class.java]
         setContent {
-            // Rotation disposes the content with this flag set: an export or import run is kept for the next Activity.
-            CompositionLocalProvider(LocalHostRecreating provides { isChangingConfigurations }) {
+            // Rotation disposes the content with this flag set: an export, import or camera run is kept for the next Activity.
+            // What is kept waits in the Activity ViewModel store; App() ends it when no screen takes it back.
+            CompositionLocalProvider(
+                LocalHostRecreating provides { isChangingConfigurations },
+                LocalRecreationKeep provides recreationKeep,
+            ) {
                 App(
                     app.sessionGraph.manager,
                     connectivity,

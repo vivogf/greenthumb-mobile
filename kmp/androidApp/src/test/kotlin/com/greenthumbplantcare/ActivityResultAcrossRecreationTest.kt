@@ -1,5 +1,7 @@
 package com.greenthumbplantcare
 
+import android.content.Context
+import android.content.Intent
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.core.app.ActivityOptionsCompat
@@ -13,8 +15,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import site.xmpp.greenthumb.core.platform.awaitActivityResult
-import android.content.Context
-import android.content.Intent
 
 /** The request that waits for a system screen across an Activity recreation (export save, import pick). */
 class ActivityResultAcrossRecreationTest {

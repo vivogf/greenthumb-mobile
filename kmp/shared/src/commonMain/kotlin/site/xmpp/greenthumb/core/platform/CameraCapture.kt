@@ -13,9 +13,11 @@ sealed interface CameraStatus {
 
     /**
      * The preview runs and the shutter works; [hasFlash] is false on devices without a flash unit. [maxZoom] is the
-     * largest zoom ratio the bound camera reports (1 when it cannot zoom).
+     * largest zoom ratio the bound camera reports (1 when it cannot zoom). [frameAspect] is the width to height of
+     * the upright frame the camera delivers; null when the platform does not know it, and the screen then takes
+     * the shape of its window.
      */
-    data class Ready(val hasFlash: Boolean, val maxZoom: Float = 1f) : CameraStatus
+    data class Ready(val hasFlash: Boolean, val maxZoom: Float = 1f, val frameAspect: Float? = null) : CameraStatus
 
     /** The camera permission was refused; [permanent] when the system no longer shows its dialog. */
     data class Denied(val permanent: Boolean) : CameraStatus

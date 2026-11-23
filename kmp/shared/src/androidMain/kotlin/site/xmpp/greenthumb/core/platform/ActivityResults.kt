@@ -38,6 +38,9 @@ internal suspend fun <I, O> awaitActivityResult(key: String, contract: ActivityR
  * registry belongs to a recreated Activity: it restored the request under [key] from the saved state, so
  * registering the same key there receives the answer, even one that arrived before the registration.
  * The system screen is opened once. Runs on the caller's thread, which must be the main thread.
+ *
+ * Public only for its unit test: local Android tests live in the androidApp module, which sees no internals of
+ * this one. App code calls the overload that takes the registries from [AppActivityHolder].
  */
 public suspend fun <I, O> awaitActivityResult(
     registries: Flow<ActivityResultRegistry?>,

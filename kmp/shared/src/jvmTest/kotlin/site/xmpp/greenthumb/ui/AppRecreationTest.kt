@@ -20,14 +20,17 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.CompletableDeferred
 import site.xmpp.greenthumb.App
 import site.xmpp.greenthumb.core.network.ApiClient
 import site.xmpp.greenthumb.core.network.GreenThumbApi
 import site.xmpp.greenthumb.core.network.SessionRecoveryProvider
 import site.xmpp.greenthumb.core.platform.Connectivity
 import site.xmpp.greenthumb.core.platform.LocalRecoveryKeyVault
+import site.xmpp.greenthumb.core.platform.LocalRecreationKeep
 import site.xmpp.greenthumb.core.platform.PushTokens
 import site.xmpp.greenthumb.core.platform.RecoveryKeyVault
+import site.xmpp.greenthumb.core.platform.RecreationKeep
 import site.xmpp.greenthumb.core.platform.VaultGetResult
 import site.xmpp.greenthumb.core.storage.AppLanguage
 import site.xmpp.greenthumb.core.storage.SecureStoreKeys
@@ -180,6 +183,56 @@ class AppRecreationTest {
         assertEquals(SessionState.RetryNeeded, device.session.state.value, "the session itself did not change")
     }
 
+    @Test
+    fun a_run_kept_for_a_recreation_ends_when_the_app_shows_a_screen_without_the_graph() = runDesktopComposeUiTest {
+        val device = keyNotFoundDevice()
+        var ended = 0
+        // What a screen of the old Activity left behind for the new one.
+        val keep = RecreationKeep().apply { keep(Any()) { ended++ } }
+        setContent {
+            CompositionLocalProvider(LocalRecoveryKeyVault provides FakeVault(), LocalRecreationKeep provides keep) {
+                App(
+                    session = device.session,
+                    connectivity = device.connectivity,
+                    plants = PlantRepositoryOpener { error("no account is signed in") },
+                    settings = device.settings,
+                    push = object : PushTokens() {},
+                )
+            }
+        }
+
+        waitUntilAtLeastOneExists(hasText(KEY_NOT_FOUND), TIMEOUT)
+        waitForIdle()
+        assertEquals(1, ended)
+    }
+
+    @Test
+    fun a_run_kept_for_a_recreation_stays_while_the_app_has_not_decided_its_first_screen() = runDesktopComposeUiTest {
+        val never = CompletableDeferred<Unit>()
+        val device = device(storedKey = VAULT_TEST_KEY) {
+            never.await()
+            error("unreachable")
+        }
+        closers += { never.cancel() }
+        var ended = 0
+        // What a screen of the old Activity left behind for the new one.
+        val keep = RecreationKeep().apply { keep(Any()) { ended++ } }
+        setContent {
+            CompositionLocalProvider(LocalRecoveryKeyVault provides FakeVault(), LocalRecreationKeep provides keep) {
+                App(
+                    session = device.session,
+                    connectivity = device.connectivity,
+                    plants = PlantRepositoryOpener { error("no account is signed in") },
+                    settings = device.settings,
+                    push = object : PushTokens() {},
+                )
+            }
+        }
+
+        waitForIdle()
+        assertEquals(null, device.session.state.value, "the session start is still running")
+        assertEquals(0, ended)
+    }
     private companion object {
         const val TIMEOUT: Long = 10_000L
         const val KEY_NOT_FOUND: String = "Key not found"

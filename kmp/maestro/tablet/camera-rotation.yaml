@@ -1,0 +1,83 @@
+# Smart camera across tablet rotations (VAL-TAB-018, VAL-TAB-019). Keyless: sign in first with
+# tablet/two-pane-signin.yaml. English UI, staging build, emulator-5556. Run through
+# tablet/camera-rotation-check.sh: it rotates the tablet with adb between the stages (Maestro orientation
+# names mean rotation, not shape) and measures the viewfinder from a UI dump. No stage takes a screenshot.
+#   maestro test --udid emulator-5556 --no-ansi -e STEP=<stage> camera-rotation.yaml
+#
+#   open        restart the app and open the smart camera: live viewfinder
+#   viewfinder  the viewfinder is still open (after a rotation; no restart)
+#   shoot       take a photo: the after-shot screen with «Identify species» and «Retake»
+#   kept        the after-shot screen is still open (after a rotation)
+#   send        tap «Identify species». ONE PAID Pl@ntNet CALL: only with the owner keys loaded in staging
+#   result      the identify answer is on screen and the loading line is gone
+#   close       leave the camera with its ✕: the dashboard is back
+appId: com.greenthumbplantcare.debug
+name: GreenThumb camera rotation (${STEP})
+---
+- runFlow:
+    when:
+      true: ${STEP == 'open'}
+    commands:
+      - launchApp:
+          stopApp: true
+      - extendedWaitUntil:
+          visible: "My Plants"
+          timeout: 40000
+      - tapOn: "Smart camera"
+      - runFlow:
+          when:
+            visible: "While using the app"
+          commands:
+            - tapOn: "While using the app"
+- runFlow:
+    when:
+      true: ${STEP == 'open' || STEP == 'viewfinder'}
+    commands:
+      - extendedWaitUntil:
+          visible: "Photograph the plant"
+          timeout: 20000
+      - assertVisible: "Close the camera"
+      - assertVisible: "Choose from gallery"
+      - assertNotVisible: "Retake"
+
+- runFlow:
+    when:
+      true: ${STEP == 'shoot'}
+    commands:
+      - tapOn: "Photograph the plant"
+- runFlow:
+    when:
+      true: ${STEP == 'shoot' || STEP == 'kept'}
+    commands:
+      - extendedWaitUntil:
+          visible: "Retake"
+          timeout: 20000
+      - assertVisible: "Selected photo"
+      - assertVisible: "Identify species"
+      - assertNotVisible: "Photograph the plant"
+
+- runFlow:
+    when:
+      true: ${STEP == 'send'}
+    commands:
+      - assertVisible: "Retake"
+      - tapOn: "Identify species"
+
+- runFlow:
+    when:
+      true: ${STEP == 'result'}
+    commands:
+      - extendedWaitUntil:
+          visible: "Take another"
+          timeout: 90000
+      - assertNotVisible: "Identifying the species…"
+      - assertNotVisible: "Retake"
+
+- runFlow:
+    when:
+      true: ${STEP == 'close'}
+    commands:
+      - tapOn: "Close the camera"
+      - extendedWaitUntil:
+          visible: "My Plants"
+          timeout: 20000

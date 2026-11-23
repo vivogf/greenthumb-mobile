@@ -19,6 +19,7 @@ import site.xmpp.greenthumb.core.platform.AppLocaleSyncRoot
 import site.xmpp.greenthumb.core.platform.AppVersion
 import site.xmpp.greenthumb.core.platform.Clipboard
 import site.xmpp.greenthumb.core.platform.Connectivity
+import site.xmpp.greenthumb.core.platform.EndKeptRuns
 import site.xmpp.greenthumb.core.platform.KillSwitchVerdict
 import site.xmpp.greenthumb.core.platform.OpenUrl
 import site.xmpp.greenthumb.core.platform.PushTokens
@@ -246,6 +247,7 @@ fun App(
             // входа — только ссылку в стор. Пока Allowed/проверка идёт —
             // обычный старт.
             if (killSwitchVerdict is KillSwitchVerdict.Blocked) {
+                EndKeptRuns()
                 GtPageRoot {
                     GtUpdateRequiredScreen(
                         onOpenStore = { OpenUrl.open(platformStoreUrl) },
@@ -273,6 +275,7 @@ fun App(
                 // Дашборд отложен до завершения окна (RN: вкладки не показываются
                 // из show-key). Смена языка пересчитывает route от того же
                 // состояния — окно не теряется.
+                EndKeptRuns()
                 GtPageRoot {
                     PostSignInHost(
                         surface = postSignIn!!,
@@ -295,6 +298,9 @@ fun App(
                     } else {
                         route
                     }
+                // Запуск, оставленный поворотом экрану графа аккаунта (экспорт, импорт, камера), забрать некому, когда
+                // новая Activity показывает другой экран. Loading не в счёт: это первый кадр до чтения настроек.
+                if (effectiveRoute != StartRoute.Dashboard && effectiveRoute != StartRoute.Loading) EndKeptRuns()
                 when (effectiveRoute) {
                     StartRoute.Loading -> GtSplash()
                     StartRoute.RetrySignIn -> GtPageRoot {

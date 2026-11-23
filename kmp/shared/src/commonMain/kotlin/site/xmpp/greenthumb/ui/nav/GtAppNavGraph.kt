@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -471,6 +472,8 @@ public fun GtAppNavGraph(
                                 popUpTo(NavRoutes.SMART_CAMERA) { inclusive = true }
                             }
                         },
+                        owner = entry,
+                        stillOnTop = { navController.currentBackStackEntry?.id == entry.id },
                     )
                 }
             }
@@ -535,6 +538,8 @@ public fun GtAppNavGraph(
                                         popUpTo(route) { inclusive = true }
                                     }
                                 },
+                                owner = entry,
+                                stillOnTop = { navController.currentBackStackEntry?.id == entry.id },
                             )
                         }
                     }
@@ -759,6 +764,8 @@ private fun SmartCameraRoute(
     diagnoser: StandaloneDiagnoser?,
     onClose: () -> Unit,
     onAddToMine: (AddPlantDraft) -> Unit,
+    owner: ViewModelStoreOwner,
+    stillOnTop: () -> Boolean,
 ) {
     val repo = remember(userId) { userId?.let { plants.open(it) } }
     val myPlants by remember(repo) {
@@ -779,6 +786,8 @@ private fun SmartCameraRoute(
         myPlants = myPlants,
         journal = journal,
         onModeChange = SmartCameraModeMemory.App::remember,
+        owner = owner,
+        stillOnTop = stillOnTop,
     )
 }
 
@@ -800,6 +809,8 @@ private fun PlantCameraRoute(
     useCover: Boolean,
     onClose: () -> Unit,
     onAddToMine: (AddPlantDraft) -> Unit,
+    owner: ViewModelStoreOwner,
+    stillOnTop: () -> Boolean,
 ) {
     val repo = remember(userId) { plants.open(userId) }
     // Looked up once: a later list change must not rebuild the open camera.
@@ -836,5 +847,7 @@ private fun PlantCameraRoute(
         plant = chip,
         plantDiagnoser = plantDiagnoser,
         initialPhoto = cover?.let { url -> { DiagnosisLogic.coverPhoto(url, plantDiagnoser::fetchPhoto) } },
+        owner = owner,
+        stillOnTop = stillOnTop,
     )
 }

@@ -6,6 +6,9 @@
 #
 #   login      signed-out app (clears the app data): login choice and the key entry screen
 #   dashboard  list, card (also with the Healthy filter) and grid view (ends in list view)
+#   card-all   Card view under «All», scrolled to the healthy plant PLANT in an account that also has a due plant:
+#              the healthy card has no Water button band. Stays in card view, so the card can be measured from
+#              a UI dump; run `dashboard` afterwards to go back to list view
 #   detail     PLANT's detail: top, timeline, photo viewer
 #   addplant   Add Plant collapsed and with «More options» open
 #   profile    Profile top and bottom
@@ -75,6 +78,20 @@ name: GreenThumb phone layout (${STEP})
       - waitForAnimationToEnd
       - takeScreenshot: phone-dashboard-grid
       - tapOn: "List view"
+
+- runFlow:
+    when:
+      true: ${STEP == 'card-all'}
+    commands:
+      - tapOn: "All"
+      - tapOn: "Card view"
+      - waitForAnimationToEnd
+      - scrollUntilVisible:
+          element: "Open plant card ${PLANT}"
+          direction: DOWN
+          centerElement: true
+      - waitForAnimationToEnd
+      - takeScreenshot: phone-dashboard-card-all-healthy
 
 - runFlow:
     when:

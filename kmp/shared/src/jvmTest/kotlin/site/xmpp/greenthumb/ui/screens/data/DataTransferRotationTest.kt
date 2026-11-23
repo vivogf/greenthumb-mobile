@@ -27,6 +27,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.CompletableDeferred
 import site.xmpp.greenthumb.core.platform.AppEnvironment
+import site.xmpp.greenthumb.core.platform.EndKeptRuns
 import site.xmpp.greenthumb.data.export.DataExporter
 import site.xmpp.greenthumb.data.export.DataImporter
 import site.xmpp.greenthumb.data.export.DataTransfer
@@ -129,6 +130,7 @@ class DataTransferRotationTest {
         setContent {
             AppEnvironment(customAppLocale = "en") {
                 GreenThumbTheme(darkTheme = false) {
+                    // Как App(): экран вне графа вошедшего пользователя останавливает то, что осталось от поворота.
                     if (process.signedIn.value) {
                         val nav = rememberNavController()
                         process.nav = nav
@@ -140,6 +142,7 @@ class DataTransferRotationTest {
                             composable(OTHER) { Text("Other screen") }
                         }
                     } else {
+                        EndKeptRuns()
                         Text("Signed out")
                     }
                 }
@@ -692,6 +695,78 @@ class DataTransferRotationTest {
         assertTrue(importFiles.opened.isEmpty())
     }
 
+    @Test
+    fun exportKeptForARotationStopsWhenTheNewActivityShowsNoGraph() = runSkikoComposeUiTest {
+        val gate = CompletableDeferred<Unit>()
+        val source = onePlant().apply { downloadGate = gate }
+        val files = MemoryDataFiles()
+        val calls = Calls()
+        val process = Process()
+        val recreation = Recreation(this)
+        val transfer = exportTransfer(source, files)
+        recreation.exportHost({ transfer }, calls, process)
+        click("Open")
+        waitUntilAtLeastOneExists(hasText("Downloading photos: 0 of 1"), TIMEOUT)
+
+        // Сессия кончилась, пока Activity пересоздавалась: новая Activity граф не показывает.
+        recreation.recreate(whileGone = { process.signedIn.value = false })
+
+        waitUntilAtLeastOneExists(hasText("Signed out"), TIMEOUT)
+        waitUntil(timeoutMillis = TIMEOUT) { files.archives.single().discarded }
+        gate.complete(Unit)
+        waitForIdle()
+        assertEquals(null, files.archives.single().manifest)
+        assertEquals(1, source.downloads.size)
+        assertEquals(0, calls.closed)
+    }
+
+    @Test
+    fun importKeptForARotationStopsAndClosesItsFileWhenTheNewActivityShowsNoGraph() = runSkikoComposeUiTest {
+        val server = FakeImportServer().apply { photoGate = CompletableDeferred() }
+        val file = sampleFile()
+        val calls = Calls()
+        val process = Process()
+        val recreation = Recreation(this)
+        val transfer = importTransfer(server, FakeImportFiles(file = file))
+        recreation.importHost({ transfer }, calls, process)
+        click("Open")
+        clickTag(DataImportTags.CONFIRM)
+        waitUntil(timeoutMillis = TIMEOUT) { server.photoStarted.isCompleted }
+
+        recreation.recreate(whileGone = { process.signedIn.value = false })
+
+        waitUntilAtLeastOneExists(hasText("Signed out"), TIMEOUT)
+        waitUntil(timeoutMillis = TIMEOUT) { file.closed }
+        waitUntil(timeoutMillis = TIMEOUT) { calls.changed == 1 }
+        server.photoGate!!.complete(Unit)
+        waitForIdle()
+        assertEquals(1, server.plantBodies.size)
+        assertEquals(1, server.photoBodies.size)
+        assertEquals(1, calls.changed)
+        assertEquals(0, calls.closed)
+    }
+
+    @Test
+    fun fileDialogKeptForARotationIsDroppedWhenTheNewActivityShowsNoGraph() = runSkikoComposeUiTest {
+        val importFiles = FakeImportFiles(file = sampleFile()).apply { pickGate = CompletableDeferred() }
+        val calls = Calls()
+        val process = Process()
+        val recreation = Recreation(this)
+        val transfer = importTransfer(FakeImportServer(), importFiles)
+        recreation.importHost({ transfer }, calls, process)
+        click("Open")
+        waitUntil(timeoutMillis = TIMEOUT) { importFiles.picks.size == 1 }
+        val picker = process.holder<ImportPickHolder>(NavRoutes.TABS_PROFILE)
+
+        recreation.recreate(whileGone = { process.signedIn.value = false })
+
+        waitUntilAtLeastOneExists(hasText("Signed out"), TIMEOUT)
+        waitFor { !picker.open }
+        importFiles.pickGate!!.complete(Unit)
+        waitForIdle()
+        assertEquals(null, picker.picked)
+        assertTrue(importFiles.opened.isEmpty())
+    }
     private object NeverCreates : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: KClass<T>, extras: CreationExtras): T =
             error("no holder of ${modelClass.simpleName} in this entry")

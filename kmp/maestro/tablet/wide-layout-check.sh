@@ -81,8 +81,11 @@ flow() { # flow <step> <plant> [text]
 }
 snapshot() { # snapshot <name>: screenshot + UI dump into $OUT
     a exec-out screencap -p > "$OUT/$1.png"
+    # Without the rm a failed dump would leave the last stage's file to be measured under this name.
+    a shell rm -f /sdcard/gt-wide.xml
     a shell uiautomator dump /sdcard/gt-wide.xml > /dev/null 2>&1
-    a exec-out cat /sdcard/gt-wide.xml > "$OUT/$1.xml"
+    a exec-out cat /sdcard/gt-wide.xml > "$OUT/$1.xml" 2>/dev/null
+    grep -q '<node' "$OUT/$1.xml" || { fail "$1: no UI dump"; return 1; }
 }
 ime_top() { a shell dumpsys window | tr -d '\r' | sed -n 's/.*InsetsSource id=[0-9]* type=ime frame=\[0,\([0-9]*\)\].*visible=true.*/\1/p' | head -1; }
 measure() { # measure <kind> <name> [more args]: PASS/FAIL lines from the dump
