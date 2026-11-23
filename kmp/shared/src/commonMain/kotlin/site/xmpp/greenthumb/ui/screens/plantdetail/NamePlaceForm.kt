@@ -1,5 +1,7 @@
 package site.xmpp.greenthumb.ui.screens.plantdetail
 
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import site.xmpp.greenthumb.core.network.Patch
 import site.xmpp.greenthumb.core.network.PatchPlantDto
 
@@ -83,6 +85,45 @@ public data class NamePlaceForm(
     }
 
     public companion object {
+        /**
+         * Keeps the open sheet (or `null`, no sheet) across an Activity recreation. A flat list of strings,
+         * numbers and booleans: [labels] go last because their count is not fixed here.
+         */
+        public val Saver: Saver<NamePlaceForm?, Any> = listSaver(
+            save = { form ->
+                if (form == null) {
+                    emptyList()
+                } else {
+                    listOf(
+                        form.originalName,
+                        form.originalLocation,
+                        form.name,
+                        form.preset,
+                        form.custom,
+                        form.customText,
+                        form.initialPreset,
+                    ) + form.labels
+                }
+            },
+            restore = { saved ->
+                if (saved.size < SAVED_FIXED_FIELDS) {
+                    null
+                } else {
+                    NamePlaceForm(
+                        originalName = saved[0] as String,
+                        originalLocation = saved[1] as String,
+                        name = saved[2] as String,
+                        preset = saved[3] as Int?,
+                        custom = saved[4] as Boolean,
+                        customText = saved[5] as String,
+                        initialPreset = saved[6] as Int?,
+                        labels = saved.drop(SAVED_FIXED_FIELDS).map { it as String },
+                    )
+                }
+            },
+        )
+
+        private const val SAVED_FIXED_FIELDS = 7
         /** Server limit for `name` and `location` (`server/plants/plantInput.ts`). */
         public const val MAX_LENGTH: Int = 200
 

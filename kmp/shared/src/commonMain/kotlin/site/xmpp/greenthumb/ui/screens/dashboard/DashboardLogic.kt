@@ -1,11 +1,15 @@
 package site.xmpp.greenthumb.ui.screens.dashboard
 
+import androidx.compose.ui.unit.Dp
 import kotlinx.datetime.LocalDate
 import site.xmpp.greenthumb.core.network.PlantDto
 import site.xmpp.greenthumb.data.WateringStatus
 import site.xmpp.greenthumb.data.daysUntilWatering
 import site.xmpp.greenthumb.data.wateringStatus
 import site.xmpp.greenthumb.season.SeasonContext
+import site.xmpp.greenthumb.ui.nav.GtWidthClass
+import site.xmpp.greenthumb.ui.theme.Sizes
+import site.xmpp.greenthumb.ui.theme.Spacing
 
 /** Фильт-табы дашборда (RN `type Filter = 'all' | 'needsWater' | 'healthy'`). */
 public enum class DashboardFilter {
@@ -140,3 +144,16 @@ public fun dashboardBody(hasPlants: Boolean, firstLoadSettled: Boolean, everSync
         !everSynced -> DashboardBody.LoadFailed
         else -> DashboardBody.Empty
     }
+
+/**
+ * Columns of the dashboard grid for the width between its side paddings. A Compact window keeps the
+ * phone's three columns. A wider window fits as many cells of at least [Sizes.gridCellMin] as the width
+ * holds, so a cell never grows to twice that width.
+ */
+internal fun plantGridColumns(widthClass: GtWidthClass, available: Dp): Int {
+    if (widthClass == GtWidthClass.Compact) return GRID_COLUMNS_COMPACT
+    val gap = Spacing.sm
+    return ((available + gap) / (Sizes.gridCellMin + gap)).toInt().coerceAtLeast(1)
+}
+
+private const val GRID_COLUMNS_COMPACT = 3

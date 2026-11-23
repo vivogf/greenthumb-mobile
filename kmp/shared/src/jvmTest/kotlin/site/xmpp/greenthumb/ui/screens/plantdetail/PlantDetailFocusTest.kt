@@ -20,6 +20,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.performTextInput
 // v2, а не runDesktopComposeUiTest: тот создаёт DesktopComposeUiTest с useStandardTestDispatcherForComposition = false,
 // то есть композиция получает UnconfinedTestDispatcher. Тогда в CaptionDialog корутина rememberCoroutineScope после
@@ -195,6 +196,24 @@ class PlantDetailFocusTest {
         assertEquals(0, focused.fetchSemanticsNodes().size, "no field keeps focus after the dialog closed")
     }
 
+    /** VAL-TAB-020: a rotation recreates the Activity; the note being typed stays in the field. */
+    @Test
+    fun typedNote_survivesRecreation() {
+        val server = Server()
+        val repo = openRepo(server)
+        runSkikoComposeUiTest {
+            val recreation = site.xmpp.greenthumb.ui.Recreation(this)
+            recreation.setContent { TimelineAndJournal(repo, TimelinePick()) }
+            focusNote()
+            onNode(noteInput).performTextInput("Draft note")
+            waitForIdle()
+
+            recreation.recreate()
+
+            waitUntil(timeoutMillis = TIMEOUT) { onAllNodes(noteInput).fetchSemanticsNodes().isNotEmpty() }
+            onNode(noteInput).assertTextEquals("Draft note", includeEditableText = true)
+        }
+    }
     @Test
     fun captionSaveAndCancel_leaveNoFieldFocused_andNoteFieldStillTakesText() {
         val server = Server()

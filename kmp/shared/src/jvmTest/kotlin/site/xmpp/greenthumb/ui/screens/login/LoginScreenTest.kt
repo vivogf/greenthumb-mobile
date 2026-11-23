@@ -299,7 +299,7 @@ class LoginScreenTest {
     @Test
     fun card_fills_width_minus_outer_padding() = try {
         rememberLocale()
-        runDesktopComposeUiTest {
+        runDesktopComposeUiTest(width = 384, height = 800) {
             setContent {
                 AppEnvironment(customAppLocale = "en") {
                     GreenThumbTheme(darkTheme = true) {
@@ -314,6 +314,34 @@ class LoginScreenTest {
             kotlin.test.assertEquals(root.left + inset, card.left, 0.5f)
             kotlin.test.assertEquals(root.right - inset, card.right, 0.5f)
             kotlin.test.assertEquals(root.width - 2 * inset, card.width, 0.5f)
+        }
+    } finally {
+        restoreLocale()
+    }
+
+    /** VAL-TAB-015: on a tablet the card stays inside the 600 dp readable column, centred, in every mode. */
+    @Test
+    fun card_is_a_centred_readable_column_in_a_wide_window() = try {
+        rememberLocale()
+        for (window in listOf(800 to 1280, 1280 to 800)) {
+            for (start in LoginMode.entries) {
+                runDesktopComposeUiTest(width = window.first, height = window.second) {
+                    setContent {
+                        AppEnvironment(customAppLocale = "ru") {
+                            GreenThumbTheme(darkTheme = false) {
+                                LoginScreen(session = newSession(), initialMode = start)
+                            }
+                        }
+                    }
+                    waitUntilAtLeastOneExists(hasTestTag(LoginTags.CARD), TIMEOUT)
+                    val root = onNodeWithTag(LoginTags.ROOT).fetchSemanticsNode().boundsInRoot
+                    val card = onNodeWithTag(LoginTags.CARD).fetchSemanticsNode().boundsInRoot
+                    val dp = density.density
+                    kotlin.test.assertEquals(window.first * 1f, root.width, 0.5f, "$window $start: the page keeps the window width")
+                    kotlin.test.assertEquals(568f * dp, card.width, 0.5f, "$window $start: 600 dp column minus 2 × 16 dp")
+                    kotlin.test.assertEquals(card.left - root.left, root.right - card.right, 1f, "$window $start: centred")
+                }
+            }
         }
     } finally {
         restoreLocale()
@@ -457,6 +485,76 @@ class LoginScreenTest {
             waitUntilAtLeastOneExists(hasText("Invalid recovery key"), TIMEOUT)
             waitForIdle()
             kotlin.test.assertEquals(emptyList(), server.loginBodies.toList(), "nothing reached the server")
+        }
+    } finally {
+        restoreLocale()
+    }
+
+    /**
+     * VAL-TAB-020: a rotation recreates the Activity; the key form and what was typed stay. The typed key is
+     * a secret: it must not go into the saved state (the Android Bundle).
+     */
+    @Test
+    fun key_mode_and_typed_key_survive_recreation_outside_the_saved_state() = try {
+        rememberLocale()
+        val session = newSession()
+        runDesktopComposeUiTest {
+            val recreation = site.xmpp.greenthumb.ui.Recreation(this)
+            val entry = object : androidx.lifecycle.ViewModelStoreOwner {
+                override val viewModelStore = androidx.lifecycle.ViewModelStore()
+            }
+            recreation.setContent {
+                AppEnvironment(customAppLocale = "en") {
+                    GreenThumbTheme(darkTheme = false) {
+                        LoginScreen(session = session, keyOwner = entry)
+                    }
+                }
+            }
+            waitUntilAtLeastOneExists(hasText("I Have a Key"), TIMEOUT)
+            onNodeWithText("I Have a Key").performClick()
+            waitUntilAtLeastOneExists(hasSetTextAction(), TIMEOUT)
+            onNode(hasSetTextAction()).performTextInput("typed-key-1234")
+            waitForIdle()
+
+            recreation.recreate()
+
+            waitUntilAtLeastOneExists(hasText("Welcome Back"), TIMEOUT)
+            waitUntilAtLeastOneExists(hasSetTextAction() and hasText("typed-key-1234"), TIMEOUT)
+            kotlin.test.assertFalse(
+                recreation.saved.toString().contains("typed-key"),
+                "the typed key is not in the saved state: ${recreation.saved}",
+            )
+        }
+    } finally {
+        restoreLocale()
+    }
+
+    @Test
+    fun back_from_the_key_form_forgets_the_typed_key() = try {
+        rememberLocale()
+        val session = newSession()
+        runDesktopComposeUiTest {
+            setContent {
+                AppEnvironment(customAppLocale = "en") {
+                    GreenThumbTheme(darkTheme = false) {
+                        LoginScreen(session = session)
+                    }
+                }
+            }
+            waitUntilAtLeastOneExists(hasText("I Have a Key"), TIMEOUT)
+            onNodeWithText("I Have a Key").performClick()
+            waitUntilAtLeastOneExists(hasSetTextAction(), TIMEOUT)
+            onNode(hasSetTextAction()).performTextInput("typed-key-1234")
+            onNode(androidx.compose.ui.test.hasContentDescription("Back") and hasClickAction()).performClick()
+            waitUntilAtLeastOneExists(hasText("I Have a Key"), TIMEOUT)
+            onNodeWithText("I Have a Key").performClick()
+            waitUntilAtLeastOneExists(hasSetTextAction(), TIMEOUT)
+            waitForIdle()
+            kotlin.test.assertEquals(
+                0,
+                onAllNodes(hasSetTextAction() and hasText("typed-key-1234")).fetchSemanticsNodes().size,
+                "the key form opens empty after Back",
+            )
         }
     } finally {
         restoreLocale()

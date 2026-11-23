@@ -131,6 +131,7 @@ import site.xmpp.greenthumb.ui.res.plantDetails_careIncrease
 import site.xmpp.greenthumb.ui.screens.plantdetail.CareType
 import site.xmpp.greenthumb.ui.screens.plantdetail.careUnitText
 import site.xmpp.greenthumb.ui.components.GtStepper
+import site.xmpp.greenthumb.ui.components.gtReadableWidth
 import site.xmpp.greenthumb.ui.theme.Sizes
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.style.TextAlign
@@ -299,6 +300,7 @@ public fun AddPlantScreen(
                     .fillMaxWidth()
                     .testTag("addPlant_form")
                     .verticalScroll(rememberScrollState())
+                    .gtReadableWidth()
                     .padding(start = Spacing.xl, end = Spacing.xl, top = Spacing.xl, bottom = Spacing.lg),
                 verticalArrangement = Arrangement.spacedBy(Spacing.lg),
             ) {
@@ -571,6 +573,7 @@ public fun AddPlantScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(scheme.background)
+                    .gtReadableWidth()
                     .padding(horizontal = Spacing.xl, vertical = Spacing.sm),
             ) {
                 PrimaryButton(

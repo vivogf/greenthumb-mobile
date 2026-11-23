@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -123,7 +123,10 @@ import site.xmpp.greenthumb.ui.components.keepAboveKeyboard
 import site.xmpp.greenthumb.ui.components.formatPickerDate
 import site.xmpp.greenthumb.ui.components.gtButtonWidth
 import site.xmpp.greenthumb.ui.components.pickerToday
+import site.xmpp.greenthumb.ui.components.gtPhotoHeader
+import site.xmpp.greenthumb.ui.components.gtReadableWidth
 import site.xmpp.greenthumb.ui.components.rememberPhotoPicker
+import site.xmpp.greenthumb.ui.nav.LocalGtPhotoHeaderMaxHeight
 import site.xmpp.greenthumb.ui.res.Res
 import site.xmpp.greenthumb.ui.res.a11y_back
 import site.xmpp.greenthumb.ui.res.a11y_changePhoto
@@ -388,7 +391,7 @@ public fun PlantDetailScreen(
 
     // Локальное состояние RN (имя, заметки, модалки, алерт).
     // Open «Название и место» sheet; null when closed. Nothing is saved until its ✓.
-    var namePlaceForm by remember { mutableStateOf<NamePlaceForm?>(null) }
+    var namePlaceForm by rememberSaveable(stateSaver = NamePlaceForm.Saver) { mutableStateOf<NamePlaceForm?>(null) }
     var editingNotes by remember { mutableStateOf(false) }
     var editedNotes by remember { mutableStateOf("") }
     // Every dialog below clears focus on open and close; a focused note field would otherwise get
@@ -668,8 +671,7 @@ public fun PlantDetailScreen(
                     // ── Фото-шапка (RN photoHeight = round(width * 0.75)) ──
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(1f / 0.75f)
+                            .gtPhotoHeader(LocalGtPhotoHeaderMaxHeight.current)
                             .background(MaterialTheme.colorScheme.surfaceVariant),
                     ) {
                         GtPlantPhoto(
@@ -795,6 +797,7 @@ public fun PlantDetailScreen(
                             }
                             .verticalScroll(detailScroll)
                             .then(readingAnchor.content)
+                            .gtReadableWidth()
                             .navigationBarsPadding()
                             .padding(Spacing.xl),
                         verticalArrangement = Arrangement.spacedBy(Spacing.xl),

@@ -79,6 +79,7 @@ import site.xmpp.greenthumb.core.network.SpeciesCandidateDto
 import site.xmpp.greenthumb.core.platform.FilePickBridge
 import site.xmpp.greenthumb.core.platform.paintedJpeg
 import site.xmpp.greenthumb.ui.PlainImageLoaderRule
+import site.xmpp.greenthumb.ui.Recreation
 import site.xmpp.greenthumb.ui.screens.species.SpeciesIdentifier
 
 /**
@@ -1313,47 +1314,6 @@ class AddPlantScreenTest {
     // ------------------------------------------------------------------
     // Activity recreation (font scale, night mode, locale): the form lives in the navigation entry
     // ------------------------------------------------------------------
-
-    /**
-     * Activity recreation on the desktop: [androidx.compose.ui.test.StateRestorationTester] is a TODO on
-     * skiko (platformEncodeDecode), so this host does the same by hand. The content is disposed and
-     * composed again with the saved-state map of its SaveableStateRegistry (the Android Bundle), while the
-     * window's ViewModelStoreOwner above it stays, as the Activity ViewModelStore does across a config change.
-     */
-    private class Recreation(private val test: ComposeUiTest) {
-        private val shown = androidx.compose.runtime.mutableStateOf(true)
-        private var saved: Map<String, List<Any?>>? = null
-        private var registry: androidx.compose.runtime.saveable.SaveableStateRegistry? = null
-        var recreations = 0
-            private set
-
-        fun setContent(content: @androidx.compose.runtime.Composable () -> Unit) {
-            test.setContent {
-                if (shown.value) {
-                    val current = androidx.compose.runtime.remember {
-                        androidx.compose.runtime.saveable.SaveableStateRegistry(saved) { true }
-                    }
-                    registry = current
-                    androidx.compose.runtime.CompositionLocalProvider(
-                        androidx.compose.runtime.saveable.LocalSaveableStateRegistry provides current,
-                    ) { content() }
-                }
-            }
-        }
-
-        fun recreate() {
-            test.runOnIdle {
-                saved = registry!!.performSave()
-                shown.value = false
-            }
-            test.waitForIdle()
-            test.runOnIdle {
-                recreations++
-                shown.value = true
-            }
-            test.waitForIdle()
-        }
-    }
 
     private fun ComposeUiTest.typedName(): String =
         onAllNodes(isEditable())[0].fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text

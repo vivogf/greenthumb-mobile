@@ -14,6 +14,23 @@ class NamePlaceFormTest {
     private val en = PlacePresets.en
 
     @Test
+    fun saver_round_trip_keeps_every_field() {
+        val forms = listOf(
+            NamePlaceForm.of("Ficus", "Kitchen", en),
+            NamePlaceForm.of("Ficus", "Kitchen", en).withName("Fig").selectPreset(2),
+            NamePlaceForm.of("Ficus", "Mum's sill", en).withCustomText("Hall"),
+            NamePlaceForm.of("Ficus", "", en).selectCustom(),
+            NamePlaceForm.of("Фикус", "kitchen", ru),
+        )
+        for (form in forms) {
+            val saved = with(NamePlaceForm.Saver) { androidx.compose.runtime.saveable.SaverScope { true }.save(form) }
+            val restored = NamePlaceForm.Saver.restore(saved!!)
+            assertEquals(form, restored)
+            assertEquals(form.location, restored!!.location)
+        }
+    }
+
+    @Test
     fun russian_preset_selects_its_chip() {
         val form = NamePlaceForm.of("Фикус", "Кухня", ru)
         assertEquals(PlacePreset.Kitchen.ordinal, form.preset)

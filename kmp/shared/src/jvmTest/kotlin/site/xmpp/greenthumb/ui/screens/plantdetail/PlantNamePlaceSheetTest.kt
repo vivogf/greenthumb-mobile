@@ -172,6 +172,80 @@ class PlantNamePlaceSheetTest {
         waitUnmerged(hasTestTag("plantDetail_location") and hasAnyDescendant(hasText("Kitchen")))
     }
 
+    /** VAL-TAB-020: a rotation recreates the Activity; the open sheet and what was typed into it stay. */
+    @Test
+    fun open_sheet_keeps_the_typed_name_and_place_across_recreation() {
+        val repo = openRepo()
+        runDesktopComposeUiTest {
+            val recreation = site.xmpp.greenthumb.ui.Recreation(this)
+            recreation.setContent {
+                AppEnvironment(customAppLocale = "en") {
+                    GreenThumbTheme(darkTheme = true) {
+                        PlantDetailScreen(
+                            userId = "73",
+                            plantId = "np-1",
+                            opener = PlantRepositoryOpener { repo },
+                            onBack = {},
+                            onDeleted = {},
+                            deleteErrorState = PlantDeleteErrorState(),
+                        )
+                    }
+                }
+            }
+            waitUnmerged(hasText(name))
+            openSheet()
+            editNameAndPickBedroom()
+
+            recreation.recreate()
+
+            waitUnmerged(hasTestTag(NamePlaceTags.TITLE))
+            waitUnmerged(hasTestTag(NamePlaceTags.NAME) and hasText("Changed name"))
+            assertTrue(
+                onAllNodes(hasTestTag(NamePlaceTags.CHIP_PREFIX + PlacePreset.Bedroom.ordinal) and isSelected())
+                    .fetchSemanticsNodes().isNotEmpty(),
+                "Bedroom chip is still selected",
+            )
+            assertEquals(0, patches.size, "nothing is saved by the recreation: $patches")
+            click(hasTestTag(NamePlaceTags.CONFIRM))
+            waitUntil(timeoutMillis = TIMEOUT) { patches.size == 1 }
+            val fields = Json.parseToJsonElement(patches.single()).jsonObject
+            assertEquals("Changed name", (fields["name"] as JsonPrimitive).content)
+            assertEquals("Bedroom", (fields["location"] as JsonPrimitive).content)
+        }
+    }
+
+    @Test
+    fun closed_sheet_stays_closed_across_recreation() {
+        val repo = openRepo()
+        runDesktopComposeUiTest {
+            val recreation = site.xmpp.greenthumb.ui.Recreation(this)
+            recreation.setContent {
+                AppEnvironment(customAppLocale = "en") {
+                    GreenThumbTheme(darkTheme = true) {
+                        PlantDetailScreen(
+                            userId = "73",
+                            plantId = "np-1",
+                            opener = PlantRepositoryOpener { repo },
+                            onBack = {},
+                            onDeleted = {},
+                            deleteErrorState = PlantDeleteErrorState(),
+                        )
+                    }
+                }
+            }
+            waitUnmerged(hasText(name))
+            openSheet()
+            editNameAndPickBedroom()
+            click(hasTestTag(NamePlaceTags.CANCEL))
+            waitUnmerged(hasTestTag(NamePlaceTags.TITLE), present = false)
+
+            recreation.recreate()
+
+            waitUnmerged(hasText("Ficus"))
+            waitForIdle()
+            assertEquals(0, onAllNodes(hasTestTag(NamePlaceTags.TITLE), useUnmergedTree = true).fetchSemanticsNodes().size)
+        }
+    }
     @Test
     fun sheet_opens_with_name_place_chips_and_the_current_place_selected() {
         val repo = openRepo()

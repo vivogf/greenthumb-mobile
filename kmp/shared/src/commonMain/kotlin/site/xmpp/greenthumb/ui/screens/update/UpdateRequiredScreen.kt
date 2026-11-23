@@ -18,6 +18,7 @@ import org.jetbrains.compose.resources.stringResource
 import site.xmpp.greenthumb.core.platform.platformUpdatesInAppStore
 import site.xmpp.greenthumb.ui.components.PrimaryButton
 import site.xmpp.greenthumb.ui.components.gtButtonWidth
+import site.xmpp.greenthumb.ui.components.gtReadableWidth
 import site.xmpp.greenthumb.ui.res.Res
 import site.xmpp.greenthumb.ui.res.updateRequired_body
 import site.xmpp.greenthumb.ui.res.updateRequired_openAppStore
@@ -46,6 +47,7 @@ public fun UpdateRequiredScreen(onOpenStore: () -> Unit, appStore: Boolean = pla
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .gtReadableWidth()
                 .padding(Spacing.xl),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,

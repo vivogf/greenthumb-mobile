@@ -103,6 +103,18 @@ object Sizes {
     /** Ring around the plant that is open in the detail pane. */
     val selectionBorder = 2.dp
 
+    /** Widest column of a form, sign-in or settings page; wider windows centre it. */
+    val readableWidth = 600.dp
+
+    /** Widest dashboard card (card view); its photo is a square of this side at most. */
+    val cardMaxWidth = 420.dp
+
+    /** Narrowest cell of the dashboard grid in a Medium or Expanded window. */
+    val gridCellMin = 140.dp
+
+    /** Widest photo tile of the plant timeline; a wider card gets more tiles per row instead. */
+    val timelineTileMax = 152.dp
+
     /** Shutter of the in-app camera. */
     val cameraShutter = 72.dp
 

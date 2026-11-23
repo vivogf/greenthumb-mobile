@@ -40,6 +40,7 @@ import site.xmpp.greenthumb.ui.components.GtWarningMark
 import site.xmpp.greenthumb.ui.components.PrimaryButton
 import site.xmpp.greenthumb.ui.components.borderHairline
 import site.xmpp.greenthumb.ui.components.gtButtonWidth
+import site.xmpp.greenthumb.ui.components.gtReadableWidth
 import site.xmpp.greenthumb.ui.res.Res
 import site.xmpp.greenthumb.ui.res.handoffModal_copy
 import site.xmpp.greenthumb.ui.res.login_accountCreated
@@ -101,6 +102,7 @@ public fun ShowKeySurface(
             .navigationBarsPadding()
             .systemGesturesPadding()
             .verticalScroll(rememberScrollState())
+            .gtReadableWidth()
             .padding(Spacing.xxl),
         verticalArrangement = Arrangement.Center,
     ) {

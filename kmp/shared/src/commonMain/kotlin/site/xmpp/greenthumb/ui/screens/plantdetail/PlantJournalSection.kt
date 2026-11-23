@@ -26,6 +26,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -180,7 +181,7 @@ internal fun PlantJournalSection(
         timeline?.observe(plantId)?.catch { emit(emptyList()) } ?: flowOf(emptyList())
     }.collectAsState(initial = emptyList())
     var refreshFailed by remember(plantId) { mutableStateOf(false) }
-    var draft by remember(plantId) { mutableStateOf("") }
+    var draft by rememberSaveable(plantId) { mutableStateOf("") }
     var saving by remember(plantId) { mutableStateOf(false) }
     var message by remember(plantId) { mutableStateOf<NoteMessage?>(null) }
     var pendingDelete by remember(plantId) { mutableStateOf<CareEventDto?>(null) }

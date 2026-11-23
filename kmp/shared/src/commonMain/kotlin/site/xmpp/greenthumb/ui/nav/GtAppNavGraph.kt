@@ -268,13 +268,14 @@ public fun GtAppNavGraph(
                     )
                 }
             }
-            composable(NavRoutes.LOGIN) {
+            composable(NavRoutes.LOGIN) { entry ->
                 AppLocalizedContent {
                     LoginScreen(
                         session = session,
                         onAccountCreated = onAccountCreated,
                         initialMode = initialLoginMode,
                         initialNotice = initialLoginNotice,
+                        keyOwner = entry,
                     )
                 }
             }

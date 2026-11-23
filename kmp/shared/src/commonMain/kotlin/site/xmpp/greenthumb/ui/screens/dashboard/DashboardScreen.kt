@@ -137,7 +137,9 @@ import site.xmpp.greenthumb.ui.components.borderHairline
 import site.xmpp.greenthumb.ui.components.measureKeyboardOverlapArea
 import site.xmpp.greenthumb.ui.components.padAboveKeyboard
 import site.xmpp.greenthumb.ui.components.pickerToday
+import site.xmpp.greenthumb.ui.components.gtCardWidth
 import site.xmpp.greenthumb.ui.components.rememberKeyboardOverlapArea
+import site.xmpp.greenthumb.ui.nav.LocalGtWidthClass
 import site.xmpp.greenthumb.ui.res.Res
 import site.xmpp.greenthumb.ui.res.a11y_addPlant
 import site.xmpp.greenthumb.ui.res.a11y_smartCamera
@@ -1354,7 +1356,7 @@ private fun PlantsList(
     }
 }
 
-/** Сетка 3 колонки (RN numColumns=3, GRID_GAP=10 → [Spacing.sm]). */
+/** Сетка: [plantGridColumns] колонок (телефон — 3, RN numColumns=3; GRID_GAP=10 → [Spacing.sm]). */
 @Composable
 private fun PlantsGrid(
     plants: List<PlantDto>,
@@ -1372,37 +1374,41 @@ private fun PlantsGrid(
     leadScope: CoroutineScope,
 ) {
     val state = rememberLazyGridState()
-    if (wateringOrder != null) {
-        HoldWateringSlot(plants, wateringOrder, waterWrites, GRID_COLS, waterSource, { state.firstVisibleItemIndex }) { index ->
-            state.requestScrollToItem(index, state.firstVisibleItemScrollOffset)
+    val widthClass = LocalGtWidthClass.current
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val columns = plantGridColumns(widthClass, maxWidth - Spacing.lg * 2)
+        if (wateringOrder != null) {
+            HoldWateringSlot(plants, wateringOrder, waterWrites, columns, waterSource, { state.firstVisibleItemIndex }) { index ->
+                state.requestScrollToItem(index, state.firstVisibleItemScrollOffset)
+            }
         }
-    }
-    LazyVerticalGrid(
-        state = state,
-        columns = GridCells.Fixed(GRID_COLS),
-        modifier = Modifier.fillMaxSize().testTag(PLANTS_TAG),
-        contentPadding = PaddingValues(
-            start = Spacing.lg,
-            end = Spacing.lg,
-            bottom = Sizes.fabBand,
-        ),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-    ) {
-        itemsIndexed(plants, key = { _, plant -> plant.id }) { _, plant ->
-            PlantGridCell(
-                plant = plant,
-                today = today,
-                season = season,
-                isWatering = plant.id in wateringIds,
-                unsaved = plant.id in unsavedIds,
-                selected = plant.id == selectedPlantId,
-                bulk = if (bulk != null && plant.id in bulk.allDueIds) bulk else null,
-                onOpenPlant = onOpenPlant,
-                onWater = onWater,
-                leadScope = leadScope,
-                modifier = Modifier.animateItem(),
-            )
+        LazyVerticalGrid(
+            state = state,
+            columns = GridCells.Fixed(columns),
+            modifier = Modifier.fillMaxSize().testTag(PLANTS_TAG),
+            contentPadding = PaddingValues(
+                start = Spacing.lg,
+                end = Spacing.lg,
+                bottom = Sizes.fabBand,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            itemsIndexed(plants, key = { _, plant -> plant.id }) { _, plant ->
+                PlantGridCell(
+                    plant = plant,
+                    today = today,
+                    season = season,
+                    isWatering = plant.id in wateringIds,
+                    unsaved = plant.id in unsavedIds,
+                    selected = plant.id == selectedPlantId,
+                    bulk = if (bulk != null && plant.id in bulk.allDueIds) bulk else null,
+                    onOpenPlant = onOpenPlant,
+                    onWater = onWater,
+                    leadScope = leadScope,
+                    modifier = Modifier.animateItem(),
+                )
+            }
         }
     }
 }
@@ -1419,9 +1425,6 @@ private fun Modifier.plantOutline(selected: Boolean, idle: Color?, accent: Color
 
 /** Test tag of the scrolling plant list/grid. */
 private const val PLANTS_TAG = "dashboard_plants"
-
-/** Колонки сетки (RN GRID_COLS). */
-private const val GRID_COLS: Int = 3
 
 /** Цвет-акцент статуса (RN accentColor: overdue→destructive, today→amber, иначе primary). */
 @Composable
@@ -1625,7 +1628,7 @@ private fun PlantCard(
     val shape = RoundedCornerShape(Radii.xl)
     Column(
         modifier = modifier
-            .fillMaxWidth()
+            .gtCardWidth()
             .clip(shape)
             .background(scheme.surface)
             .plantOutline(selected, extended.cardBorder, scheme.tertiary, shape)

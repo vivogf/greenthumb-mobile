@@ -37,6 +37,7 @@ import site.xmpp.greenthumb.core.storage.CurrentRecoveryKey
 import site.xmpp.greenthumb.core.storage.SessionManager
 import site.xmpp.greenthumb.ui.components.GtChevronMark
 import site.xmpp.greenthumb.ui.components.GtQrCode
+import site.xmpp.greenthumb.ui.components.gtReadableWidth
 import site.xmpp.greenthumb.ui.res.Res
 import site.xmpp.greenthumb.ui.res.a11y_back
 import site.xmpp.greenthumb.ui.res.keyQr_hiddenWhileCaptured
@@ -80,6 +81,7 @@ public fun RecoveryKeyQrScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
+            .gtReadableWidth()
             .padding(Spacing.xl)
             .testTag("keyQr_screen"),
     ) {

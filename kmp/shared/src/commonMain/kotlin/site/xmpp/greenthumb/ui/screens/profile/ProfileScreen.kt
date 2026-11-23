@@ -98,6 +98,7 @@ import site.xmpp.greenthumb.ui.components.GtSunMark
 import site.xmpp.greenthumb.ui.components.GtSwitchIndicator
 import site.xmpp.greenthumb.ui.components.gtSwitchRow
 import site.xmpp.greenthumb.ui.components.borderHairline
+import site.xmpp.greenthumb.ui.components.gtReadableWidth
 import site.xmpp.greenthumb.ui.res.Res
 import site.xmpp.greenthumb.ui.screens.login.SaveKeyToPasswordManager
 import site.xmpp.greenthumb.ui.screens.login.rememberVaultSaver
@@ -387,6 +388,7 @@ public fun ProfileScreen(
             // Where the tab bar already sits above the home indicator, a second inset would leave a gap.
             .then(if (platformPadsTabBarForHomeIndicator) Modifier else Modifier.navigationBarsPadding())
             .verticalScroll(rememberScrollState())
+            .gtReadableWidth()
             .padding(Spacing.xl),
     ) {
         Text(

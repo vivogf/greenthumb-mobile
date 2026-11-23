@@ -42,6 +42,7 @@ import site.xmpp.greenthumb.ui.components.GtBellMark
 import site.xmpp.greenthumb.ui.components.PrimaryButton
 import site.xmpp.greenthumb.ui.components.borderHairline
 import site.xmpp.greenthumb.ui.components.gtButtonWidth
+import site.xmpp.greenthumb.ui.components.gtReadableWidth
 import site.xmpp.greenthumb.ui.res.Res
 import site.xmpp.greenthumb.ui.res.common_error
 import site.xmpp.greenthumb.ui.res.enableNotifications_body
@@ -137,6 +138,7 @@ public fun EnableNotificationsScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
             .systemGesturesPadding()
+            .gtReadableWidth()
             // RN: View justifyContent center + padding 24 → [Spacing.xxl].
             .padding(Spacing.xxl),
         verticalArrangement = Arrangement.Center,

@@ -571,6 +571,110 @@ class TwoPaneDashboardTest {
         assertMissing(DETAIL)
     }
 
+    // ── Wide-window sizes (VAL-TAB-016) ──
+
+    private fun gridPlants() = (1..5).map { plant("p$it", today.toString(), frequency = 30, name = many(it)) }
+
+    private fun ComposeUiTest.gridCells(): List<SemanticsNode> =
+        onAllNodes(hasContentDescription("Open plant card ", substring = true)).fetchSemanticsNodes()
+
+    @Test
+    fun phone_grid_keeps_three_columns() = withGraph(PHONE, plants = gridPlants(), mode = LayoutMode.Grid) {
+        waitUntilAtLeastOneExists(card(many(5)), TIMEOUT)
+        val cells = gridCells()
+        val firstRow = cells.filter { it.boundsInRoot.top == cells.minOf { cell -> cell.boundsInRoot.top } }
+        assertEquals(3, firstRow.size, "cells in the first row")
+        // 384 dp minus 2 × 16 dp padding and 2 × 12 dp gaps, in three.
+        for (cell in cells) assertTrue(abs(cell.boundsInRoot.width - 109.33f) < 1f, "cell ${cell.boundsInRoot.width} dp")
+    }
+
+    @Test
+    fun tablet_grid_cells_are_between_140_and_280_dp() {
+        for (size in listOf(PORTRAIT, LANDSCAPE)) {
+            withGraph(size, plants = gridPlants(), mode = LayoutMode.Grid) {
+                waitUntilAtLeastOneExists(card(many(5)), TIMEOUT)
+                val pane = node(hasTestTag(LIST_PANE_TAG)).boundsInRoot
+                val cells = gridCells()
+                assertEquals(5, cells.size)
+                for (cell in cells) {
+                    val bounds = cell.boundsInRoot
+                    assertTrue(bounds.width >= 140f && bounds.width < 280f, "$size: cell ${bounds.width} dp")
+                    assertTrue(bounds.left >= pane.left && bounds.right <= pane.right, "$size: cell inside the list pane")
+                }
+                val firstRow = cells.filter { it.boundsInRoot.top == cells.minOf { cell -> cell.boundsInRoot.top } }
+                assertEquals(2, firstRow.size, "$size: cells in the first row")
+            }
+        }
+    }
+
+
+    @Test
+    fun tablet_card_fits_the_list_pane() {
+        for (size in listOf(PORTRAIT, LANDSCAPE)) {
+            withGraph(size, mode = LayoutMode.Card) {
+                waitUntilAtLeastOneExists(card("Fern"), TIMEOUT)
+                val pane = node(hasTestTag(LIST_PANE_TAG)).boundsInRoot
+                val fern = node(card("Fern")).boundsInRoot
+                assertTrue(fern.width <= 420f, "$size: card ${fern.width} dp wide")
+                assertTrue(fern.height <= pane.height, "$size: card ${fern.height} dp tall in a ${pane.height} dp pane")
+                assertTrue(fern.top >= pane.top && fern.bottom <= pane.bottom, "$size: first card fully on screen")
+            }
+        }
+    }
+
+    @Test
+    fun landscape_detail_header_takes_at_most_40_percent_of_the_window() = withGraph(LANDSCAPE) {
+        waitUntilAtLeastOneExists(card("Fern"), TIMEOUT)
+        click(card("Fern"))
+        waitUntilAtLeastOneExists(DETAIL, TIMEOUT)
+        val header = node(hasTestTag("plantDetail_headerPhoto")).boundsInRoot
+        val pane = node(hasTestTag(DETAIL_PANE_TAG)).boundsInRoot
+        assertEquals(pane.width, header.width, "header spans the detail pane")
+        assertTrue(header.height <= 320f, "header ${header.height} dp tall in an 800 dp window")
+        assertTrue(header.height >= 288f, "header ${header.height} dp tall: capped, not collapsed")
+        // Name and the water button are on screen without scrolling.
+        val name = node(hasTestTag("plantDetail_name")).boundsInRoot
+        assertTrue(name.top >= header.top && name.bottom <= header.bottom, "name inside the header")
+        val water = onAllNodes(hasContentDescription("Water plant Fern"), useUnmergedTree = true).fetchSemanticsNodes()
+            .map { it.boundsInRoot }
+            .filter { it.left >= pane.left }
+        assertEquals(1, water.size, "water action in the detail pane")
+        assertTrue(water[0].height > 0f && water[0].bottom <= pane.bottom, "water action on screen: ${water[0]}")
+    }
+
+    @Test
+    fun portrait_detail_header_keeps_its_4_to_3_shape() = withGraph(PORTRAIT) {
+        waitUntilAtLeastOneExists(card("Fern"), TIMEOUT)
+        click(card("Fern"))
+        waitUntilAtLeastOneExists(DETAIL, TIMEOUT)
+        val header = node(hasTestTag("plantDetail_headerPhoto")).boundsInRoot
+        assertTrue(abs(header.height - header.width * 0.75f) <= 1f, "header ${header.width} × ${header.height}")
+    }
+
+    @Test
+    fun phone_detail_header_keeps_its_4_to_3_shape() = withGraph(PHONE) {
+        waitUntilAtLeastOneExists(card("Fern"), TIMEOUT)
+        click(card("Fern"))
+        waitUntilAtLeastOneExists(DETAIL, TIMEOUT)
+        val header = node(hasTestTag("plantDetail_headerPhoto")).boundsInRoot
+        assertEquals(384f, header.width)
+        assertEquals(288f, header.height)
+        assertEquals(344, node(hasTestTag("timeline_section")).size.width, "body keeps the phone width")
+    }
+
+    @Test
+    fun landscape_detail_body_is_a_centred_readable_column() = withGraph(LANDSCAPE) {
+        waitUntilAtLeastOneExists(card("Fern"), TIMEOUT)
+        click(card("Fern"))
+        waitUntilAtLeastOneExists(DETAIL, TIMEOUT)
+        val pane = node(hasTestTag(DETAIL_PANE_TAG)).boundsInRoot
+        // Position and size, not boundsInRoot: the section sits below the fold, where the bounds are clipped to nothing.
+        val section = node(hasTestTag("timeline_section"))
+        val left = section.positionInRoot.x
+        val width = section.size.width.toFloat()
+        assertEquals(560f, width, "600 dp column minus 2 × 20 dp padding")
+        assertTrue(abs((left - pane.left) - (pane.right - left - width)) <= 2f, "centred in the detail pane")
+    }
     // ── Helpers ──
 
     private fun ComposeUiTest.assertTwoPanes(windowWidth: Float) {

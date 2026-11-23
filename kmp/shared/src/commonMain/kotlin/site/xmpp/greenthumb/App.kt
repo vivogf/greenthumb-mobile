@@ -6,6 +6,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.map
 import site.xmpp.greenthumb.core.network.ApiClient
@@ -40,6 +42,7 @@ import site.xmpp.greenthumb.ui.screens.species.SpeciesIdentifier
 import site.xmpp.greenthumb.ui.screens.diagnosis.PlantDiagnoser
 import site.xmpp.greenthumb.ui.nav.GtHandoffImportFailedScreen
 import site.xmpp.greenthumb.ui.nav.GtKeyNotFoundScreen
+import site.xmpp.greenthumb.ui.nav.GtPageRoot
 import site.xmpp.greenthumb.ui.nav.GtSignInRetryScreen
 import site.xmpp.greenthumb.ui.nav.GtSplash
 import site.xmpp.greenthumb.ui.nav.GtUpdateRequiredScreen
@@ -188,12 +191,12 @@ fun App(
     // маршрутизацию дальше (SignedIn пересоздаёт граф на вкладки), а SessionManager
     // сохранил признак «сессия жила» (signedOutOrKeyNotFound) — экран «не
     // найден» после действия пользователя больше не показывается.
-    var keyNotFoundToLoginMode by remember { mutableStateOf(false) }
-    var keyNotFoundToCreateMode by remember { mutableStateOf(false) }
-    var keyNotFoundLoginNotice by remember { mutableStateOf<SavedKeyOutcome?>(null) }
+    // Saved across an Activity recreation: a rotation on the key form must not bring «Key not found» back.
+    var keyNotFoundToLoginMode by rememberSaveable { mutableStateOf(false) }
+    var keyNotFoundToCreateMode by rememberSaveable { mutableStateOf(false) }
+    var keyNotFoundLoginNotice by rememberSaveable(stateSaver = StaleKeyNoticeSaver) { mutableStateOf<SavedKeyOutcome?>(null) }
     // "Use a different key" on the retry screen (SessionState.RetryNeeded) opens key entry.
-    var retryToLoginMode by remember { mutableStateOf(false) }
-    // Потеря сессии (выход/явный 401) закрывает окно и сбрасывает поверхность:
+    var retryToLoginMode by rememberSaveable { mutableStateOf(false) }    // Потеря сессии (выход/явный 401) закрывает окно и сбрасывает поверхность:
     // ключ нового входа (если пользователь войдёт снова) обязан быть свежим —
     // stale-ключ старого аккаунта не показывается. RN-паритет: после потери
     // сессии continue из show-key всё равно уводил в auth gate (вкладки
@@ -242,9 +245,11 @@ fun App(
             // входа — только ссылку в стор. Пока Allowed/проверка идёт —
             // обычный старт.
             if (killSwitchVerdict is KillSwitchVerdict.Blocked) {
-                GtUpdateRequiredScreen(
-                    onOpenStore = { OpenUrl.open(platformStoreUrl) },
-                )
+                GtPageRoot {
+                    GtUpdateRequiredScreen(
+                        onOpenStore = { OpenUrl.open(platformStoreUrl) },
+                    )
+                }
                 return@GreenThumbTheme
             }
             val state by session.state.collectAsState()
@@ -267,13 +272,15 @@ fun App(
                 // Дашборд отложен до завершения окна (RN: вкладки не показываются
                 // из show-key). Смена языка пересчитывает route от того же
                 // состояния — окно не теряется.
-                PostSignInHost(
-                    surface = postSignIn!!,
-                    userId = (state as SessionState.SignedIn).user.id,
-                    push = push,
-                    pushLanguage = pushLanguage,
-                    onDone = { postSignIn = null },
-                )
+                GtPageRoot {
+                    PostSignInHost(
+                        surface = postSignIn!!,
+                        userId = (state as SessionState.SignedIn).user.id,
+                        push = push,
+                        pushLanguage = pushLanguage,
+                        onDone = { postSignIn = null },
+                    )
+                }
             } else {
                 // KeyNotFound после тапа кнопки показывается как ветка логина с
                 // СРАЗУ выбранным режимом (RN setMode — мимо choose); тап
@@ -289,34 +296,39 @@ fun App(
                     }
                 when (effectiveRoute) {
                     StartRoute.Loading -> GtSplash()
-                    StartRoute.RetrySignIn -> GtSignInRetryScreen(
-                        onRetry = { session.retryStartup() },
-                        onOtherKey = { retryToLoginMode = true },
-                    )
-                    is StartRoute.HandoffImportFailed ->
+                    StartRoute.RetrySignIn -> GtPageRoot {
+                        GtSignInRetryScreen(
+                            onRetry = { session.retryStartup() },
+                            onOtherKey = { retryToLoginMode = true },
+                        )
+                    }
+                    is StartRoute.HandoffImportFailed -> GtPageRoot {
                         GtHandoffImportFailedScreen(recoveryKey = effectiveRoute.recoveryKey)
+                    }
                     StartRoute.KeyNotFound ->
                         // Кнопки экрана (screen-login): «ввести ключ» → режим
                         // login, «создать аккаунт» → режим create (RN setMode,
                         // login.tsx:82-90). Граф пересоздаётся со стартом в
                         // выбранном режиме; смена состояния на SignedIn сама
                         // сменяет маршрутизацию.
-                        GtKeyNotFoundScreen(
-                            session = session,
-                            onEnterLogin = {
-                                keyNotFoundToCreateMode = false
-                                keyNotFoundToLoginMode = true
-                            },
-                            onEnterCreate = {
-                                keyNotFoundToLoginMode = false
-                                keyNotFoundToCreateMode = true
-                            },
-                            onStaleSavedKey = {
-                                keyNotFoundToCreateMode = false
-                                keyNotFoundToLoginMode = true
-                                keyNotFoundLoginNotice = SavedKeyOutcome.StaleKey
-                            },
-                        )
+                        GtPageRoot {
+                            GtKeyNotFoundScreen(
+                                session = session,
+                                onEnterLogin = {
+                                    keyNotFoundToCreateMode = false
+                                    keyNotFoundToLoginMode = true
+                                },
+                                onEnterCreate = {
+                                    keyNotFoundToLoginMode = false
+                                    keyNotFoundToCreateMode = true
+                                },
+                                onStaleSavedKey = {
+                                    keyNotFoundToCreateMode = false
+                                    keyNotFoundToLoginMode = true
+                                    keyNotFoundLoginNotice = SavedKeyOutcome.StaleKey
+                                },
+                            )
+                        }
                     StartRoute.Dashboard -> GtAppNavGraph(
                         startDestination = NavRoutes.TABS_DASHBOARD,
                         sessionUserId = state.sessionUserIdOrNull(),
@@ -446,3 +458,9 @@ fun App(
         }
     }
 }
+
+/** Only [SavedKeyOutcome.StaleKey] is ever shown as the login notice, so one flag restores it. */
+private val StaleKeyNoticeSaver: Saver<SavedKeyOutcome?, Boolean> = Saver(
+    save = { it == SavedKeyOutcome.StaleKey },
+    restore = { stale -> if (stale) SavedKeyOutcome.StaleKey else null },
+)

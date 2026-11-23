@@ -1,0 +1,144 @@
+# Phone layouts for the before/after comparison of the wide-window work (VAL-TAB-021). Keyless: sign in first
+# (GT_FLOW=widget.yaml GT_STEP=signin through render-smoke.sh). English UI, staging build, emulator-5554.
+# The account needs a plant named PLANT with a photo timeline. Run it from the directory that should get the
+# screenshots, once with the old build and once with the new one, and compare the two sets:
+#   maestro test --udid emulator-5554 --no-ansi --test-output-dir . -e STEP=<stage> [-e "PLANT=<name>"] phone-layout.yaml
+#
+#   login      signed-out app (clears the app data): login choice and the key entry screen
+#   dashboard  list, card and grid view (ends in list view)
+#   detail     PLANT's detail: top, timeline, photo viewer
+#   addplant   Add Plant collapsed and with «More options» open
+#   profile    Profile top and bottom
+#   camera     smart camera
+appId: com.greenthumbplantcare.debug
+name: GreenThumb phone layout (${STEP})
+---
+- runFlow:
+    when:
+      true: ${STEP == 'login'}
+    commands:
+      - launchApp:
+          clearState: true
+      - repeat:
+          times: 10
+          while:
+            notVisible: "I Have a Key"
+          commands:
+            - runFlow:
+                when:
+                  visible: "Your plants, organized"
+                commands:
+                  - takeScreenshot: phone-welcome
+                  - tapOn: Skip
+            - runFlow:
+                when:
+                  visible: "Key not found"
+                commands:
+                  - tapOn: "Enter recovery key"
+                  - pressKey: back
+      - assertVisible: "I Have a Key"
+      - takeScreenshot: phone-login-choose
+      - tapOn: "I Have a Key"
+      - assertVisible: Welcome Back
+      - takeScreenshot: phone-login-key
+
+- runFlow:
+    when:
+      true: ${STEP != 'login'}
+    commands:
+      - launchApp:
+          stopApp: true
+      - extendedWaitUntil:
+          visible: "My Plants"
+          timeout: 40000
+      - extendedWaitUntil:
+          visible: "Open plant card ${PLANT}"
+          timeout: 20000
+
+- runFlow:
+    when:
+      true: ${STEP == 'dashboard'}
+    commands:
+      - tapOn: "List view"
+      - waitForAnimationToEnd
+      - takeScreenshot: phone-dashboard-list
+      - tapOn: "Card view"
+      - waitForAnimationToEnd
+      - takeScreenshot: phone-dashboard-card
+      - tapOn: "Grid view"
+      - waitForAnimationToEnd
+      - takeScreenshot: phone-dashboard-grid
+      - tapOn: "List view"
+
+- runFlow:
+    when:
+      true: ${STEP == 'detail'}
+    commands:
+      - tapOn: "Open plant card ${PLANT}"
+      - extendedWaitUntil:
+          visible: "Plant photo"
+          timeout: 20000
+      - waitForAnimationToEnd
+      - takeScreenshot: phone-detail-top
+      - scrollUntilVisible:
+          element: "Open photo.*"
+          direction: DOWN
+          speed: 30
+          visibilityPercentage: 100
+      - waitForAnimationToEnd
+      - takeScreenshot: phone-detail-timeline
+      - tapOn:
+          text: "Open photo.*"
+          index: 0
+      - waitForAnimationToEnd
+      - takeScreenshot: phone-photo-viewer
+      - pressKey: back
+      - pressKey: back
+
+- runFlow:
+    when:
+      true: ${STEP == 'addplant'}
+    commands:
+      - tapOn: "Add a new plant"
+      - assertVisible: "Add New Plant"
+      - waitForAnimationToEnd
+      - takeScreenshot: phone-addplant
+      - scrollUntilVisible:
+          element: "More options"
+          direction: DOWN
+      - tapOn: "More options"
+      - waitForAnimationToEnd
+      - takeScreenshot: phone-addplant-more
+      - scroll
+      - waitForAnimationToEnd
+      - takeScreenshot: phone-addplant-more-end
+      - pressKey: back
+
+- runFlow:
+    when:
+      true: ${STEP == 'profile'}
+    commands:
+      - tapOn: "Profile"
+      - assertVisible: "My Profile"
+      - waitForAnimationToEnd
+      - takeScreenshot: phone-profile
+      - scrollUntilVisible:
+          element: "Sign Out"
+          direction: DOWN
+      - waitForAnimationToEnd
+      - takeScreenshot: phone-profile-end
+      - tapOn: "Plants"
+
+- runFlow:
+    when:
+      true: ${STEP == 'camera'}
+    commands:
+      - tapOn: "Smart camera"
+      - runFlow:
+          when:
+            visible: "While using the app"
+          commands:
+            - tapOn: "While using the app"
+      - waitForAnimationToEnd
+      - takeScreenshot: phone-smartcam
+      - pressKey: back

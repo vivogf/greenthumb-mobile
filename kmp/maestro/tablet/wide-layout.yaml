@@ -1,0 +1,285 @@
+# Wide-window layout on a tablet (VAL-TAB-015, 016, 017, 020). English or Russian UI, staging build,
+# emulator-5556 (1280dp landscape, 800dp portrait). Every stage leaves its screen open and takes no screenshot:
+# tablet/wide-layout-check.sh runs the stages, rotates with adb, and measures `uiautomator dump` bounds.
+#   maestro test --udid emulator-5556 --no-ansi -e STEP=<stage> [-e "PLANT=<name>"] [-e "TEXT=<typed text>"] wide-layout.yaml
+#
+# Signed out (the first two clear the app data; no real key is typed):
+#   welcome        the intro of a fresh install (uninstall and install first; the stage does not clear the data)
+#   login-choose   login choice
+#   login-create   «Create New Account»: the create screen, nothing is created
+#   login-key      «I Have a Key»: TEXT typed into the key field, keyboard left open
+# Signed in (tablet/two-pane-signin.yaml through render-smoke.sh), each starts the app again:
+#   list, card, grid   the dashboard in that view mode
+#   search         TEXT typed into the dashboard search, keyboard left open
+#   detail         PLANT selected (list view)
+#   detail-note    PLANT's journal: TEXT typed into the note field, keyboard left open
+#   nameplace      PLANT's name and place sheet: TEXT typed into the name field, keyboard left open
+#   addplant       Add Plant, collapsed
+#   addplant-more  Add Plant with «More options» open
+#   addplant-name  Add Plant: TEXT typed into the name field, keyboard left open
+#   addplant-notes Add Plant: TEXT typed into the notes field under «More options», keyboard left open
+#   postpone       PLANT (due today or overdue) selected, «Postpone» sheet open
+#   profile        Profile
+#   progress, key-qr, delete-account   that page, opened from Profile
+#   export         the «Export data» warning dialog, opened from Profile
+#   lang-ru, lang-en   switch the app language in Profile
+# TEXT must be Latin (Maestro inputText drops Cyrillic on the emulators).
+appId: com.greenthumbplantcare.debug
+name: GreenThumb wide layout (${STEP})
+---
+- runFlow:
+    when:
+      true: ${STEP == 'welcome'}
+    commands:
+      - launchApp
+      - extendedWaitUntil:
+          visible: "Skip|Пропустить"
+          timeout: 30000
+- runFlow:
+    when:
+      true: ${STEP == 'login-choose' || STEP == 'login-key' || STEP == 'login-create'}
+    commands:
+      - launchApp:
+          clearState: true
+      - repeat:
+          times: 10
+          while:
+            notVisible: "I Have a Key|У меня есть ключ"
+          commands:
+            - runFlow:
+                when:
+                  visible: "Skip|Пропустить"
+                commands:
+                  - tapOn: "Skip|Пропустить"
+            - runFlow:
+                when:
+                  visible: "Key not found|Ключ не найден"
+                commands:
+                  - tapOn: "Enter recovery key|Ввести ключ.*"
+                  - back
+      - assertVisible: "I Have a Key|У меня есть ключ"
+- runFlow:
+    when:
+      true: ${STEP == 'login-create'}
+    commands:
+      - tapOn: "Create New Account|Создать аккаунт"
+      - assertVisible: "Anonymous account for your privacy|Анонимный аккаунт для вашей приватности"
+- runFlow:
+    when:
+      true: ${STEP == 'login-key'}
+    commands:
+      - tapOn: "I Have a Key|У меня есть ключ"
+      - assertVisible: "Welcome Back|С возвращением"
+      - tapOn: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+      - inputText: ${TEXT}
+      - assertVisible: ${TEXT}
+      - assertVisible: "Sign In|Войти"
+
+- runFlow:
+    when:
+      true: ${STEP != 'welcome' && STEP != 'login-choose' && STEP != 'login-key' && STEP != 'login-create'}
+    commands:
+      - launchApp:
+          stopApp: true
+      - extendedWaitUntil:
+          visible: "My Plants|Мои растения"
+          timeout: 40000
+      - extendedWaitUntil:
+          visible: "(Open plant card|Открыть карточку растения) .*"
+          timeout: 20000
+
+- runFlow:
+    when:
+      true: ${STEP == 'card'}
+    commands:
+      - tapOn: "Card view|Отображение карточками"
+- runFlow:
+    when:
+      true: ${STEP == 'grid'}
+    commands:
+      - tapOn: "Grid view|Отображение сеткой"
+- runFlow:
+    when:
+      true: ${STEP != 'welcome' && STEP != 'login-choose' && STEP != 'login-key' && STEP != 'login-create' && STEP != 'card' && STEP != 'grid'}
+    commands:
+      - tapOn: "List view|Отображение списком"
+
+- runFlow:
+    when:
+      true: ${STEP == 'search'}
+    commands:
+      - tapOn: "Search plants...|Поиск растений..."
+      - inputText: ${TEXT}
+      - assertVisible: ${TEXT}
+
+- runFlow:
+    when:
+      true: ${STEP == 'detail' || STEP == 'detail-note' || STEP == 'nameplace' || STEP == 'postpone'}
+    commands:
+      # The list pane is the left 320dp: swipe inside it, slowly, so the row is not flung past.
+      - repeat:
+          times: 12
+          while:
+            notVisible: "(Open plant card|Открыть карточку растения) ${PLANT}"
+          commands:
+            - swipe:
+                start: 15%, 80%
+                end: 15%, 45%
+                duration: 600
+      - tapOn: "(Open plant card|Открыть карточку растения) ${PLANT}"
+      - extendedWaitUntil:
+          visible: "Water Plant|Полить"
+          timeout: 20000
+- runFlow:
+    when:
+      true: ${STEP == 'detail-note'}
+    commands:
+      # In landscape the photo header covers most of the pane: only a swipe that starts under it scrolls.
+      - repeat:
+          times: 20
+          while:
+            notVisible: "Add a note…|Добавить заметку…"
+          commands:
+            - swipe:
+                start: 65%, 88%
+                end: 65%, 55%
+                duration: 600
+      - tapOn: "Add a note…|Добавить заметку…"
+      - inputText: ${TEXT}
+      - waitForAnimationToEnd
+      - assertVisible: ${TEXT}
+      - assertVisible: "^Add note$|^Сохранить заметку$"
+- runFlow:
+    when:
+      true: ${STEP == 'nameplace'}
+    commands:
+      # The name stands in the list row too: the one in the detail header is above the water button.
+      - tapOn:
+          text: ${PLANT}
+          above: "Water Plant|Полить"
+      - extendedWaitUntil:
+          visible: "Name and place|Название и место"
+          timeout: 10000
+      - tapOn:
+          text: ${PLANT}
+          below: "Name|Название"
+      - inputText: ${TEXT}
+      - assertVisible: ".*${TEXT}"
+      - assertVisible: "Save|Сохранить"
+
+- runFlow:
+    when:
+      true: ${STEP == 'addplant' || STEP == 'addplant-more' || STEP == 'addplant-name' || STEP == 'addplant-notes'}
+    commands:
+      - tapOn: "Add a new plant|Добавить новое растение"
+      - assertVisible: "Add New Plant|Новое растение"
+- runFlow:
+    when:
+      true: ${STEP == 'addplant-name'}
+    commands:
+      - tapOn: "e.g., Monstera Deliciosa|например, Монстера Деликатесная"
+      - inputText: ${TEXT}
+      - assertVisible: ${TEXT}
+      - assertVisible: "Add|Добавить"
+- runFlow:
+    when:
+      true: ${STEP == 'addplant-more' || STEP == 'addplant-notes'}
+    commands:
+      - scrollUntilVisible:
+          element: "More options|Ещё параметры"
+          direction: DOWN
+      - tapOn: "More options|Ещё параметры"
+      - waitForAnimationToEnd
+- runFlow:
+    when:
+      true: ${STEP == 'addplant-notes'}
+    commands:
+      - scrollUntilVisible:
+          element: "Care instructions, observations, etc.|Инструкции по уходу, наблюдения и т.д."
+          direction: DOWN
+      - tapOn: "Care instructions, observations, etc.|Инструкции по уходу, наблюдения и т.д."
+      - inputText: ${TEXT}
+      - assertVisible: ${TEXT}
+      - assertVisible: "Add|Добавить"
+
+- runFlow:
+    when:
+      true: ${STEP == 'postpone'}
+    commands:
+      - tapOn: "Postpone|Отложить"
+      - assertVisible: "Is the soil still moist\\?|Почва ещё влажная\\?"
+
+- runFlow:
+    when:
+      true: ${STEP == 'profile' || STEP == 'lang-ru' || STEP == 'lang-en' || STEP == 'progress' || STEP == 'key-qr' || STEP == 'delete-account' || STEP == 'export'}
+    commands:
+      - tapOn: "Profile|Профиль"
+      - assertVisible: "My Profile|Мой профиль"
+- runFlow:
+    when:
+      true: ${STEP == 'progress'}
+    commands:
+      - scrollUntilVisible:
+          element: "Progress and achievements|Прогресс и достижения"
+          direction: DOWN
+      - tapOn: "Progress and achievements|Прогресс и достижения"
+      - extendedWaitUntil:
+          visible: "^Progress$|^Прогресс$"
+          timeout: 10000
+- runFlow:
+    when:
+      true: ${STEP == 'key-qr'}
+    commands:
+      - scrollUntilVisible:
+          element: "Show key as QR code|Показать ключ QR-кодом"
+          direction: DOWN
+      - tapOn: "Show key as QR code|Показать ключ QR-кодом"
+      - extendedWaitUntil:
+          visible: "Recovery key QR code|QR-код ключа восстановления"
+          timeout: 10000
+- runFlow:
+    when:
+      true: ${STEP == 'delete-account'}
+    commands:
+      - scrollUntilVisible:
+          element: "Delete Account|Удалить аккаунт"
+          direction: DOWN
+      - tapOn: "Delete Account|Удалить аккаунт"
+      - extendedWaitUntil:
+          visible: "Delete account|Удаление аккаунта"
+          timeout: 10000
+- runFlow:
+    when:
+      true: ${STEP == 'export'}
+    commands:
+      - scrollUntilVisible:
+          element: "Export data|Экспорт данных"
+          direction: DOWN
+      - tapOn: "Export data|Экспорт данных"
+      - extendedWaitUntil:
+          visible: "Continue|Продолжить"
+          timeout: 10000
+- runFlow:
+    when:
+      true: ${STEP == 'lang-ru' || STEP == 'lang-en'}
+    commands:
+      - scrollUntilVisible:
+          element: "Language|Язык"
+          direction: DOWN
+      - tapOn: "Language|Язык"
+- runFlow:
+    when:
+      true: ${STEP == 'lang-ru'}
+    commands:
+      - tapOn: "Русский"
+      - extendedWaitUntil:
+          visible: "Мой профиль"
+          timeout: 5000
+- runFlow:
+    when:
+      true: ${STEP == 'lang-en'}
+    commands:
+      - tapOn: "English"
+      - extendedWaitUntil:
+          visible: "My Profile"
+          timeout: 5000
