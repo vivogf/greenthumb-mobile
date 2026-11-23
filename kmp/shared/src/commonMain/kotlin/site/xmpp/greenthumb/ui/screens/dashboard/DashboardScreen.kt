@@ -48,6 +48,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -305,8 +306,8 @@ public fun DashboardScreen(
     var everSynced by remember(userId) { mutableStateOf(false) }
 
     // ── Локальные состояния RN index.tsx (порядок как у RN).
-    var searchQuery by remember { mutableStateOf("") }
-    var filter by remember { mutableStateOf(DashboardFilter.All) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf(DashboardFilter.All) }
     val layoutPref by settings.layoutMode.collectAsState(initial = null)
     val viewMode = layoutPref ?: LayoutMode.List
     var isManualRefreshing by remember { mutableStateOf(false) }

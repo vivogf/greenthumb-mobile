@@ -1,5 +1,6 @@
 package site.xmpp.greenthumb.ui.screens.login
 
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -524,6 +525,46 @@ class LoginScreenTest {
                 recreation.saved.toString().contains("typed-key"),
                 "the typed key is not in the saved state: ${recreation.saved}",
             )
+        }
+    } finally {
+        restoreLocale()
+    }
+
+    @Test
+    fun stale_key_notice_saver_keeps_only_the_stale_key_notice() {
+        val scope = androidx.compose.runtime.saveable.SaverScope { true }
+        val saver = site.xmpp.greenthumb.StaleKeyNoticeSaver
+        kotlin.test.assertEquals(SavedKeyOutcome.StaleKey, saver.restore(with(saver) { scope.save(SavedKeyOutcome.StaleKey) }!!))
+        kotlin.test.assertNull(saver.restore(with(saver) { scope.save(null) }!!))
+    }
+
+    /** The sign-in can finish while the screen is already leaving, so the draft is also cleared on the way out. */
+    @Test
+    fun sign_in_forgets_the_typed_key() = try {
+        rememberLocale()
+        val server = RecordingServer()
+        val session = recordingSession(server, FakeSecureStore())
+        val entry = object : androidx.lifecycle.ViewModelStoreOwner {
+            override val viewModelStore = androidx.lifecycle.ViewModelStore()
+        }
+        runDesktopComposeUiTest {
+            setContent {
+                AppEnvironment(customAppLocale = "en") {
+                    GreenThumbTheme(darkTheme = false) {
+                        val state = session.state.collectAsState().value
+                        if (state !is site.xmpp.greenthumb.core.storage.SessionState.SignedIn) {
+                            LoginScreen(session = session, initialMode = LoginMode.Login, keyOwner = entry)
+                        }
+                    }
+                }
+            }
+            waitUntilAtLeastOneExists(hasText("Welcome Back"), TIMEOUT)
+            onNode(hasSetTextAction()).performTextInput(CANONICAL_KEY)
+            onNodeWithText("Sign In").performClick()
+            waitUntil(timeoutMillis = TIMEOUT) { session.state.value is site.xmpp.greenthumb.core.storage.SessionState.SignedIn }
+            waitForIdle()
+            val draft = androidx.lifecycle.ViewModelProvider.create(entry.viewModelStore)[LoginKeyDraft::class]
+            kotlin.test.assertEquals("", draft.text)
         }
     } finally {
         restoreLocale()

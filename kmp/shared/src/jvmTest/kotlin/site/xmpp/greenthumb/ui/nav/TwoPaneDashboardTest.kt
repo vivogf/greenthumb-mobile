@@ -22,6 +22,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
@@ -65,6 +66,7 @@ import site.xmpp.greenthumb.data.requestBody
 import site.xmpp.greenthumb.season.MemorySecureStore
 import site.xmpp.greenthumb.season.MemorySettings
 import site.xmpp.greenthumb.season.NoHandoffSource
+import site.xmpp.greenthumb.ui.Recreation
 import site.xmpp.greenthumb.ui.components.pickerToday
 import site.xmpp.greenthumb.ui.theme.GreenThumbTheme
 
@@ -122,6 +124,7 @@ class TwoPaneDashboardTest {
         var width by mutableStateOf<Float?>(null)
         var userId by mutableStateOf<String?>(USER)
         var pendingPlantId by mutableStateOf<String?>(null)
+        var recreation: Recreation? = null
         var consumed by mutableIntStateOf(0)
     }
 
@@ -155,7 +158,9 @@ class TwoPaneDashboardTest {
                 val opener = PlantRepositoryOpener { id -> if (id == USER || other == null) box.repo else other.repo }
                 try {
                     runSkikoComposeUiTest(size = size) {
-                        setContent {
+                        val recreation = Recreation(this)
+                        fixture.recreation = recreation
+                        recreation.setContent {
                             AppEnvironment(customAppLocale = locale) {
                                 GreenThumbTheme(darkTheme = false) {
                                     val width = fixture.width
@@ -579,6 +584,19 @@ class TwoPaneDashboardTest {
         onAllNodes(hasContentDescription("Open plant card ", substring = true)).fetchSemanticsNodes()
 
     @Test
+    fun search_text_survives_recreation() = withGraph(LANDSCAPE, plants = listOf(fern, cactus)) { fixture ->
+        waitUntilAtLeastOneExists(card("Cactus"), TIMEOUT)
+        onNode(hasSetTextAction()).performTextInput("fer")
+        waitUntil(timeoutMillis = TIMEOUT) { onAllNodes(card("Cactus")).fetchSemanticsNodes().isEmpty() }
+
+        fixture.recreation!!.recreate()
+
+        waitUntilAtLeastOneExists(card("Fern"), TIMEOUT)
+        waitUntilAtLeastOneExists(hasSetTextAction() and hasText("fer"), TIMEOUT)
+        assertMissing(card("Cactus"))
+    }
+
+    @Test
     fun phone_grid_keeps_three_columns() = withGraph(PHONE, plants = gridPlants(), mode = LayoutMode.Grid) {
         waitUntilAtLeastOneExists(card(many(5)), TIMEOUT)
         val cells = gridCells()
@@ -606,7 +624,6 @@ class TwoPaneDashboardTest {
             }
         }
     }
-
 
     @Test
     fun tablet_card_fits_the_list_pane() {
@@ -675,6 +692,7 @@ class TwoPaneDashboardTest {
         assertEquals(560f, width, "600 dp column minus 2 × 20 dp padding")
         assertTrue(abs((left - pane.left) - (pane.right - left - width)) <= 2f, "centred in the detail pane")
     }
+
     // ── Helpers ──
 
     private fun ComposeUiTest.assertTwoPanes(windowWidth: Float) {

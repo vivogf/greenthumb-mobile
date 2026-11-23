@@ -49,18 +49,18 @@ class WideColumnsTest {
     @Test
     fun timeline_keeps_three_columns_on_phones() {
         // Card content width: window minus 2 × 20 dp screen padding and 2 × 16 dp card padding.
-        for (window in listOf(320f, 360f, 384f, 412f, 514f, 552f)) {
-            assertEquals(3, timelineColumns((window - 72f).dp), "window $window dp")
+        for (window in listOf(320f, 360f, 384f, 412f, 514f, 552f, 553f, 599f)) {
+            assertEquals(3, timelineColumns(GtWidthClass.Compact, (window - 72f).dp), "window $window dp")
         }
     }
 
     @Test
     fun timeline_adds_columns_so_tiles_stay_phone_sized() {
         // Readable column 600 dp → 528 dp inside the card.
-        assertEquals(4, timelineColumns(528.dp))
+        assertEquals(4, timelineColumns(GtWidthClass.Medium, 528.dp))
         var width = 481f
         while (width <= 1400f) {
-            val columns = timelineColumns(width.dp)
+            val columns = timelineColumns(GtWidthClass.Expanded, width.dp)
             val tile = (width - gap * (columns - 1)) / columns
             assertTrue(tile <= 152f, "$width dp: $columns columns of $tile dp")
             assertTrue(tile > 110f, "$width dp: $columns columns of $tile dp")
@@ -70,8 +70,8 @@ class WideColumnsTest {
 
     @Test
     fun timeline_never_has_fewer_than_three_columns() {
-        assertEquals(3, timelineColumns(0.dp))
-        assertEquals(3, timelineColumns(480.dp))
-        assertEquals(4, timelineColumns(481.dp))
+        assertEquals(3, timelineColumns(GtWidthClass.Medium, 0.dp))
+        assertEquals(3, timelineColumns(GtWidthClass.Medium, 480.dp))
+        assertEquals(4, timelineColumns(GtWidthClass.Medium, 481.dp))
     }
 }

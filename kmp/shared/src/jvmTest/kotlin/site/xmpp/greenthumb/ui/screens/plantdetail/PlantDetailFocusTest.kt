@@ -214,6 +214,7 @@ class PlantDetailFocusTest {
             onNode(noteInput).assertTextEquals("Draft note", includeEditableText = true)
         }
     }
+
     @Test
     fun captionSaveAndCancel_leaveNoFieldFocused_andNoteFieldStillTakesText() {
         val server = Server()

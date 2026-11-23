@@ -124,6 +124,7 @@ public data class NamePlaceForm(
         )
 
         private const val SAVED_FIXED_FIELDS = 7
+
         /** Server limit for `name` and `location` (`server/plants/plantInput.ts`). */
         public const val MAX_LENGTH: Int = 200
 

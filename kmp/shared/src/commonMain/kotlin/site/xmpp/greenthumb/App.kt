@@ -196,7 +196,8 @@ fun App(
     var keyNotFoundToCreateMode by rememberSaveable { mutableStateOf(false) }
     var keyNotFoundLoginNotice by rememberSaveable(stateSaver = StaleKeyNoticeSaver) { mutableStateOf<SavedKeyOutcome?>(null) }
     // "Use a different key" on the retry screen (SessionState.RetryNeeded) opens key entry.
-    var retryToLoginMode by rememberSaveable { mutableStateOf(false) }    // Потеря сессии (выход/явный 401) закрывает окно и сбрасывает поверхность:
+    var retryToLoginMode by rememberSaveable { mutableStateOf(false) }
+    // Потеря сессии (выход/явный 401) закрывает окно и сбрасывает поверхность:
     // ключ нового входа (если пользователь войдёт снова) обязан быть свежим —
     // stale-ключ старого аккаунта не показывается. RN-паритет: после потери
     // сессии continue из show-key всё равно уводил в auth gate (вкладки
@@ -460,7 +461,7 @@ fun App(
 }
 
 /** Only [SavedKeyOutcome.StaleKey] is ever shown as the login notice, so one flag restores it. */
-private val StaleKeyNoticeSaver: Saver<SavedKeyOutcome?, Boolean> = Saver(
+internal val StaleKeyNoticeSaver: Saver<SavedKeyOutcome?, Boolean> = Saver(
     save = { it == SavedKeyOutcome.StaleKey },
     restore = { stale -> if (stale) SavedKeyOutcome.StaleKey else null },
 )

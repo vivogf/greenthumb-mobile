@@ -32,6 +32,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -183,6 +184,10 @@ public fun LoginScreen(
     // Keyed: Key not found can switch the start mode after this screen is already composed.
     var mode by rememberSaveable(initialMode) { mutableStateOf(initialMode) }
     val keyDraft = rememberLoginKeyDraft(keyOwner)
+    // Every sign-in path ends by leaving this screen; the coroutine that signed in may be cancelled first.
+    DisposableEffect(keyDraft) {
+        onDispose { if (session.state.value is SessionState.SignedIn) keyDraft.text = "" }
+    }
     val leaveKeyForm = {
         keyDraft.text = ""
         mode = LoginMode.Choose

@@ -143,7 +143,7 @@ keyboard_case() { # keyboard_case <stage> <plant> <text> <save regex or ''>
 
 keyboard() {
     say "== keyboard, landscape =="
-    keyboard_case search "$PLANT" "Wide" ""
+    keyboard_case search "$PLANT" "onst" ""
     keyboard_case detail-note "$PLANT" "Typednote" "Add note|Сохранить заметку"
     keyboard_case nameplace "$PLANT" "Typedname" "Save|Сохранить"
     keyboard_case addplant-name "$PLANT" "Typedplant" "Add|Добавить"

@@ -246,6 +246,7 @@ class PlantNamePlaceSheetTest {
             assertEquals(0, onAllNodes(hasTestTag(NamePlaceTags.TITLE), useUnmergedTree = true).fetchSemanticsNodes().size)
         }
     }
+
     @Test
     fun sheet_opens_with_name_place_chips_and_the_current_place_selected() {
         val repo = openRepo()

@@ -110,7 +110,9 @@ def main():
             report(len(whole) > 0, f"save button above the keyboard: {[(label(n[0]), dp(n[2]), dp(n[4])) for n in buttons]}")
     elif kind == "kept":
         text = sys.argv[3]
-        report(any(text in n[0].get("text", "") for n in found), f"typed text «{text}» is on screen after the rotation")
+        # Only a text field counts: a plant name on the page can hold the same letters.
+        fields = [n for n in found if n[0].get("class") == "android.widget.EditText"]
+        report(any(text in n[0].get("text", "") for n in fields), f"typed text «{text}» is in a text field after the rotation")
     else:
         print(f"unknown check {kind}")
         return 2

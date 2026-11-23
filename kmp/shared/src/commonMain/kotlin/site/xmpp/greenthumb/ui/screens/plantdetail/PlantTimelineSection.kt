@@ -58,6 +58,8 @@ import site.xmpp.greenthumb.core.platform.photoDataUri
 import site.xmpp.greenthumb.core.platform.platformHasCamera
 import site.xmpp.greenthumb.data.PlantTimeline
 import site.xmpp.greenthumb.data.isHeldForReplay
+import site.xmpp.greenthumb.ui.nav.GtWidthClass
+import site.xmpp.greenthumb.ui.nav.LocalGtWidthClass
 import site.xmpp.greenthumb.ui.components.GtAlertButton
 import site.xmpp.greenthumb.ui.components.GtAlertButtonStyle
 import site.xmpp.greenthumb.ui.components.GtAlertDialog
@@ -114,10 +116,12 @@ private enum class UploadMessage { NetworkRequired, UploadFailed }
 private const val TIMELINE_COLUMNS_MIN = 3
 
 /**
- * Photo tiles per row for the width inside the card: three as on a phone, more once three tiles would
- * each be wider than [Sizes.timelineTileMax]. So a wide detail pane shows more photos, not larger ones.
+ * Photo tiles per row for the width inside the card: three on a Compact window, as before; on a wider one
+ * more once three tiles would each be wider than [Sizes.timelineTileMax]. So a wide detail pane shows more
+ * photos, not larger ones.
  */
-internal fun timelineColumns(available: Dp): Int {
+internal fun timelineColumns(widthClass: GtWidthClass, available: Dp): Int {
+    if (widthClass == GtWidthClass.Compact) return TIMELINE_COLUMNS_MIN
     val gap = Spacing.sm
     return ceil((available + gap) / (Sizes.timelineTileMax + gap)).toInt().coerceAtLeast(TIMELINE_COLUMNS_MIN)
 }
@@ -225,7 +229,7 @@ internal fun PlantTimelineSection(
             }
             if (rows.isNotEmpty()) {
                 BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                    val columns = timelineColumns(maxWidth)
+                    val columns = timelineColumns(LocalGtWidthClass.current, maxWidth)
                     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         rows.chunked(columns).forEach { chunk ->
                             Row(
