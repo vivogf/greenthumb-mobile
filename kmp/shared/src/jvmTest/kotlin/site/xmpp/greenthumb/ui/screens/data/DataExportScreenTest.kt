@@ -2,12 +2,6 @@ package site.xmpp.greenthumb.ui.screens.data
 
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
-import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -18,6 +12,8 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -31,6 +27,7 @@ import site.xmpp.greenthumb.data.export.FakeExportSource
 import site.xmpp.greenthumb.data.export.FakeImportServer
 import site.xmpp.greenthumb.data.export.MemoryDataFiles
 import site.xmpp.greenthumb.data.export.SaveOutcome
+import site.xmpp.greenthumb.ui.Recreation
 import site.xmpp.greenthumb.ui.nav.NavRoutes
 import site.xmpp.greenthumb.ui.theme.GreenThumbTheme
 import java.util.Locale
@@ -91,34 +88,10 @@ class DataExportScreenTest {
         importer = DataImporter(FakeImportServer().sink),
     )
 
-    /** Сохранение и восстановление SaveableStateRegistry, как Android сохраняет Bundle стека навигации. */
-    private class Recreation(private val test: ComposeUiTest) {
-        private val shown = mutableStateOf(true)
-        private var saved: Map<String, List<Any?>>? = null
-        private var registry: SaveableStateRegistry? = null
-
-        fun setContent(content: @Composable () -> Unit) {
-            test.setContent {
-                if (shown.value) {
-                    val current = remember { SaveableStateRegistry(saved) { true } }
-                    registry = current
-                    CompositionLocalProvider(LocalSaveableStateRegistry provides current) { content() }
-                }
-            }
-        }
-
-        fun recreate() {
-            test.runOnIdle {
-                saved = registry!!.performSave()
-                shown.value = false
-            }
-            test.waitForIdle()
-            test.runOnIdle {
-                shown.value = true
-            }
-            test.waitForIdle()
-        }
+    private fun newProcessStore() = object : ViewModelStoreOwner {
+        override val viewModelStore = ViewModelStore()
     }
+
 
     private fun ComposeUiTest.click(text: String) {
         waitUntilAtLeastOneExists(hasText(text) and hasClickAction(), TIMEOUT)
@@ -289,6 +262,9 @@ class DataExportScreenTest {
         val source = onePlant().apply { downloadGate = CompletableDeferred() }
         val files = MemoryDataFiles()
         var transfer = newTransfer(source, files)
+        // Хранилище ViewModel записи экспорта в одном процессе: настоящее хранилище записи пережило бы и
+        // «смерть процесса», потому что его держит окно теста.
+        var process = mutableMapOf<String, ViewModelStoreOwner>()
         val restoration = Recreation(this)
         restoration.setContent {
             AppEnvironment(customAppLocale = "en") {
@@ -307,11 +283,12 @@ class DataExportScreenTest {
                                 Text("Continue")
                             }
                         }
-                        composable(NavRoutes.DATA_EXPORT) {
+                        composable(NavRoutes.DATA_EXPORT) { entry ->
                             DataExportRoute(
                                 transfer = transfer,
                                 onClose = { nav.popBackStack() },
                                 fileName = { "greenthumb-export-2026-11-17.zip" },
+                                owner = process.getOrPut(entry.id) { newProcessStore() },
                             )
                         }
                     }
@@ -326,8 +303,13 @@ class DataExportScreenTest {
 
         // Смерть процесса посреди экспорта: в новом процессе свежий DataTransfer без живого запуска,
         // а стек навигации восстановлен из сохранённого состояния на маршрут экспорта.
-        transfer = newTransfer(source, files)
-        restoration.recreate()
+        // Старое хранилище очищается, чтобы запуск умершего процесса остановился и в тесте.
+        restoration.recreate(whileGone = {
+            transfer = newTransfer(source, files)
+            val dead = process
+            process = mutableMapOf()
+            dead.values.forEach { it.viewModelStore.clear() }
+        })
 
         waitUntilAtLeastOneExists(hasText("Continue"), TIMEOUT)
         waitForIdle()

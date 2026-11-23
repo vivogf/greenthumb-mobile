@@ -22,35 +22,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import androidx.lifecycle.ViewModelStoreOwner
 import org.jetbrains.compose.resources.stringResource
-import site.xmpp.greenthumb.core.network.ApiError
 import site.xmpp.greenthumb.core.platform.AppLocalizedContent
 import site.xmpp.greenthumb.core.platform.SystemBackHandler
 import site.xmpp.greenthumb.data.export.DataExporter
 import site.xmpp.greenthumb.data.export.DataFiles
 import site.xmpp.greenthumb.data.export.DataTransfer
 import site.xmpp.greenthumb.data.export.ExportProgress
-import site.xmpp.greenthumb.data.export.ExportedFile
-import site.xmpp.greenthumb.data.export.SaveOutcome
 import site.xmpp.greenthumb.ui.components.GtAlertButton
 import site.xmpp.greenthumb.ui.components.GtAlertButtonStyle
 import site.xmpp.greenthumb.ui.components.GtAlertDialog
@@ -97,30 +83,27 @@ public object DataExportTags {
     public const val RETRY: String = "data_export_retry"
 }
 
-private sealed interface ExportPhase {
-    data class Running(val step: ExportProgress) : ExportPhase
-    data class Ready(val file: ExportedFile) : ExportPhase
-    data object Offline : ExportPhase
-    data object Failed : ExportPhase
-}
-
-private enum class SaveNote { None, Saved, Failed, ShareFailed }
-
 /**
- * Маршрут экспорта в графе навигации: забирает разрешение на запуск из [transfer] до локализованной
- * обёртки (смена языка не сбрасывает уже открытый экран), а после перезапуска процесса разрешения нет
- * и восстановленная из стека запись закрывается назад в Профиль без нового экспорта.
+ * Маршрут экспорта в графе навигации: разрешение на запуск из [transfer] забирает запись стека [owner]
+ * один раз, поэтому пересозданный после поворота экран продолжает тот же запуск, а после перезапуска
+ * процесса разрешения нет и восстановленная из стека запись закрывается назад в Профиль без нового экспорта.
  */
 @Composable
 public fun DataExportRoute(
     transfer: DataTransfer?,
     onClose: () -> Unit,
     fileName: () -> String,
+    /** Запись стека навигации, которой принадлежит запуск; null — запуск живёт, пока живёт экран. */
+    owner: ViewModelStoreOwner? = null,
+    /** Запись всё ещё верхняя в стеке; экран, закрытый другим экраном, свой запуск останавливает. */
+    stillOnTop: () -> Boolean = { true },
 ) {
-    val started = remember { transfer?.takeExport() == true }
+    val holder = rememberDataExportHolder(owner, stillOnTop)
+    val started = remember(holder) { holder.started ?: (transfer?.takeExport() == true).also { holder.started = it } }
     AppLocalizedContent {
         if (transfer != null) {
-            DataExportScreen(
+            ExportScreen(
+                holder = holder,
                 exporter = transfer.exporter,
                 files = transfer.files,
                 onClose = onClose,
@@ -134,7 +117,7 @@ public fun DataExportRoute(
 /**
  * Экран экспорта (architecture §5): запуск при открытии из предупреждения, шаг и счётчик, отмена, вопрос
  * при Back во время работы, честные ошибки с повтором, затем «Поделиться» и «Сохранить в файл». Экспорт
- * живёт, пока живёт экран: уход с экрана отменяет его, недописанный архив удаляется. Без живого запуска
+ * живёт, пока экран открыт: уход с экрана отменяет его, недописанный архив удаляется. Без живого запуска
  * в текущем процессе (экран восстановлен из стека после смерти процесса) экран сразу закрывается.
  */
 @Composable
@@ -146,56 +129,34 @@ public fun DataExportScreen(
     /** Разрешён ли запуск в этом процессе; после перезапуска процесса его нет — экран закрывается. */
     started: Boolean = true,
 ) {
-    if (!started) {
+    ExportScreen(rememberDataExportHolder(owner = null, stillOnTop = { true }), exporter, files, onClose, fileName, started)
+}
+
+@Composable
+private fun ExportScreen(
+    holder: DataExportHolder,
+    exporter: DataExporter,
+    files: DataFiles,
+    onClose: () -> Unit,
+    fileName: () -> String,
+    started: Boolean,
+) {
+    if (!started || holder.ended) {
         LaunchedEffect(Unit) { onClose() }
         return
     }
     val scheme = MaterialTheme.colorScheme
-    val scope = rememberCoroutineScope()
-    var phase by remember { mutableStateOf<ExportPhase>(ExportPhase.Running(ExportProgress.Plants)) }
-    var attempt by remember { mutableIntStateOf(0) }
-    var run by remember { mutableStateOf<Job?>(null) }
-    var askAbort by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
-    var saveNote by remember { mutableStateOf(SaveNote.None) }
+    LaunchedEffect(holder) { holder.startOnce(exporter, files, fileName()) }
 
-    LaunchedEffect(attempt) {
-        phase = ExportPhase.Running(ExportProgress.Plants)
-        saveNote = SaveNote.None
-        run = scope.launch {
-            var made: ExportedFile? = null
-            phase = try {
-                val file = withContext(Dispatchers.Default) {
-                    exporter.export(files.newArchive(fileName())) { step -> phase = ExportPhase.Running(step) }
-                        .also { made = it }
-                }
-                ExportPhase.Ready(file)
-            } catch (cancellation: CancellationException) {
-                // Отмена пришла, когда архив уже дописан: файл никому не предложен — удаляем.
-                made?.let(files::delete)
-                // Отмена пользователем или уход с экрана — тишина. Отменённый сменой аккаунта запрос при живом
-                // экране — это сбой, а не отмена: иначе экран навсегда остался бы в прогрессе.
-                if (!currentCoroutineContext().isActive) throw cancellation
-                ExportPhase.Failed
-            } catch (error: ApiError.Network) {
-                ExportPhase.Offline
-            } catch (error: Throwable) {
-                // ApiError — Throwable, не Exception.
-                ExportPhase.Failed
-            } finally {
-                // Вопрос «Прервать?» относится только к этому запуску: после его конца он не должен всплыть снова.
-                askAbort = false
-            }
-        }
-    }
-
+    val phase = holder.phase
+    val busy = holder.busy
+    val saveNote = holder.saveNote
     val running = phase is ExportPhase.Running
     val stop = {
-        askAbort = false
-        run?.cancel()
+        holder.stop()
         onClose()
     }
-    val back = { if (running) askAbort = true else onClose() }
+    val back = { if (running) holder.askAbort = true else onClose() }
     SystemBackHandler(enabled = true) { back() }
 
     val backLabel = stringResource(Res.string.a11y_back)
@@ -264,42 +225,14 @@ public fun DataExportScreen(
                 PrimaryButton(
                     text = stringResource(Res.string.data_exportShare),
                     enabled = !busy,
-                    onClick = {
-                        busy = true
-                        saveNote = SaveNote.None
-                        scope.launch {
-                            try {
-                                files.share(current.file)
-                            } catch (cancellation: CancellationException) {
-                                throw cancellation
-                            } catch (failure: Throwable) {
-                                saveNote = SaveNote.ShareFailed
-                            } finally {
-                                busy = false
-                            }
-                        }
-                    },
+                    onClick = { holder.share(files, current.file) },
                     modifier = Modifier.fillMaxWidth().testTag(DataExportTags.SHARE),
                 )
                 Spacer(modifier = Modifier.height(Spacing.sm))
                 SecondaryButton(
                     text = stringResource(Res.string.data_exportSave),
                     enabled = !busy,
-                    onClick = {
-                        busy = true
-                        saveNote = SaveNote.None
-                        scope.launch {
-                            try {
-                                saveNote = when (files.save(current.file)) {
-                                    SaveOutcome.Saved -> SaveNote.Saved
-                                    SaveOutcome.Failed -> SaveNote.Failed
-                                    SaveOutcome.Cancelled -> SaveNote.None
-                                }
-                            } finally {
-                                busy = false
-                            }
-                        }
-                    },
+                    onClick = { holder.save(files, current.file) },
                     modifier = Modifier.fillMaxWidth().testTag(DataExportTags.SAVE),
                 )
                 when (saveNote) {
@@ -341,14 +274,14 @@ public fun DataExportScreen(
                 Spacer(modifier = Modifier.height(Spacing.xl))
                 PrimaryButton(
                     text = stringResource(Res.string.data_exportRetry),
-                    onClick = { attempt++ },
+                    onClick = { holder.start(exporter, files, fileName()) },
                     modifier = Modifier.fillMaxWidth().testTag(DataExportTags.RETRY),
                 )
             }
         }
     }
 
-    if (askAbort && running) {
+    if (holder.askAbort && running) {
         GtAlertDialog(
             title = stringResource(Res.string.data_exportAbortTitle),
             message = stringResource(Res.string.data_exportAbortMessage),
@@ -360,7 +293,7 @@ public fun DataExportScreen(
                     onClick = stop,
                 ),
             ),
-            onDismissRequest = { askAbort = false },
+            onDismissRequest = { holder.askAbort = false },
         )
     }
 }

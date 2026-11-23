@@ -1,0 +1,193 @@
+# Export and import across a tablet rotation (VAL-TAB-024). One step per run; the rotations between the
+# steps and every check outside the screen are in data-transfer-rotation-check.sh.
+#   maestro test --udid emulator-5556 -e STEP=<step> [-e FILE=<archive name>] data-transfer-rotation.yaml
+# Before: staging APK installed, app signed in, English.
+appId: com.greenthumbplantcare.debug
+name: GreenThumb data transfer rotation (${STEP})
+---
+- runFlow:
+    when:
+      true: ${STEP == 'export-start'}
+    commands:
+      - launchApp:
+          stopApp: false
+      - extendedWaitUntil:
+          visible: "Profile"
+          timeout: 30000
+      - tapOn: "Profile"
+      - scrollUntilVisible:
+          element: "Export data"
+          direction: DOWN
+          centerElement: true
+      - tapOn: "Export data"
+      - extendedWaitUntil:
+          visible: ".*not encrypted.*"
+          timeout: 10000
+      - tapOn: "Continue"
+- runFlow:
+    when:
+      true: ${STEP == 'export-progress'}
+    commands:
+      - extendedWaitUntil:
+          visible: "(Reading the journal|Downloading photos): .*"
+          timeout: 60000
+      - assertVisible: "Cancel export"
+      - assertNotVisible: "The file is ready: .*"
+- runFlow:
+    when:
+      true: ${STEP == 'export-ask'}
+    commands:
+      - back
+      - extendedWaitUntil:
+          visible: "Stop the export\\?"
+          timeout: 5000
+- runFlow:
+    when:
+      true: ${STEP == 'export-keep'}
+    commands:
+      - assertVisible: "Stop the export\\?"
+      - tapOn: "Keep exporting"
+      - assertNotVisible: "Stop the export\\?"
+      - assertVisible: "Cancel export"
+- runFlow:
+    when:
+      true: ${STEP == 'export-ready'}
+    commands:
+      - extendedWaitUntil:
+          visible: "The file is ready: .*"
+          timeout: 300000
+      - assertVisible: "Share"
+      - assertVisible: "Save to file"
+- runFlow:
+    when:
+      true: ${STEP == 'export-share'}
+    commands:
+      - tapOn: "Share"
+      - extendedWaitUntil:
+          notVisible: "Save to file"
+          timeout: 10000
+- runFlow:
+    when:
+      true: ${STEP == 'export-share-back'}
+    commands:
+      - back
+      - extendedWaitUntil:
+          visible: "The file is ready: .*"
+          timeout: 10000
+      - assertVisible: "Save to file"
+- runFlow:
+    when:
+      true: ${STEP == 'export-save-open'}
+    commands:
+      - tapOn: "Save to file"
+      - extendedWaitUntil:
+          visible: "SAVE|Save"
+          timeout: 15000
+- runFlow:
+    when:
+      true: ${STEP == 'export-save-confirm'}
+    commands:
+      - tapOn: "SAVE|Save"
+      - extendedWaitUntil:
+          visible: "File saved"
+          timeout: 15000
+      - assertVisible: "The file is ready: .*"
+- runFlow:
+    when:
+      true: ${STEP == 'export-close'}
+    commands:
+      - back
+      - extendedWaitUntil:
+          visible: "Import data"
+          timeout: 10000
+- runFlow:
+    when:
+      true: ${STEP == 'import-open'}
+    commands:
+      - launchApp:
+          stopApp: false
+      - extendedWaitUntil:
+          visible: "Profile"
+          timeout: 30000
+      - tapOn: "Profile"
+      - scrollUntilVisible:
+          element: "Import data"
+          direction: DOWN
+          centerElement: true
+      - tapOn: "Import data"
+      - extendedWaitUntil:
+          notVisible: "Import data"
+          timeout: 10000
+- runFlow:
+    when:
+      true: ${STEP == 'import-pick'}
+    commands:
+      - runFlow:
+          when:
+            notVisible: "${FILE}"
+          commands:
+            - tapOn:
+                id: "com.google.android.documentsui:id/sub_menu_list|com.android.documentsui:id/sub_menu_list"
+                optional: true
+            - tapOn: "Show roots"
+            - tapOn: "Downloads"
+            - waitForAnimationToEnd
+      - scrollUntilVisible:
+          element: "${FILE}"
+          direction: DOWN
+      - tapOn: "${FILE}"
+- runFlow:
+    when:
+      true: ${STEP == 'import-preview'}
+    commands:
+      - extendedWaitUntil:
+          visible: ".*The file holds.*"
+          timeout: 60000
+      - assertVisible: "Import"
+      - assertVisible: "Cancel"
+- runFlow:
+    when:
+      true: ${STEP == 'import-start'}
+    commands:
+      - tapOn: "Import"
+- runFlow:
+    when:
+      true: ${STEP == 'import-progress'}
+    commands:
+      - extendedWaitUntil:
+          visible: "(Adding plants and journal|Uploading photos): .*"
+          timeout: 60000
+      - assertVisible: "Stop import"
+      - assertNotVisible: "Import finished|Not everything was imported"
+- runFlow:
+    when:
+      true: ${STEP == 'import-ask'}
+    commands:
+      - back
+      - extendedWaitUntil:
+          visible: "Stop the import\\?"
+          timeout: 5000
+- runFlow:
+    when:
+      true: ${STEP == 'import-keep'}
+    commands:
+      - assertVisible: "Stop the import\\?"
+      - tapOn: "Keep importing"
+      - assertNotVisible: "Stop the import\\?"
+      - assertVisible: "Stop import"
+- runFlow:
+    when:
+      true: ${STEP == 'import-summary'}
+    commands:
+      - extendedWaitUntil:
+          visible: "Import finished|Not everything was imported"
+          timeout: 300000
+      - assertVisible: "Done"
+- runFlow:
+    when:
+      true: ${STEP == 'import-done'}
+    commands:
+      - tapOn: "Done"
+      - extendedWaitUntil:
+          visible: "Import data"
+          timeout: 10000

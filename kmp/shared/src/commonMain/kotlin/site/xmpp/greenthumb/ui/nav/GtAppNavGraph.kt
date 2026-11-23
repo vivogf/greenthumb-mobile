@@ -45,7 +45,8 @@ import site.xmpp.greenthumb.core.platform.platformSupportsDataTransfer
 import site.xmpp.greenthumb.data.export.DataTransfer
 import site.xmpp.greenthumb.data.export.exportFileName
 import site.xmpp.greenthumb.ui.screens.data.DataExportRoute
-import site.xmpp.greenthumb.ui.screens.data.DataImportScreen
+import site.xmpp.greenthumb.ui.screens.data.DataImportRoute
+import site.xmpp.greenthumb.ui.screens.data.rememberImportPicker
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
@@ -234,7 +235,6 @@ public fun GtAppNavGraph(
     val transitions = screenTransitions(LocalReduceMotion.current)
     val addPlantDrafts = remember { AddPlantDraftStore() }
     val graphScope = rememberCoroutineScope()
-    var pickingImport by remember { mutableStateOf(false) }
     // The plant open in the detail pane of the two-pane dashboard. Kept above the navigation host: it lives
     // through tab switches, full-screen routes (cameras, Add Plant), rotation and process death.
     var paneSelection by rememberSaveable(sessionUserId, stateSaver = PaneSelectionSaver) {
@@ -333,7 +333,14 @@ public fun GtAppNavGraph(
                     }
                 }
             }
-            composable(NavRoutes.TABS_PROFILE) {
+            composable(NavRoutes.TABS_PROFILE) { entry ->
+                // Системный диалог выбора файла; закрытый без выбора — тишина и никаких запросов.
+                val pickImport = transfer?.importFiles?.let { importFiles ->
+                    rememberImportPicker(owner = entry, files = importFiles) { document ->
+                        transfer.offerImport(document)
+                        navController.navigate(NavRoutes.DATA_IMPORT)
+                    }
+                }
                 AppLocalizedContent {
                     TabShell(selected = GtTab.Profile, onSelect = { navController.navigateTab(it.route) }) {
                         ProfileScreen(
@@ -353,67 +360,41 @@ public fun GtAppNavGraph(
                                     }
                                 }
                             },
-                            onImportData = transfer?.importFiles?.let { importFiles ->
-                                {
-                                    // Системный диалог выбора файла; закрытый без выбора — тишина и никаких запросов.
-                                    if (!pickingImport) {
-                                        pickingImport = true
-                                        graphScope.launch {
-                                            val document = try {
-                                                importFiles.pick()
-                                            } catch (cancellation: CancellationException) {
-                                                throw cancellation
-                                            } catch (error: Throwable) {
-                                                null
-                                            } finally {
-                                                pickingImport = false
-                                            }
-                                            if (document != null) {
-                                                transfer.offerImport(document)
-                                                navController.navigate(NavRoutes.DATA_IMPORT)
-                                            }
-                                        }
-                                    }
-                                }
-                            },
+                            onImportData = pickImport,
                         )
                     }
                 }
             }
-            composable(NavRoutes.DATA_IMPORT) {
-                val document = remember { transfer?.takeImport() }
-                AppLocalizedContent {
-                    val importFiles = transfer?.importFiles
-                    if (transfer != null && importFiles != null) {
-                        DataImportScreen(
-                            document = document,
-                            files = importFiles,
-                            importer = transfer.importer,
-                            onClose = { navController.popBackStack() },
-                            onDataChanged = {
-                                // Дашборд читает Room: перечитываем растения, чтобы импортированное появилось без pull-to-refresh.
-                                val userId = sessionUserId
-                                if (userId != null) {
-                                    graphScope.launch {
-                                        try {
-                                            plants.open(userId).refresh()
-                                        } catch (cancellation: CancellationException) {
-                                            throw cancellation
-                                        } catch (error: Throwable) {
-                                            // Тихо: дашборд сам повторит синхронизацию при возврате.
-                                        }
-                                    }
+            composable(NavRoutes.DATA_IMPORT) { entry ->
+                DataImportRoute(
+                    transfer = transfer,
+                    onClose = { navController.popBackStack() },
+                    onDataChanged = {
+                        // Дашборд читает Room: перечитываем растения, чтобы импортированное появилось без pull-to-refresh.
+                        val userId = sessionUserId
+                        if (userId != null) {
+                            graphScope.launch {
+                                try {
+                                    plants.open(userId).refresh()
+                                } catch (cancellation: CancellationException) {
+                                    throw cancellation
+                                } catch (error: Throwable) {
+                                    // Тихо: дашборд сам повторит синхронизацию при возврате.
                                 }
-                            },
-                        )
-                    }
-                }
+                            }
+                        }
+                    },
+                    owner = entry,
+                    stillOnTop = { navController.currentBackStackEntry?.id == entry.id },
+                )
             }
-            composable(NavRoutes.DATA_EXPORT) {
+            composable(NavRoutes.DATA_EXPORT) { entry ->
                 DataExportRoute(
                     transfer = transfer,
                     onClose = { navController.popBackStack() },
                     fileName = { exportFileName(Clock.System.todayIn(TimeZone.currentSystemDefault())) },
+                    owner = entry,
+                    stillOnTop = { navController.currentBackStackEntry?.id == entry.id },
                 )
             }
             // Экран подтверждения удаления аккаунта (Stage 12 п.4, VAL-REL-003):

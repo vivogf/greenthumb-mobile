@@ -5,20 +5,17 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
-import androidx.activity.ComponentActivity
-import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import site.xmpp.greenthumb.core.platform.AppActivityHolder
+import site.xmpp.greenthumb.core.platform.awaitActivityResult
 import java.io.File
 import java.io.FileOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
-import kotlin.coroutines.resume
 
 /** Подкаталог кэша для архивов экспорта; FileProvider открывает только его (res/xml/file_paths.xml). */
 private const val EXPORT_DIR = "gt-export"
@@ -57,7 +54,7 @@ public class AndroidDataFiles(context: Context) : DataFiles {
         ZipArchive(File(directory, fileName))
     }
 
-    override suspend fun share(file: ExportedFile) {
+    override suspend fun share(file: ExportedFile): Unit = withContext(Dispatchers.Main.immediate) {
         val activity = AppActivityHolder.activity ?: throw IllegalStateException("no activity to share from")
         val uri = FileProvider.getUriForFile(activity, activity.packageName + ".fileprovider", File(file.path))
         val send = Intent(Intent.ACTION_SEND).apply {
@@ -70,14 +67,20 @@ public class AndroidDataFiles(context: Context) : DataFiles {
     }
 
     override suspend fun save(file: ExportedFile): SaveOutcome {
-        val activity = AppActivityHolder.activity ?: return SaveOutcome.Failed
-        val target = createDocument(activity, file.fileName) ?: return SaveOutcome.Cancelled
+        if (AppActivityHolder.activity == null) return SaveOutcome.Failed
+        // The Activity that opened the dialog may be gone when the answer comes (rotation): the application
+        // context writes the document.
+        val target = awaitActivityResult(
+            key = "gt-export-save-${exportRequestCounter++}",
+            contract = ActivityResultContracts.CreateDocument(ZIP_TYPE),
+            input = file.fileName,
+        ) ?: return SaveOutcome.Cancelled
         return withContext(Dispatchers.IO) {
             val written = try {
-                activity.contentResolver.openOutputStream(target, "w")
+                appContext.contentResolver.openOutputStream(target, "w")
                     ?.use { stream -> File(file.path).inputStream().use { it.copyTo(stream) } } != null
             } catch (cancellation: CancellationException) {
-                forgetDocument(activity, target)
+                forgetDocument(target)
                 throw cancellation
             } catch (failure: Exception) {
                 false
@@ -86,34 +89,20 @@ public class AndroidDataFiles(context: Context) : DataFiles {
                 SaveOutcome.Saved
             } else {
                 // Документ уже создан выбором пользователя: пустой или недописанный zip в его папке не оставляем.
-                forgetDocument(activity, target)
+                forgetDocument(target)
                 SaveOutcome.Failed
             }
         }
     }
 
-    private fun forgetDocument(activity: ComponentActivity, target: Uri) {
-        runCatching { DocumentsContract.deleteDocument(activity.contentResolver, target) }
+    private fun forgetDocument(target: Uri) {
+        runCatching { DocumentsContract.deleteDocument(appContext.contentResolver, target) }
     }
 
     override fun delete(file: ExportedFile) {
         File(file.path).delete()
     }
 
-    private suspend fun createDocument(activity: ComponentActivity, name: String): Uri? =
-        suspendCancellableCoroutine { continuation ->
-            val key = "gt-export-save-${exportRequestCounter++}"
-            lateinit var launcher: ActivityResultLauncher<String>
-            launcher = activity.activityResultRegistry.register(
-                key,
-                ActivityResultContracts.CreateDocument(ZIP_TYPE),
-            ) { uri ->
-                launcher.unregister()
-                if (continuation.isActive) continuation.resume(uri)
-            }
-            continuation.invokeOnCancellation { launcher.unregister() }
-            if (continuation.isActive) launcher.launch(name)
-        }
 
     private class ZipArchive(private val file: File) : ExportArchive {
         private val zip = ZipOutputStream(FileOutputStream(file).buffered()).apply {

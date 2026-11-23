@@ -63,7 +63,7 @@ fi
 export JAVA_HOME
 
 # Maestro-флоу относительно kmp/ (скрипт уже cd'нул в корень kmp/): синтаксис проверяется у каждого.
-MAESTRO_FLOWS=("maestro/smoke.yaml" "maestro/water-single-scroll.yaml" "maestro/tablet/two-pane.yaml" "maestro/tablet/two-pane-signin.yaml" "maestro/tablet/wide-layout.yaml" "maestro/tablet/phone-layout.yaml")
+MAESTRO_FLOWS=("maestro/smoke.yaml" "maestro/water-single-scroll.yaml" "maestro/tablet/two-pane.yaml" "maestro/tablet/two-pane-signin.yaml" "maestro/tablet/wide-layout.yaml" "maestro/tablet/phone-layout.yaml" "maestro/tablet/data-transfer-rotation.yaml")
 
 # Найти maestro: явный путь в GT_MAESTRO_BIN, затем PATH, затем Homebrew.
 # Отсутствие maestro НЕ является падением гейта (см. maestro_syntax).

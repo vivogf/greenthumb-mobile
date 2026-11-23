@@ -21,39 +21,26 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import androidx.lifecycle.ViewModelStoreOwner
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import site.xmpp.greenthumb.core.platform.AppLocalizedContent
 import site.xmpp.greenthumb.core.platform.SystemBackHandler
 import site.xmpp.greenthumb.data.export.DataImporter
+import site.xmpp.greenthumb.data.export.DataTransfer
 import site.xmpp.greenthumb.data.export.ImportDocument
 import site.xmpp.greenthumb.data.export.ImportEnd
-import site.xmpp.greenthumb.data.export.ImportFile
-import site.xmpp.greenthumb.data.export.ImportFileException
 import site.xmpp.greenthumb.data.export.ImportFileProblem
 import site.xmpp.greenthumb.data.export.ImportFiles
-import site.xmpp.greenthumb.data.export.ImportLedger
-import site.xmpp.greenthumb.data.export.ImportManifest
-import site.xmpp.greenthumb.data.export.ImportPlan
 import site.xmpp.greenthumb.data.export.ImportProgress
 import site.xmpp.greenthumb.data.export.ImportSummary
 import site.xmpp.greenthumb.ui.components.GtAlertButton
@@ -117,18 +104,42 @@ public object DataImportTags {
     public const val DONE: String = "data_import_done"
 }
 
-private sealed interface ImportPhase {
-    data object Checking : ImportPhase
-    data class Problem(val problem: ImportFileProblem) : ImportPhase
-    data class Preview(val plan: ImportPlan) : ImportPhase
-    data class Running(val step: ImportProgress?) : ImportPhase
-    data class Done(val summary: ImportSummary) : ImportPhase
+/**
+ * Маршрут импорта в графе навигации: выбранный документ из [transfer] забирает запись стека [owner] один
+ * раз, поэтому пересозданный после поворота экран показывает ту же проверку, тот же запуск и тот же итог.
+ * После перезапуска процесса документа нет, и восстановленная из стека запись закрывается.
+ */
+@Composable
+public fun DataImportRoute(
+    transfer: DataTransfer?,
+    onClose: () -> Unit,
+    /** Импорт что-то записал на сервер: приложение перечитывает растения. */
+    onDataChanged: () -> Unit,
+    /** Запись стека навигации, которой принадлежит запуск; null — запуск живёт, пока живёт экран. */
+    owner: ViewModelStoreOwner? = null,
+    /** Запись всё ещё верхняя в стеке; экран, закрытый другим экраном, свой запуск останавливает. */
+    stillOnTop: () -> Boolean = { true },
+) {
+    val holder = rememberDataImportHolder(owner, stillOnTop)
+    val document = remember(holder) {
+        if (!holder.documentTaken) {
+            holder.documentTaken = true
+            holder.document = transfer?.takeImport()
+        }
+        holder.document
+    }
+    AppLocalizedContent {
+        val importFiles = transfer?.importFiles
+        if (transfer != null && importFiles != null) {
+            ImportScreen(holder, document, importFiles, transfer.importer, onClose, onDataChanged)
+        }
+    }
 }
 
 /**
  * Экран импорта (architecture §5, §9 Q6): проверка файла до любого запроса, предпросмотр со счётчиками,
  * подтверждение, прогресс с остановкой и вопросом на Back, итог «добавлено / уже было / не удалось».
- * Импорт живёт, пока живёт экран; уход с экрана останавливает его, а повтор того же файла доделывает
+ * Импорт живёт, пока экран открыт; уход с экрана останавливает его, а повтор того же файла доделывает
  * остальное без дублей. Без документа (процесс перезапущен) экран сразу закрывается.
  */
 @Composable
@@ -140,83 +151,33 @@ public fun DataImportScreen(
     /** Импорт что-то записал на сервер: приложение перечитывает растения. */
     onDataChanged: () -> Unit,
 ) {
-    if (document == null) {
+    ImportScreen(rememberDataImportHolder(owner = null, stillOnTop = { true }), document, files, importer, onClose, onDataChanged)
+}
+
+@Composable
+private fun ImportScreen(
+    holder: DataImportHolder,
+    document: ImportDocument?,
+    files: ImportFiles,
+    importer: DataImporter,
+    onClose: () -> Unit,
+    onDataChanged: () -> Unit,
+) {
+    if (document == null || holder.ended) {
         LaunchedEffect(Unit) { onClose() }
         return
     }
     val scheme = MaterialTheme.colorScheme
-    val scope = rememberCoroutineScope()
-    var phase by remember { mutableStateOf<ImportPhase>(ImportPhase.Checking) }
-    var opened by remember { mutableStateOf<ImportFile?>(null) }
-    var run by remember { mutableStateOf<Job?>(null) }
-    var askAbort by remember { mutableStateOf(false) }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            // Закрываем архив только после остановки импорта: иначе он закроется посреди чтения фото.
-            val file = opened
-            val job = run
-            if (job == null) file?.close() else job.invokeOnCompletion { file?.close() }
-        }
-    }
-    LaunchedEffect(document) {
-        var file: ImportFile? = null
-        phase = try {
-            withContext(Dispatchers.Default) {
-                val openedFile = files.open(document)
-                file = openedFile
-                ImportPhase.Preview(ImportManifest.read(openedFile))
-            }.also { opened = file }
-        } catch (cancellation: CancellationException) {
-            // Экран ушёл, пока файл проверялся: копию архива больше никто не закроет.
-            file?.close()
-            throw cancellation
-        } catch (problem: ImportFileException) {
-            file?.close()
-            ImportPhase.Problem(problem.problem)
-        } catch (failure: Throwable) {
-            file?.close()
-            ImportPhase.Problem(ImportFileProblem.Unreadable)
-        }
+    SideEffect { holder.onDataChanged = onDataChanged }
+    LaunchedEffect(holder, document) { holder.checkOnce(files, document) }
+    if (holder.unreportedChange) {
+        SideEffect { if (holder.takeChange()) onDataChanged() }
     }
 
-    fun start(plan: ImportPlan) {
-        val file = opened ?: return
-        // Второе нажатие «Импортировать» второго запуска не начинает.
-        if (run != null) return
-        val ledger = ImportLedger(plan)
-        phase = ImportPhase.Running(null)
-        run = scope.launch {
-            val end = try {
-                withContext(Dispatchers.Default) {
-                    importer.run(plan, file, ledger) { step -> phase = ImportPhase.Running(step) }
-                }
-            } catch (cancellation: CancellationException) {
-                // Остановка пользователем или уход с экрана: итог честно говорит, что импорт не доделан.
-                if (!currentCoroutineContext().isActive) {
-                    phase = ImportPhase.Done(ledger.summary(ImportEnd.Stopped))
-                    askAbort = false
-                    onDataChanged()
-                    throw cancellation
-                }
-                // Отмена запроса не нами (смена аккаунта) при живом экране — сбой.
-                ImportEnd.Failed
-            } catch (failure: Throwable) {
-                ImportEnd.Failed
-            }
-            askAbort = false
-            phase = ImportPhase.Done(ledger.summary(end))
-            onDataChanged()
-        }
-    }
-
+    val phase = holder.phase
     val running = phase is ImportPhase.Running
-    val stop = {
-        askAbort = false
-        run?.cancel()
-        Unit
-    }
-    val back = { if (running) askAbort = true else onClose() }
+    val stop = { holder.stop() }
+    val back = { if (running) holder.askAbort = true else onClose() }
     SystemBackHandler(enabled = true) { back() }
 
     val backLabel = stringResource(Res.string.a11y_back)
@@ -291,7 +252,7 @@ public fun DataImportScreen(
                 Spacer(modifier = Modifier.height(Spacing.xl))
                 PrimaryButton(
                     text = stringResource(Res.string.data_importConfirm),
-                    onClick = { start(plan) },
+                    onClick = { holder.start(importer, plan) },
                     modifier = Modifier.fillMaxWidth().testTag(DataImportTags.CONFIRM),
                 )
                 Spacer(modifier = Modifier.height(Spacing.sm))
@@ -314,7 +275,7 @@ public fun DataImportScreen(
         }
     }
 
-    if (askAbort && running) {
+    if (holder.askAbort && running) {
         GtAlertDialog(
             title = stringResource(Res.string.data_importAbortTitle),
             message = stringResource(Res.string.data_importAbortMessage),
@@ -326,7 +287,7 @@ public fun DataImportScreen(
                     onClick = stop,
                 ),
             ),
-            onDismissRequest = { askAbort = false },
+            onDismissRequest = { holder.askAbort = false },
         )
     }
 }

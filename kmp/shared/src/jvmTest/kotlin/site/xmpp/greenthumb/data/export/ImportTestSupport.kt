@@ -40,8 +40,19 @@ internal fun importFileOf(manifest: String, files: Map<String, ByteArray> = empt
 /** Диалог выбора и открытие файла: отдаёт заданный архив или бросает заданную проблему. */
 internal class FakeImportFiles(var file: ImportFile? = null, var problem: ImportFileProblem? = null) : ImportFiles {
     val opened = CopyOnWriteArrayList<ImportDocument>()
+    val picks = CopyOnWriteArrayList<Unit>()
 
-    override suspend fun pick(): ImportDocument? = ImportDocument("content://test/export.zip")
+    /** Что возвращает диалог выбора (null — закрыт без выбора). */
+    var pickResult: ImportDocument? = ImportDocument("content://test/export.zip")
+
+    /** Диалог выбора «открыт», пока затвор не отпущен. */
+    var pickGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun pick(): ImportDocument? {
+        picks += Unit
+        pickGate?.await()
+        return pickResult
+    }
 
     override suspend fun open(document: ImportDocument): ImportFile {
         opened += document

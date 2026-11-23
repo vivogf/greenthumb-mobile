@@ -92,6 +92,7 @@ class MainActivity : ComponentActivity() {
                 speciesIdentifier = ApiSpeciesIdentifier(app.sessionGraph.api),
                 plantDiagnoser = ApiPlantDiagnoser(app.sessionGraph.api),
                 // Один экземпляр на композицию: выбранный документ живёт в нём до открытия экрана импорта.
+                // Запуск экспорта и импорта держит запись стека навигации, поворот его не пересоздаёт.
                 dataTransfer = remember {
                     DataTransfer(
                         files = AndroidDataFiles(applicationContext),
@@ -140,7 +141,8 @@ class MainActivity : ComponentActivity() {
         if (::connectivity.isInitialized) {
             connectivity.close()
         }
-        AppActivityHolder.activity = null
+        // A recreated Activity may already be registered; only the current one is cleared.
+        if (AppActivityHolder.activity === this) AppActivityHolder.activity = null
         super.onDestroy()
     }
 

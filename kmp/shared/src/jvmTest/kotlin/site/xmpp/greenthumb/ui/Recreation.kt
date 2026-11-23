@@ -36,12 +36,14 @@ internal class Recreation(private val test: ComposeUiTest) {
         }
     }
 
-    fun recreate() {
+    /** [whileGone] runs after the old content is disposed and before the new one is composed. */
+    fun recreate(whileGone: () -> Unit = {}) {
         test.runOnIdle {
             saved = registry!!.performSave()
             shown.value = false
         }
         test.waitForIdle()
+        whileGone()
         test.runOnIdle {
             recreations++
             shown.value = true

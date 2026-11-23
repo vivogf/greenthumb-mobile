@@ -2,15 +2,13 @@ package site.xmpp.greenthumb.data.export
 
 import android.content.Context
 import android.net.Uri
-import androidx.activity.ComponentActivity
-import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import site.xmpp.greenthumb.core.platform.AppActivityHolder
+import site.xmpp.greenthumb.core.platform.awaitActivityResult
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -18,7 +16,6 @@ import java.io.InputStream
 import java.util.zip.CRC32
 import java.util.zip.ZipFile
 import kotlin.coroutines.coroutineContext
-import kotlin.coroutines.resume
 
 /** Подкаталог кэша для копии выбранного архива импорта. */
 private const val IMPORT_DIR = "gt-import"
@@ -61,8 +58,12 @@ public class AndroidImportFiles(context: Context) : ImportFiles {
     private val directory get() = File(appContext.cacheDir, IMPORT_DIR)
 
     override suspend fun pick(): ImportDocument? {
-        val activity = AppActivityHolder.activity ?: return null
-        return openDocument(activity)?.let { ImportDocument(it.toString()) }
+        if (AppActivityHolder.activity == null) return null
+        return awaitActivityResult(
+            key = "gt-import-open-${importRequestCounter++}",
+            contract = ActivityResultContracts.OpenDocument(),
+            input = DOCUMENT_TYPES,
+        )?.let { ImportDocument(it.toString()) }
     }
 
     override suspend fun open(document: ImportDocument): ImportFile = withContext(Dispatchers.IO) {
@@ -108,17 +109,6 @@ public class AndroidImportFiles(context: Context) : ImportFiles {
         }
     }
 
-    private suspend fun openDocument(activity: ComponentActivity): Uri? =
-        suspendCancellableCoroutine { continuation ->
-            val key = "gt-import-open-${importRequestCounter++}"
-            lateinit var launcher: ActivityResultLauncher<Array<String>>
-            launcher = activity.activityResultRegistry.register(key, ActivityResultContracts.OpenDocument()) { uri ->
-                launcher.unregister()
-                if (continuation.isActive) continuation.resume(uri)
-            }
-            continuation.invokeOnCancellation { launcher.unregister() }
-            if (continuation.isActive) launcher.launch(DOCUMENT_TYPES)
-        }
 
     private class ZipImportFile(private val zip: ZipFile, private val copy: File) : ImportFile {
         override val names: Set<String> =
