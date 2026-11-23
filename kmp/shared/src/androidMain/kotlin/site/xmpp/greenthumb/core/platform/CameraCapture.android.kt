@@ -233,14 +233,15 @@ private val captureSize: ResolutionSelector = ResolutionSelector.Builder()
     )
     .build()
 
-/**
- * Width to height of the frame as it stands on a display turned by [displayRotation]. The sensor frame lies along
- * the sensor's long side, and the sensor of a tablet is not always mounted along the long side of its screen.
- */
+/** Width to height of the preview frame as it stands on a display turned by [displayRotation] (`Surface.ROTATION_*`). */
 private fun uprightFrameAspect(preview: Preview, info: CameraInfo, displayRotation: Int): Float {
     val size = preview.resolutionInfo?.resolution
-    val sensorAspect = if (size != null && size.width > 0 && size.height > 0) size.width.toFloat() / size.height else 4f / 3f
-    return if (info.getSensorRotationDegrees(displayRotation) % 180 != 0) 1f / sensorAspect else sensorAspect
+    return uprightFrameAspect(
+        bufferWidth = size?.width ?: 0,
+        bufferHeight = size?.height ?: 0,
+        sensorDegrees = info.sensorRotationDegrees,
+        displayRotation = displayRotation,
+    )
 }
 
 private fun captureModeFor(info: CameraInfo): Int =

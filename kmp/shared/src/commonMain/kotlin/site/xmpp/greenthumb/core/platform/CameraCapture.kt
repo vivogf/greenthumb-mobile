@@ -27,6 +27,22 @@ sealed interface CameraStatus {
 }
 
 /**
+ * Width to height of the camera frame as it stands on the screen. The buffer of [bufferWidth] × [bufferHeight]
+ * lies along the long side of the sensor. [sensorDegrees] is the clockwise angle of the sensor against the
+ * natural orientation of the device (0, 90, 180 or 270; Android: `CameraInfo.sensorRotationDegrees`), and
+ * [displayRotation] counts the quarter turns of the display from that orientation (Android: `Display.rotation`,
+ * 0..3). The sensor of a tablet is not always mounted along the long side of its screen, so the window alone
+ * does not tell the shape. A buffer of unknown size counts as the sensor's usual 4:3.
+ */
+internal fun uprightFrameAspect(bufferWidth: Int, bufferHeight: Int, sensorDegrees: Int, displayRotation: Int): Float {
+    val known = bufferWidth > 0 && bufferHeight > 0
+    val long = if (known) bufferWidth.toFloat() else 4f
+    val short = if (known) bufferHeight.toFloat() else 3f
+    val turned = (sensorDegrees - displayRotation * 90).mod(180) != 0
+    return if (turned) short / long else long / short
+}
+
+/**
  * The shutter of a running [CameraCapture]. The platform attaches the function that takes a photo while
  * the camera is bound and detaches it when the camera is released; without a camera [take] returns
  * [PickResult.Cancelled].

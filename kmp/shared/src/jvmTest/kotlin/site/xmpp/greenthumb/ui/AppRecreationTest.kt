@@ -20,17 +20,21 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import site.xmpp.greenthumb.App
+import site.xmpp.greenthumb.KillSwitchGate
 import site.xmpp.greenthumb.core.network.ApiClient
 import site.xmpp.greenthumb.core.network.GreenThumbApi
 import site.xmpp.greenthumb.core.network.SessionRecoveryProvider
 import site.xmpp.greenthumb.core.platform.Connectivity
+import site.xmpp.greenthumb.core.platform.KillSwitchVerdict
 import site.xmpp.greenthumb.core.platform.LocalRecoveryKeyVault
 import site.xmpp.greenthumb.core.platform.LocalRecreationKeep
 import site.xmpp.greenthumb.core.platform.PushTokens
 import site.xmpp.greenthumb.core.platform.RecoveryKeyVault
 import site.xmpp.greenthumb.core.platform.RecreationKeep
+import site.xmpp.greenthumb.core.platform.RemoteKillSwitch
 import site.xmpp.greenthumb.core.platform.VaultGetResult
 import site.xmpp.greenthumb.core.storage.AppLanguage
 import site.xmpp.greenthumb.core.storage.SecureStoreKeys
@@ -44,6 +48,7 @@ import site.xmpp.greenthumb.ui.screens.login.VaultFakeSecureStore
 import site.xmpp.greenthumb.ui.screens.login.VaultFakeSettings
 import site.xmpp.greenthumb.ui.screens.login.VaultNoHandoff
 import site.xmpp.greenthumb.ui.screens.login.loginRecoveryResponder
+import site.xmpp.greenthumb.ui.screens.login.userJson
 
 /**
  * VAL-TAB-020 on the whole [App]: a rotation recreates the Activity while the session (one per process) still
@@ -233,8 +238,126 @@ class AppRecreationTest {
         assertEquals(null, device.session.state.value, "the session start is still running")
         assertEquals(0, ended)
     }
+
+    /** Only the kill-switch route can end the run here: the session start never answers, so no other screen is decided. */
+    @Test
+    fun a_run_kept_for_a_recreation_ends_when_the_kill_switch_blocks_the_app() = runDesktopComposeUiTest {
+        val never = CompletableDeferred<Unit>()
+        val device = device(storedKey = VAULT_TEST_KEY) {
+            never.await()
+            error("unreachable")
+        }
+        closers += { never.cancel() }
+        var ended = 0
+        val keep = RecreationKeep().apply { keep(Any()) { ended++ } }
+        val revoked = KillSwitchGate(
+            object : RemoteKillSwitch() {
+                override suspend fun fetchMinimumSupportedBuild(): Long = 99
+            },
+            currentBuild = 6,
+        )
+        setContent {
+            CompositionLocalProvider(LocalRecoveryKeyVault provides FakeVault(), LocalRecreationKeep provides keep) {
+                App(
+                    session = device.session,
+                    connectivity = device.connectivity,
+                    plants = PlantRepositoryOpener { error("no account is signed in") },
+                    settings = device.settings,
+                    push = object : PushTokens() {},
+                    killSwitch = revoked,
+                )
+            }
+        }
+
+        waitUntilAtLeastOneExists(hasText(UPDATE_REQUIRED), TIMEOUT)
+        waitForIdle()
+        assertEquals(null, device.session.state.value, "the session start is still running")
+        assertEquals(1, ended)
+    }
+
+    @Test
+    fun a_run_stays_kept_while_the_kill_switch_allows_the_app_and_no_screen_is_decided() = runDesktopComposeUiTest {
+        val never = CompletableDeferred<Unit>()
+        val device = device(storedKey = VAULT_TEST_KEY) {
+            never.await()
+            error("unreachable")
+        }
+        closers += { never.cancel() }
+        var ended = 0
+        val keep = RecreationKeep().apply { keep(Any()) { ended++ } }
+        val allowed = KillSwitchGate(
+            object : RemoteKillSwitch() {
+                override suspend fun fetchMinimumSupportedBuild(): Long = 6
+            },
+            currentBuild = 6,
+        )
+        setContent {
+            CompositionLocalProvider(LocalRecoveryKeyVault provides FakeVault(), LocalRecreationKeep provides keep) {
+                App(
+                    session = device.session,
+                    connectivity = device.connectivity,
+                    plants = PlantRepositoryOpener { error("no account is signed in") },
+                    settings = device.settings,
+                    push = object : PushTokens() {},
+                    killSwitch = allowed,
+                )
+            }
+        }
+
+        waitUntil(timeoutMillis = TIMEOUT) { allowed.verdict.value == KillSwitchVerdict.Allowed }
+        waitForIdle()
+        assertEquals(0, count(UPDATE_REQUIRED))
+        assertEquals(0, ended)
+    }
+
+    /**
+     * The key screen after «Create account» is shown instead of the signed-in graph. A run kept while it is on
+     * screen has no screen to take it back; the next composition of that route ends it (here: a language change).
+     */
+    @Test
+    fun a_run_kept_for_a_recreation_ends_on_the_screens_after_sign_in() = runDesktopComposeUiTest {
+        val json = headersOf("Content-Type", "application/json")
+        val device = device(isUpdateInstall = true) { request ->
+            when (request.url.encodedPath) {
+                "/api/auth/create-anonymous" -> respond(userJson(), HttpStatusCode.OK, json)
+                else -> respond("{}", HttpStatusCode.NotFound, json)
+            }
+        }
+        var ended = 0
+        val keep = RecreationKeep()
+        setContent {
+            CompositionLocalProvider(LocalRecoveryKeyVault provides FakeVault(), LocalRecreationKeep provides keep) {
+                App(
+                    session = device.session,
+                    connectivity = device.connectivity,
+                    plants = PlantRepositoryOpener { error("the dashboard is not shown before the key is confirmed") },
+                    settings = device.settings,
+                    push = object : PushTokens() {},
+                )
+            }
+        }
+        waitUntilAtLeastOneExists(hasText(KEY_NOT_FOUND), TIMEOUT)
+        tap("Create new account")
+        waitUntilAtLeastOneExists(hasText(CREATE_FORM), TIMEOUT)
+        tap(CREATE_FORM)
+        waitUntilAtLeastOneExists(hasText(ACCOUNT_CREATED), TIMEOUT)
+        waitForIdle()
+        runOnIdle { keep.keep(Any()) { ended++ } }
+        assertEquals(0, ended)
+
+        runOnIdle { device.settings.language.value = AppLanguage.Ru }
+
+        waitUntil(timeoutMillis = TIMEOUT) { ended == 1 }
+        waitForIdle()
+        assertEquals(0, count(ACCOUNT_CREATED), "the key screen is drawn again in Russian")
+        assertTrue(device.session.state.value is SessionState.SignedIn)
+        assertEquals(1, ended)
+    }
+
     private companion object {
         const val TIMEOUT: Long = 10_000L
+        const val UPDATE_REQUIRED: String = "Update required"
+        const val ACCOUNT_CREATED: String = "Account Created!"
         const val KEY_NOT_FOUND: String = "Key not found"
         const val KEY_FORM: String = "Welcome Back"
         const val CREATE_FORM: String = "Create Account"

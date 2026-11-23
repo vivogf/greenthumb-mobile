@@ -43,6 +43,7 @@ import site.xmpp.greenthumb.core.platform.CameraShutter
 import site.xmpp.greenthumb.core.platform.CameraStatus
 import site.xmpp.greenthumb.core.platform.EndKeptRuns
 import site.xmpp.greenthumb.core.platform.PickResult
+import site.xmpp.greenthumb.core.platform.PickSource
 import site.xmpp.greenthumb.core.platform.paintedJpeg
 import site.xmpp.greenthumb.core.platform.photoDataUri
 import site.xmpp.greenthumb.ui.Recreation
@@ -65,6 +66,20 @@ class SmartCameraRotationTest {
         val deleted = mutableListOf<String>()
         var shots = 0
         var gate: CompletableDeferred<Unit>? = null
+
+        /** Системная галерея: сколько раз её открыли и что она ответит; без ответа пикер остаётся открытым. */
+        val picks = mutableListOf<PickSource>()
+        var pickCancelled = 0
+        var pickAnswer: CompletableDeferred<PickResult>? = null
+        val pick: suspend (PickSource) -> PickResult = { source ->
+            picks += source
+            try {
+                pickAnswer?.await() ?: PickResult.Cancelled
+            } catch (cancellation: CancellationException) {
+                pickCancelled++
+                throw cancellation
+            }
+        }
         var nav: NavHostController? = null
 
         /** Ложь — приложение показывает вход вместо графа вошедшего пользователя. */
@@ -103,7 +118,7 @@ class SmartCameraRotationTest {
             ViewModelProvider.create(nav!!.getBackStackEntry(CAMERA).viewModelStore, NeverCreates)[SmartCameraHolder::class]
     }
 
-    private fun Recreation.host(world: World, mode: SmartCameraMode = SmartCameraMode.Plant) {
+    private fun Recreation.host(world: World, mode: SmartCameraMode = SmartCameraMode.Plant, galleryOnly: Boolean = false) {
         setContent {
             AppEnvironment(customAppLocale = "en") {
                 GreenThumbTheme(darkTheme = false) {
@@ -121,9 +136,10 @@ class SmartCameraRotationTest {
                                     diagnoser = diagnoser,
                                     onClose = { nav.popBackStack() },
                                     onAddToMine = {},
-                                    pick = { PickResult.Cancelled },
+                                    pick = world.pick,
                                     deleteCapture = { world.deleted += it },
                                     camera = world.camera,
+                                    galleryOnly = galleryOnly,
                                     owner = entry,
                                     stillOnTop = { nav.currentBackStackEntry?.id == entry.id },
                                 )
@@ -327,6 +343,145 @@ class SmartCameraRotationTest {
 
         waitUntilAtLeastOneExists(hasText("Open"), TIMEOUT)
         waitUntil(timeoutMillis = TIMEOUT) { world.deleted == listOf("/shots/1.jpg") }
+    }
+
+    private fun ComposeUiTest.openGallery(world: World) {
+        tap("smartcam_gallery")
+        waitUntil(timeoutMillis = TIMEOUT) { world.picks.size == 1 }
+    }
+
+    @Test
+    fun galleryPickAnsweredAfterRecreationShowsThePhotoAndThePickerOpensOnce() = runSkikoComposeUiTest {
+        val world = World().apply { pickAnswer = CompletableDeferred() }
+        val recreation = Recreation(this)
+        recreation.host(world)
+        open()
+        openGallery(world)
+        val controller = world.holder().controller!!
+
+        // The tablet turns while the system picker is open.
+        recreation.recreate()
+
+        waitUntilAtLeastOneExists(hasTestTag("smartcam_viewfinder"), TIMEOUT)
+        assertSame(controller, world.holder().controller)
+        assertEquals(0, world.pickCancelled, "the open picker is still awaited")
+        assertTrue(controller.picking)
+        // The recreated screen cannot open a second picker over the first.
+        runOnIdle { controller.chooseFromGallery(world.holder().requestScope()) }
+        assertEquals(listOf(PickSource.Gallery), world.picks)
+
+        world.pickAnswer!!.complete(PickResult.Picked(paintedJpeg(300, 400)))
+
+        waitUntilAtLeastOneExists(hasTestTag("smartcam_photo"), TIMEOUT)
+        waitUntilAtLeastOneExists(hasTestTag("smartcam_send"), TIMEOUT)
+        assertEquals(SmartCameraPhase.Captured, controller.phase)
+        assertEquals(listOf(PickSource.Gallery), world.picks, "the picker was opened once")
+        assertEquals(0, world.shots)
+
+        tap("smartcam_send")
+        waitUntilAtLeastOneExists(hasTestTag("smartcam_candidate_0"), TIMEOUT)
+        assertEquals(listOf(photoDataUri(controller.photo!!)), world.identified)
+    }
+
+    @Test
+    fun galleryPickAnsweredWhileTheScreenIsGoneShowsThePhotoAfterwards() = runSkikoComposeUiTest {
+        val world = World().apply { pickAnswer = CompletableDeferred() }
+        val recreation = Recreation(this)
+        recreation.host(world)
+        open()
+        openGallery(world)
+        val controller = world.holder().controller!!
+
+        recreation.recreate(whileGone = {
+            world.pickAnswer!!.complete(PickResult.Picked(paintedJpeg(300, 400)))
+            waitUntil(timeoutMillis = TIMEOUT) { controller.phase == SmartCameraPhase.Captured }
+        })
+
+        waitUntilAtLeastOneExists(hasTestTag("smartcam_photo"), TIMEOUT)
+        assertEquals(listOf(PickSource.Gallery), world.picks)
+    }
+
+    @Test
+    fun galleryPickAcrossTwoRecreationsIsStillOnePick() = runSkikoComposeUiTest {
+        val world = World().apply { pickAnswer = CompletableDeferred() }
+        val recreation = Recreation(this)
+        recreation.host(world)
+        open()
+        openGallery(world)
+
+        recreation.recreate()
+        recreation.recreate()
+        world.pickAnswer!!.complete(PickResult.Picked(paintedJpeg(300, 400)))
+
+        waitUntilAtLeastOneExists(hasTestTag("smartcam_photo"), TIMEOUT)
+        assertEquals(listOf(PickSource.Gallery), world.picks)
+        assertEquals(0, world.pickCancelled)
+    }
+
+    @Test
+    fun galleryPickClosedWithoutAPhotoAfterRecreationLeavesAWorkingViewfinder() = runSkikoComposeUiTest {
+        val world = World().apply { pickAnswer = CompletableDeferred() }
+        val recreation = Recreation(this)
+        recreation.host(world)
+        open()
+        openGallery(world)
+
+        recreation.recreate()
+        world.pickAnswer!!.complete(PickResult.Cancelled)
+
+        waitUntil(timeoutMillis = TIMEOUT) { !world.holder().controller!!.picking }
+        assertTrue(!exists("smartcam_photo"))
+        shoot()
+        assertEquals(1, world.shots)
+    }
+
+    @Test
+    fun galleryPickOfTheGalleryOnlyStartSurvivesRecreation() = runSkikoComposeUiTest {
+        val world = World().apply { pickAnswer = CompletableDeferred() }
+        val recreation = Recreation(this)
+        recreation.host(world, galleryOnly = true)
+        waitUntilAtLeastOneExists(hasText("Open") and hasClickAction(), TIMEOUT)
+        onNode(hasText("Open") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        openGallery(world)
+
+        recreation.recreate()
+        world.pickAnswer!!.complete(PickResult.Picked(paintedJpeg(300, 400)))
+
+        waitUntilAtLeastOneExists(hasTestTag("smartcam_photo"), TIMEOUT)
+        assertEquals(listOf(PickSource.Gallery), world.picks)
+    }
+
+    @Test
+    fun openGalleryPickStopsWhenTheCameraIsClosed() = runSkikoComposeUiTest {
+        val world = World().apply { pickAnswer = CompletableDeferred() }
+        val recreation = Recreation(this)
+        recreation.host(world)
+        open()
+        openGallery(world)
+        recreation.recreate()
+
+        tap("smartcam_close")
+
+        waitUntilAtLeastOneExists(hasText("Open"), TIMEOUT)
+        waitUntil(timeoutMillis = TIMEOUT) { world.pickCancelled == 1 }
+    }
+
+    @Test
+    fun galleryPickKeptForARotationStopsWhenTheNewActivityShowsNoGraph() = runSkikoComposeUiTest {
+        val world = World().apply { pickAnswer = CompletableDeferred() }
+        val recreation = Recreation(this)
+        recreation.host(world)
+        open()
+        openGallery(world)
+
+        recreation.recreate(whileGone = { world.signedIn.value = false })
+
+        waitUntilAtLeastOneExists(hasText("Signed out"), TIMEOUT)
+        waitUntil(timeoutMillis = TIMEOUT) { world.pickCancelled == 1 }
+        // A photo that still arrives is not shown and not kept.
+        world.pickAnswer!!.complete(PickResult.Picked(paintedJpeg(300, 400), capturePath = "/shots/late.jpg"))
+        waitForIdle()
+        assertEquals(listOf(PickSource.Gallery), world.picks)
     }
 
     private object NeverCreates : ViewModelProvider.Factory {

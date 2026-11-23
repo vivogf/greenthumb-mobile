@@ -1,7 +1,10 @@
 package site.xmpp.greenthumb.ui.screens.smartcam
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStoreOwner
@@ -47,6 +50,22 @@ internal class SmartCameraHolder : ViewModel() {
         private set
     private var seams: SmartCameraSeams? = null
     private var scope: CoroutineScope? = null
+
+    /** The last frame shape the camera reported, and whether the window was wider than tall then. */
+    private var frame: Pair<Boolean, Float>? by mutableStateOf(null)
+
+    /** The camera is ready in a window that is [wide] or not and delivers an upright frame of [aspect] (width to height). */
+    fun frameReported(wide: Boolean, aspect: Float) {
+        if (aspect > 0f && aspect.isFinite()) frame = wide to aspect
+    }
+
+    /**
+     * The frame shape for a window that is [wide] or not, while the camera has not said it yet: after a rotation,
+     * after «Переснять». The sensor does not turn with the window, so a window of the other shape shows the last
+     * frame turned by a quarter. Null before the first report; the screen then takes the shape of its window.
+     * It outlives [end]: the next camera of this screen is the same device.
+     */
+    fun frameAspect(wide: Boolean): Float? = frame?.let { (reportedWide, aspect) -> if (reportedWide == wide) aspect else 1f / aspect }
 
     /**
      * The controller for [seams]: the kept one, or a new one from [create] after the kept one is closed.

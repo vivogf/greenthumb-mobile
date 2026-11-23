@@ -13,10 +13,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.compose.resources.stringResource
 import site.xmpp.greenthumb.ui.components.GtCloseMark
 import site.xmpp.greenthumb.ui.components.GtGalleryMark
@@ -36,8 +36,12 @@ import site.xmpp.greenthumb.ui.theme.Spacing
  * same after-shot screen, and only its send button sends it.
  */
 @Composable
-internal fun GalleryOnlyStart(controller: SmartCameraController, onClose: () -> Unit) {
-    val scope = rememberCoroutineScope()
+internal fun GalleryOnlyStart(
+    controller: SmartCameraController,
+    onClose: () -> Unit,
+    /** Runs the gallery pick, which stays open across an Activity recreation. */
+    pickScope: CoroutineScope,
+) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -87,7 +91,7 @@ internal fun GalleryOnlyStart(controller: SmartCameraController, onClose: () -> 
                 Spacer(Modifier.size(Spacing.lg))
                 PrimaryButton(
                     text = stringResource(Res.string.smartcam_choosePhoto),
-                    onClick = { controller.chooseFromGallery(scope) },
+                    onClick = { controller.chooseFromGallery(pickScope) },
                     enabled = !controller.picking,
                     modifier = Modifier.gtButtonWidth().testTag("smartcam_gallery"),
                 )

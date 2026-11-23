@@ -1,7 +1,7 @@
 #!/bin/bash
 # Smart camera across tablet rotations on emulator-5556 (VAL-TAB-018, VAL-TAB-019).
 #
-#   GT_OUT=<evidence dir> [GT_IDENTIFY=1] bash maestro/tablet/camera-rotation-check.sh
+#   GT_OUT=<evidence dir> [GT_IDENTIFY=1] [GT_GALLERY=1] bash maestro/tablet/camera-rotation-check.sh
 #
 # Always: the viewfinder in landscape (controls at the side of the frame) and in portrait (controls under it),
 # the frame turning with the window; a shot taken in landscape has the shape of the frame, is shown in that
@@ -14,6 +14,9 @@
 # the app must reach staging through a logging proxy (GT_PROXY_LOG, one line per request on arrival:
 # "<time> <METHOD> <path> ...") that waits the seconds written in GT_DELAY_FILE before it forwards a request;
 # the script writes GT_DELAY (default 20) there for the call and 0 otherwise.
+# GT_GALLERY=1 adds the gallery pick: «Choose from gallery», a rotation while the system photo picker is open
+# (the activity is created again under it), the first photo of the picker, the after-shot screen with it and
+# no second picker. The tablet's gallery must hold at least one photo. Nothing is sent.
 #
 # Before the run: staging APK installed, app signed in, English, camera permission may be asked.
 # The script takes /tmp/gt-gradle.lock for each adb/Maestro command itself: do NOT start it under lockf.
@@ -23,6 +26,7 @@ set -uo pipefail
 DEV="emulator-5556"
 OUT="${GT_OUT:?set GT_OUT to the evidence directory}"
 IDENTIFY="${GT_IDENTIFY:-0}"
+GALLERY="${GT_GALLERY:-0}"
 PLOG="${GT_PROXY_LOG:-/tmp/gt-09/dtr/proxy.log}"
 DELAY_FILE="${GT_DELAY_FILE:-/tmp/gt-09/dtr/delay}"
 DELAY="${GT_DELAY:-20}"
@@ -89,6 +93,7 @@ snapshot() { # snapshot <name>: screenshot + UI dump into $OUT
 }
 captures() { a shell run-as "$PKG" ls cache/gt-pick 2>/dev/null | tr -d '\r' | grep '^gt-diag-.*\.jpg$' | sort | tr '\n' ' ' | sed 's/ $//'; }
 pid() { a shell pidof "$PKG" | tr -d '\r'; }
+top_activity() { a shell dumpsys activity activities | grep -m1 'topResumedActivity=' | tr -d '\r'; }
 preview_box() { # preview_box <name>: "left top right bottom" of the lit camera frame in the screenshot, in pixels
     # The camera surface node in a UI dump has the size of the camera buffer, not of the box on screen, so the
     # frame is read from the picture: the camera chrome is black, the frame is lit.
@@ -300,6 +305,26 @@ else
     flow close landscape
 fi
 check "capture files after leaving" "$(captures)" ""
+
+if [ "$GALLERY" = 1 ]; then
+    say "== a photo picked after a rotation with the picker open is shown =="
+    flow reopen landscape
+    flow gallery landscape
+    stop_driver
+    a logcat -b events -c
+    rotate 1
+    check "the picker is still on top after the rotation" "$(top_activity | grep -c photopicker)" "1"
+    check "the app's activity was created again under the picker" "$(a logcat -b events -d | grep -c 'wm_on_create_called.*com.greenthumbplantcare.MainActivity')" "1"
+    flow pick portrait
+    snapshot camera-picked-portrait
+    measure shot camera-picked-portrait
+    check "the camera is on top after the pick (no second picker)" "$(top_activity | grep -c "$PKG/")" "1"
+    rotate 0
+    flow kept landscape-picked
+    flow close landscape-picked
+else
+    say "SKIP gallery pick across a rotation: GT_GALLERY is not 1"
+fi
 check "same app process for the whole run" "$(pid)" "$PID_START"
 a logcat -b crash -d > "$OUT/camera-crash-buffer.txt"
 check "crash buffer lines naming the app" "$(grep -c "$PKG" "$OUT/camera-crash-buffer.txt")" "0"

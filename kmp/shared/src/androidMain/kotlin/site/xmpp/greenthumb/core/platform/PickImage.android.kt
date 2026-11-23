@@ -11,10 +11,16 @@ import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.coroutines.resume
@@ -23,7 +29,8 @@ import kotlin.math.roundToInt
 
 /**
  * Android-actual пикера (Stage 8 п.1):
- * - галерея — `PickVisualMedia` (системный photo picker);
+ * - галерея — `PickVisualMedia` (системный photo picker); выбор переживает пересоздание Activity
+ *   (поворот планшета при открытом пикере), если его корутина живёт дольше экрана;
  * - камера — `TakePicture` на файл в cacheDir через FileProvider;
  * - разрешение камеры запрашивается ДО системной камеры, отказ — `PermissionDenied(Camera)`,
  *   не отмена; photo picker разрешений не требует;
@@ -126,34 +133,42 @@ internal suspend fun requestPermission(activity: ComponentActivity, permission: 
         if (continuation.isActive) launcher.launch(permission)
     }
 
-private suspend fun launchGallery(activity: ComponentActivity): PickResult =
-    suspendCancellableCoroutine { continuation ->
-        val key = "gt-pick-gallery-${gtPickRequestCounter++}"
-        lateinit var launcher: ActivityResultLauncher<PickVisualMediaRequest>
-        launcher = activity.activityResultRegistry.register(
-            key,
-            ActivityResultContracts.PickVisualMedia(),
-        ) { uri ->
-            launcher.unregister()
-            if (!continuation.isActive) return@register
-            if (uri == null) {
-                continuation.resume(PickResult.Cancelled)
-                return@register
-            }
-            // This callback runs outside the coroutine: a throw here would crash the app.
-            continuation.resumeWith(
-                runCatching {
-                    readPickedImage {
-                        activity.contentResolver.openInputStream(uri)?.use { stream -> stream.readBytes() }
-                    }
-                },
-            )
-        }
-        continuation.invokeOnCancellation { launcher.unregister() }
-        if (continuation.isActive) {
-            launcher.launch(PickVisualMediaRequest(mediaTypeForRequest()))
-        }
+/**
+ * The system photo picker. The pick follows the current Activity ([awaitActivityResult]): when the Activity is
+ * recreated with the picker open (tablet rotation), the chosen photo arrives on the new one, as long as the
+ * caller's coroutine outlives the recreation. A caller that is cancelled with its screen gets no photo, as before.
+ */
+private suspend fun launchGallery(activity: ComponentActivity): PickResult {
+    // The grant of the picked Uri belongs to the app, so the resolver need not be the one of the Activity that opened the picker.
+    val resolver = activity.applicationContext.contentResolver
+    return withContext(Dispatchers.Main.immediate) {
+        awaitPickedImage(
+            registries = AppActivityHolder.activities.map { it?.activityResultRegistry },
+            key = newActivityResultKey("gt-pick-gallery"),
+            contract = ActivityResultContracts.PickVisualMedia(),
+            input = PickVisualMediaRequest(mediaTypeForRequest()),
+        ) { uri -> resolver.openInputStream(uri)?.use { stream -> stream.readBytes() } }
     }
+}
+
+/**
+ * Opens the picker [contract] once and waits for its item across Activity recreations ([awaitActivityResult]).
+ * No item is a cancelled pick; an item whose bytes [read] cannot deliver fails with [UnsupportedImageException]
+ * in the caller's coroutine. Runs on the caller's thread, which must be the main thread.
+ *
+ * Public and generic only for its unit test: local Android tests live in the androidApp module, which sees no
+ * internals of this one and cannot build a content Uri.
+ */
+public suspend fun <I, O : Any> awaitPickedImage(
+    registries: Flow<ActivityResultRegistry?>,
+    key: String,
+    contract: ActivityResultContract<I, O?>,
+    input: I,
+    read: (O) -> ByteArray?,
+): PickResult {
+    val item = awaitActivityResult(registries, key, contract, input) ?: return PickResult.Cancelled
+    return readPickedImage { read(item) }
+}
 
 private suspend fun launchCamera(activity: ComponentActivity, keepCapture: Boolean): PickResult =
     suspendCancellableCoroutine { continuation ->

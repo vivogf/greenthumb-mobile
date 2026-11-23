@@ -44,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -288,8 +289,9 @@ public fun SmartCameraScreen(
             )
         }
     }
-    // Requests run in the holder's scope and outlive this composition across a rotation. A shot or a pick runs in
-    // the composition's scope: the camera and the system picker belong to this Activity.
+    // Requests and the gallery pick run in the holder's scope and outlive this composition across a rotation: the
+    // system picker stays open over the recreated Activity and its photo arrives there. A shot runs in the
+    // composition's scope: the camera belongs to this Activity.
     val requestScope = remember(controller) { holder.requestScope() }
     LaunchedEffect(controller) { controller.loadInitialPhoto(requestScope) }
     SmartCameraContent(
@@ -301,14 +303,15 @@ public fun SmartCameraScreen(
         requestScope = requestScope,
         viewfinder = {
             if (galleryOnly) {
-                GalleryOnlyStart(controller = controller, onClose = onClose)
+                GalleryOnlyStart(controller = controller, onClose = onClose, pickScope = requestScope)
             } else {
                 Viewfinder(
                     controller = controller,
-                    shutter = shutter,
+                    holder = holder,
                     camera = camera,
                     onClose = onClose,
                     openSettings = openSettings,
+                    pickScope = requestScope,
                 )
             }
         },
@@ -376,12 +379,15 @@ internal fun SmartCameraContent(
 @Composable
 private fun Viewfinder(
     controller: SmartCameraController,
-    shutter: CameraShutter,
+    holder: SmartCameraHolder,
     camera: SmartCameraView,
     onClose: () -> Unit,
     openSettings: () -> Unit,
+    /** Runs the gallery pick, which stays open across an Activity recreation. */
+    pickScope: CoroutineScope,
 ) {
     val scope = rememberCoroutineScope()
+    val shutter = holder.shutter
     val status = controller.cameraStatus
     val blocked = status is CameraStatus.Denied || status == CameraStatus.Unavailable
     val layout = remember { PreviewLayout() }
@@ -401,9 +407,18 @@ private fun Viewfinder(
         // A window wider than tall (a tablet in landscape) has the controls at the sides of the frame.
         val wide = maxWidth > maxHeight
         // The frame has the shape the camera delivers. Most devices deliver a lying frame in a wide window, but a
-        // sensor can be mounted the other way; until the camera says, the window decides.
-        val frameAspect = (status as? CameraStatus.Ready)?.frameAspect
+        // sensor can be mounted the other way. The camera says so only when it is ready, so while it binds the
+        // shape it reported last counts (the holder keeps it), and before the first report the window decides.
+        // The status of a kept controller is not asked: after a rotation it still holds the shape of the old window.
+        val frameAspect = (if (blocked) null else holder.frameAspect(wide))
             ?: if (wide) CAMERA_FRAME_ASPECT_WIDE else CAMERA_FRAME_ASPECT
+        val wideNow by rememberUpdatedState(wide)
+        val onStatus = remember(controller, holder) {
+            { reported: CameraStatus ->
+                if (reported is CameraStatus.Ready) reported.frameAspect?.let { holder.frameReported(wideNow, it) }
+                controller.onCameraStatus(reported)
+            }
+        }
         val closeButton: @Composable () -> Unit = {
             ChromeButton(
                 label = stringResource(Res.string.smartcam_close),
@@ -428,7 +443,7 @@ private fun Viewfinder(
                     contentAlignment = Alignment.Center,
                 ) {
                     // Stays composed while blocked: after «Открыть настройки» it reports the new permission state itself.
-                    camera(shutter, controller::onCameraStatus, Modifier.fillMaxSize())
+                    camera(shutter, onStatus, Modifier.fillMaxSize())
                     if (!blocked) {
                         AimingFrame(controller.mode, photoLoadFailed = controller.photoLoadFailed, frameAspect = frameAspect)
                         ShotFeedback(pending = controller.shotPending)
@@ -442,7 +457,7 @@ private fun Viewfinder(
                         CameraBlocked(
                             status = status,
                             enabled = !controller.picking,
-                            onGallery = { controller.chooseFromGallery(scope) },
+                            onGallery = { controller.chooseFromGallery(pickScope) },
                             onSettings = openSettings,
                             onSystemCamera = { controller.useSystemCamera(scope) },
                         )
@@ -468,7 +483,7 @@ private fun Viewfinder(
                     shutterEnabled = status is CameraStatus.Ready && !controller.picking,
                     galleryEnabled = !controller.picking,
                     onShutter = { controller.shutter(scope) },
-                    onGallery = { controller.chooseFromGallery(scope) },
+                    onGallery = { controller.chooseFromGallery(pickScope) },
                 )
             }
         }

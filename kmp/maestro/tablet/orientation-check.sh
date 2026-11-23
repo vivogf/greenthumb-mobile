@@ -57,6 +57,8 @@ restore() {
         a shell wm density "${DENSITY_OVERRIDE_BEFORE:-reset}" >/dev/null 2>&1
     fi
     a shell settings put system user_rotation "$USER_ROT_BEFORE" >/dev/null 2>&1
+    # Auto-rotate switched on while the display still turns back is switched off again by the system.
+    sleep 3
     a shell settings put system accelerometer_rotation "$ACCEL_BEFORE" >/dev/null 2>&1
     rm -rf "$DEBUG_OUT"
     echo "restored: density $(a shell wm density | tr -d '\r' | tr '\n' ' ')user_rotation $(a shell settings get system user_rotation | tr -d '\r') accelerometer_rotation $(a shell settings get system accelerometer_rotation | tr -d '\r')" | tee -a "$SUMMARY"

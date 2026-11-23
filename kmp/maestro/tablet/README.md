@@ -63,8 +63,9 @@ from the key file into a private copy of the flow and filters it out of the Maes
 GT_OUT=<dir> GT_KEY_FILE=<key file> GT_PLANT="Wide Fern" GT_PLANT_ID=<id of that plant> \
   GT_DELETE_PLANT="<a plant that may be deleted>" bash tablet.sh core
 
-# camera (signed in); GT_IDENTIFY=1 adds ONE PAID Pl@ntNet call, see the script header
-GT_OUT=<dir> bash camera-rotation-check.sh
+# camera (signed in); GT_IDENTIFY=1 adds ONE PAID Pl@ntNet call, GT_GALLERY=1 the gallery pick across a
+# rotation (needs a photo in the tablet's gallery), see the script header
+GT_OUT=<dir> [GT_GALLERY=1] bash camera-rotation-check.sh
 
 # forms and keyboard, orientation
 GT_OUT=<dir> bash wide-layout-check.sh
