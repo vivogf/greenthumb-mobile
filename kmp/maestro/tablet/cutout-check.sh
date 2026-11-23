@@ -115,8 +115,11 @@ for rot in 1 3; do
         [ "$now" = "$got" ] || { fail "$stage: rotation changed to $now"; continue; }
         name="cutout-$(echo "$side" | tr 'A-Z' 'a-z')-$stage"
         a exec-out screencap -p > "$OUT/$name.png"
+        # Without the rm a failed dump would leave the last stage's file to be measured under this name.
+        a shell rm -f /sdcard/gt-cutout.xml
         a shell uiautomator dump /sdcard/gt-cutout.xml > /dev/null 2>&1
-        a exec-out cat /sdcard/gt-cutout.xml > "$OUT/$name.xml"
+        a exec-out cat /sdcard/gt-cutout.xml > "$OUT/$name.xml" 2>/dev/null
+        grep -q '<node' "$OUT/$name.xml" || { fail "$stage ($side): no UI dump"; continue; }
         measure "$name" "$lo" "$hi"
     done
 done

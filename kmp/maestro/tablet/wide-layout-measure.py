@@ -51,10 +51,12 @@ def label(node):
 
 
 def clickable_box(node):
+    # A dialog card and its scrim are clickable too: a box taller than a button is not the button.
     while node is not None and node.tag == "node":
         match = BOUNDS.match(node.get("bounds", ""))
         if node.get("clickable") == "true" and match:
-            return tuple(map(int, match.groups()))
+            box = tuple(map(int, match.groups()))
+            return box if box[3] - box[1] <= 96 * PX_PER_DP else None
         node = PARENT.get(node)
     return None
 
@@ -130,7 +132,7 @@ def main():
                 boxes = [clickable_box(n[0]) for n in buttons]
                 whole_boxes = [b for b in boxes if b and b[3] <= ime_top and b[3] - b[1] >= 48 * PX_PER_DP]
                 report(
-                    len(boxes) == expected and len(whole_boxes) == expected,
+                    len(boxes) == expected and len(set(whole_boxes)) == expected,
                     f"all {expected} save controls whole above the keyboard: {[(dp(b[1]), dp(b[3])) if b else None for b in boxes]}",
                 )
     elif kind == "kept":
