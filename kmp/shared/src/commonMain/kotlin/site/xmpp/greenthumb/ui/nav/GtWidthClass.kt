@@ -1,5 +1,6 @@
 package site.xmpp.greenthumb.ui.nav
 
+import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -34,5 +35,5 @@ public enum class GtWidthClass {
 }
 
 /** Width class of the page root ([GtPageRoot]). Compact outside a page root. */
-public val LocalGtWidthClass: androidx.compose.runtime.ProvidableCompositionLocal<GtWidthClass> =
+public val LocalGtWidthClass: ProvidableCompositionLocal<GtWidthClass> =
     compositionLocalOf { GtWidthClass.Compact }

@@ -82,6 +82,8 @@ class TwoPaneDashboardTest {
     private class Server(@Volatile var plants: List<PlantDto>) {
         val deletes = CopyOnWriteArrayList<String>()
         val patches = CopyOnWriteArrayList<String>()
+        @Volatile var deleteStatus: HttpStatusCode = HttpStatusCode.OK
+        @Volatile var deleteThrows: Throwable? = null
         val handler: MockRequestHandler = { request ->
             val path = request.url.encodedPath
             when {
@@ -89,8 +91,13 @@ class TwoPaneDashboardTest {
                 request.method == HttpMethod.Delete && path.startsWith("/api/plants/") -> {
                     val id = path.substringAfterLast('/')
                     deletes += id
-                    plants = plants.filterNot { it.id == id }
-                    ok("""{"success":true}""")
+                    deleteThrows?.let { throw it }
+                    if (deleteStatus == HttpStatusCode.OK) {
+                        plants = plants.filterNot { it.id == id }
+                        ok("""{"success":true}""")
+                    } else {
+                        respond("""{"error":"boom"}""", deleteStatus)
+                    }
                 }
                 request.method == HttpMethod.Patch && path.startsWith("/api/plants/") -> {
                     val id = path.substringAfterLast('/')
@@ -310,6 +317,40 @@ class TwoPaneDashboardTest {
         assertExists(card("Cactus"))
         assertMissing(DETAIL)
         assertTwoPanes(windowWidth = 800f)
+    }
+
+    @Test
+    fun rejected_delete_shows_the_error_alert_over_two_panes_and_restores_the_row() = withGraph(PORTRAIT) { fixture ->
+        fixture.server.deleteStatus = HttpStatusCode.InternalServerError
+        waitUntilAtLeastOneExists(card("Fern"), TIMEOUT)
+        click(card("Fern"))
+        waitUntilAtLeastOneExists(DETAIL, TIMEOUT)
+        clickDescribed("Delete plant")
+        waitUntilAtLeastOneExists(hasText("Delete this plant?"), TIMEOUT)
+        clickLast(hasClickAction() and hasText("Delete"))
+        waitUntilAtLeastOneExists(hasText("Error"), TIMEOUT)
+        waitUntilAtLeastOneExists(hasText("Select a plant"), TIMEOUT)
+        waitUntilAtLeastOneExists(card("Fern"), TIMEOUT)
+        assertEquals(listOf("fern"), fixture.server.deletes.toList())
+        assertMissing(DETAIL)
+        assertMissing(card("Fern") and isSelected())
+    }
+
+    @Test
+    fun delete_without_network_shows_the_postponed_notice_over_two_panes() = withGraph(PORTRAIT) { fixture ->
+        fixture.server.deleteThrows = IllegalStateException("Connection reset")
+        waitUntilAtLeastOneExists(card("Fern"), TIMEOUT)
+        click(card("Fern"))
+        waitUntilAtLeastOneExists(DETAIL, TIMEOUT)
+        clickDescribed("Delete plant")
+        waitUntilAtLeastOneExists(hasText("Delete this plant?"), TIMEOUT)
+        clickLast(hasClickAction() and hasText("Delete"))
+        waitUntilAtLeastOneExists(hasText("Delete postponed"), TIMEOUT)
+        waitUntilAtLeastOneExists(hasText("Select a plant"), TIMEOUT)
+        waitUntilDoesNotExist(card("Fern"), TIMEOUT)
+        assertMissing(hasText("Error"))
+        assertMissing(DETAIL)
+        assertExists(card("Cactus"))
     }
 
     @Test

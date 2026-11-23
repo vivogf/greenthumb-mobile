@@ -285,14 +285,14 @@ public fun GtAppNavGraph(
                             val widthClass = LocalGtWidthClass.current
                             val twoPane = widthClass.twoPane
                             val repo = remember(sessionUserId) { plants.open(sessionUserId) }
-                            val paneSelection = selectedPlantId.takeIf { twoPane }
-                            val listSelection = livePaneSelection(repo, paneSelection) { selectPlant(null) }
+                            val shownPlantId = selectedPlantId.takeIf { twoPane }
+                            val listSelection = livePaneSelection(repo, shownPlantId) { selectPlant(null) }
                             // Declared before the detail: a handler inside the detail (an open editor) gets Back first.
-                            SystemBackHandler(enabled = paneSelection != null) { selectPlant(null) }
+                            SystemBackHandler(enabled = shownPlantId != null) { selectPlant(null) }
                             var listCareSaves by remember { mutableIntStateOf(0) }
                             DashboardPanes(
                                 widthClass = widthClass,
-                                selectedPlantId = paneSelection,
+                                selectedPlantId = shownPlantId,
                                 list = {
                                     DashboardScreen(
                                         userId = sessionUserId,

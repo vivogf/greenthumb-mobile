@@ -97,6 +97,9 @@ object Sizes {
     /** Plant list pane of the two-pane dashboard in an Expanded window (tablet landscape). */
     val listPaneExpanded = 400.dp
 
+    /** Line between the list pane and the detail pane. */
+    val paneDivider = 1.dp
+
     /** Ring around the plant that is open in the detail pane. */
     val selectionBorder = 2.dp
 

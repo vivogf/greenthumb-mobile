@@ -177,7 +177,7 @@ internal fun DashboardPanes(
         if (twoPane) {
             Box(
                 modifier = Modifier
-                    .width(Spacing.xxs / 4)
+                    .width(Sizes.paneDivider)
                     .fillMaxHeight()
                     .background(greenThumbExtendedColors().cardBorder)
                     .testTag(PANE_DIVIDER_TAG),
