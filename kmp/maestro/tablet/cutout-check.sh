@@ -36,7 +36,7 @@ override() { a shell wm "$1" | tr -d '\r' | sed -n 's/^Override [a-z]*: //p'; }
 # would be empty, and restore() would then reset a real override.
 wm_answers() { a shell wm "$1" | tr -d '\r' | grep -q "^Physical $1: "; }
 for what in size density; do
-    wm_answers "$what" || { say "ABORT: `wm $what` on $DEV printed no «Physical $what» line; nothing was changed"; exit 2; }
+    wm_answers "$what" || { say "ABORT: 'wm ${what}' on ${DEV} printed no «Physical ${what}» line; nothing was changed"; exit 2; }
 done
 
 ACCEL_BEFORE="$(number_or "$(a shell settings get system accelerometer_rotation | tr -d '\r')" 1)"

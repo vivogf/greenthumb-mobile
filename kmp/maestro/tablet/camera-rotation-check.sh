@@ -265,7 +265,9 @@ a exec-out run-as "$PKG" cat "cache/gt-pick/$SHOT" > "$OUT/camera-shot-after.jpg
 check "the file has the same bytes after two rotations" "$(shasum -a 256 "$OUT/camera-shot-after.jpg" | cut -c1-16)" "$SHA_BEFORE"
 rm -f "$OUT/camera-shot-after.jpg"
 
-if [ "$IDENTIFY" = 1 ]; then
+if [ "$IDENTIFY" = 1 ] && [ "$FAILED" != 0 ]; then
+    say "SKIP identify across a rotation: an earlier check failed, the paid call is not spent"
+elif [ "$IDENTIFY" = 1 ]; then
     say "== identify answers across a rotation, one call (VAL-TAB-019) =="
     MARK="$(wc -l < "$PLOG" | tr -d ' ')"
     echo "$DELAY" > "$DELAY_FILE"

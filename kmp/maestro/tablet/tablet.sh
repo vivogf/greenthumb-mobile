@@ -89,11 +89,15 @@ core() {
         check "maestro $1 ($2)" "$?" "0"
     }
     pid() { a shell pidof "$PKG" | tr -d '\r'; }
+    rotate_to() { # a rotation that did not happen is a failed check, not a line on stderr
+        turn "$1" 2>&1 | tee -a "$summary"
+        check "rotation $1" "${PIPESTATUS[0]}" "0"
+    }
     remember
     trap 'restore | tee -a "$CORE_OUT/summary-core.txt"; rm -rf "$CORE_OUT/.maestro-debug"' EXIT
 
     say "== sign in =="
-    turn landscape | tee -a "$summary"
+    rotate_to landscape
     signin "$key" fresh > "$out/signin.log" 2>&1
     check "sign in" "$?" "0"
 
@@ -103,9 +107,9 @@ core() {
 
     say "== a rotation keeps the selection =="
     local pid_before; pid_before="$(pid)"
-    turn portrait | tee -a "$summary"
+    rotate_to portrait
     flow selected 03-portrait-selected
-    turn landscape | tee -a "$summary"
+    rotate_to landscape
     flow selected 04-landscape-selected
     check "same app process across the rotations" "$(pid)" "$pid_before"
 
