@@ -72,16 +72,20 @@ public fun languageSettleAction(saved: AppLanguage?, systemOverride: String?, mi
  */
 public fun settledAppLanguage(settings: AppPreferencesStore, systemOverride: String?): Flow<SettledLanguage> = flow {
     val saved = settings.language.first()
-    // Если процесс прервался при сбросе из приложения, старое зеркало не считается выбором пользователя.
-    if (!settings.isSystemAppLanguageResetPending()) {
-        when (val action = languageSettleAction(saved, systemOverride, settings.getMirroredAppLanguage())) {
-            is LanguageSettle.Adopt -> settings.setLanguage(action.language)
-            LanguageSettle.SystemReset -> {
-                settings.clearLanguage()
-                settings.setMirroredAppLanguage(null)
-            }
-            LanguageSettle.Keep -> Unit
+    val mirrorBaseline = settings.getAppLanguageMirrorBaseline()
+    val action = when {
+        // Если запись из приложения прервалась, неизменившийся системный выбор не перебивает новый.
+        mirrorBaseline == systemOverride.orEmpty() -> LanguageSettle.Keep
+        mirrorBaseline != null && systemOverride.isNullOrEmpty() -> LanguageSettle.SystemReset
+        else -> languageSettleAction(saved, systemOverride, settings.getMirroredAppLanguage())
+    }
+    when (action) {
+        is LanguageSettle.Adopt -> settings.setLanguage(action.language)
+        LanguageSettle.SystemReset -> {
+            settings.clearLanguage()
+            settings.setMirroredAppLanguage(null)
         }
+        LanguageSettle.Keep -> Unit
     }
     emitAll(settings.language.map { SettledLanguage(it, saved) })
 }
@@ -97,10 +101,7 @@ internal suspend fun rememberAppLanguageMirror(
 ) {
     if (!mirror(tag)) return
     // LocaleManager может пересоздать Activity: запись должна пережить отмену её композиции.
-    withContext(NonCancellable) {
-        if (tag == null) settings.finishSystemAppLanguageReset()
-        else settings.setMirroredAppLanguage(tag)
-    }
+    withContext(NonCancellable) { settings.finishAppLanguageMirror(tag) }
 }
 
 /**

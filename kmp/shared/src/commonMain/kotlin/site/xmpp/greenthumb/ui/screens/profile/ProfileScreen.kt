@@ -64,6 +64,7 @@ import site.xmpp.greenthumb.core.platform.platformPushIsLocalOnly
 import site.xmpp.greenthumb.core.platform.effectiveAppLanguage
 import site.xmpp.greenthumb.core.platform.platformNeedsVisibleBack
 import site.xmpp.greenthumb.core.platform.platformPadsTabBarForHomeIndicator
+import site.xmpp.greenthumb.core.platform.systemAppLanguageOverride
 import site.xmpp.greenthumb.core.storage.AppLanguage
 import site.xmpp.greenthumb.core.storage.AppPreferencesStore
 import site.xmpp.greenthumb.core.storage.KeyRotation
@@ -1018,7 +1019,7 @@ public fun ProfileScreen(
                         onClick = {
                             showLanguagePicker = false
                             Haptics.light()
-                            scope.launch { settings.requestSystemAppLanguageReset() }
+                            scope.launch { settings.requestAppLanguageMirror(null, systemAppLanguageOverride()) }
                         },
                     )
                 }
@@ -1033,7 +1034,13 @@ public fun ProfileScreen(
                             showLanguagePicker = false
                             // RN impactAsync(Light) в handleSelectLanguage (profile.tsx:210).
                             Haptics.light()
-                            scope.launch { settings.setLanguage(language) }
+                            scope.launch {
+                                if (canChooseSystemAppLanguage) {
+                                    settings.requestAppLanguageMirror(language, systemAppLanguageOverride())
+                                } else {
+                                    settings.setLanguage(language)
+                                }
+                            }
                         },
                     )
                 }

@@ -15,8 +15,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import site.xmpp.greenthumb.core.network.UserDto
 
-// Вместо BCP-47 тега: выбор уже системный, но LocaleManager ещё не подтвердил сброс.
-private const val PENDING_SYSTEM_LANGUAGE_RESET = "@pending-system-reset"
+private val appLanguageMirrorBaselineKey = stringPreferencesKey("app_language_mirror_baseline")
 
 /**
  * Кроссплатформенное хранилище настроек поверх androidx.datastore-preferences
@@ -314,32 +313,36 @@ public abstract class PreferencesAppSettingsCore : AppPreferencesStore {
         AppLanguage.fromWire(readString(AppSettingsKeys.LANGUAGE))
 
     public override suspend fun setLanguage(language: AppLanguage) {
-        writeString(AppSettingsKeys.LANGUAGE, language.wire)
+        writeLanguageChoice(language, mirrorBaseline = null)
     }
 
     public override suspend fun clearLanguage() {
-        removeString(AppSettingsKeys.LANGUAGE)
+        writeLanguageChoice(null, mirrorBaseline = null)
     }
 
-    public override suspend fun requestSystemAppLanguageReset() {
-        writeString(AppSettingsKeys.LANGUAGE, PENDING_SYSTEM_LANGUAGE_RESET)
+    public override suspend fun requestAppLanguageMirror(language: AppLanguage?, systemOverride: String?) {
+        writeLanguageChoice(language, mirrorBaseline = systemOverride.orEmpty())
     }
 
-    public override suspend fun isSystemAppLanguageResetPending(): Boolean =
-        readString(AppSettingsKeys.LANGUAGE) == PENDING_SYSTEM_LANGUAGE_RESET
+    private suspend fun writeLanguageChoice(language: AppLanguage?, mirrorBaseline: String?) {
+        val languageKey = stringPreferencesKey(AppSettingsKeys.LANGUAGE)
+        dataStore.edit { prefs ->
+            if (language == null) prefs.remove(languageKey) else prefs[languageKey] = language.wire
+            if (mirrorBaseline == null) prefs.remove(appLanguageMirrorBaselineKey)
+            else prefs[appLanguageMirrorBaselineKey] = mirrorBaseline
+        }
+    }
 
-    public override suspend fun finishSystemAppLanguageReset() {
+    public override suspend fun getAppLanguageMirrorBaseline(): String? = dataStore.data.first()[appLanguageMirrorBaselineKey]
+
+    public override suspend fun finishAppLanguageMirror(tag: String?) {
         val languageKey = stringPreferencesKey(AppSettingsKeys.LANGUAGE)
         val mirrorKey = stringPreferencesKey(AppSettingsKeys.MIRRORED_APP_LANGUAGE)
         dataStore.edit { prefs ->
-            when (prefs[languageKey]) {
-                PENDING_SYSTEM_LANGUAGE_RESET -> {
-                    prefs.remove(languageKey)
-                    prefs.remove(mirrorKey)
-                }
-                null -> prefs.remove(mirrorKey)
-                // Новый явный выбор уже заменил запрос сброса.
-                else -> Unit
+            // Новый выбор мог заменить запрос, пока LocaleManager пересоздавал Activity.
+            if (AppLanguage.fromWire(prefs[languageKey])?.wire == tag) {
+                if (tag == null) prefs.remove(mirrorKey) else prefs[mirrorKey] = tag
+                prefs.remove(appLanguageMirrorBaselineKey)
             }
         }
     }

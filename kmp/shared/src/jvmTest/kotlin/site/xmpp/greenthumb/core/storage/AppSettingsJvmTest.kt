@@ -116,17 +116,17 @@ class AppSettingsJvmTest {
         val writer = newStorage()
         writer.setLanguage(AppLanguage.Ru)
         writer.setMirroredAppLanguage("ru")
-        writer.requestSystemAppLanguageReset()
+        writer.requestAppLanguageMirror(null, "ru")
         rememberAppLanguageMirror(writer, null) { false }
         writer.close()
         activeStores.remove(writer)
 
         val reader = newStorage()
-        assertTrue(reader.isSystemAppLanguageResetPending())
+        assertEquals("ru", reader.getAppLanguageMirrorBaseline())
         assertEquals("ru", reader.getMirroredAppLanguage())
         assertEquals(SettledLanguage(null, null), settledAppLanguage(reader, "ru").first())
         rememberAppLanguageMirror(reader, null) { true }
-        assertFalse(reader.isSystemAppLanguageResetPending())
+        assertNull(reader.getAppLanguageMirrorBaseline())
         assertNull(reader.getMirroredAppLanguage())
         assertEquals(SettledLanguage(null, null), settledAppLanguage(reader, null).first())
     }
@@ -134,13 +134,26 @@ class AppSettingsJvmTest {
     @Test
     fun explicit_language_supersedes_a_pending_reset() = runBlocking {
         val storage = newStorage()
-        storage.requestSystemAppLanguageReset()
-        storage.setLanguage(AppLanguage.En)
+        storage.setLanguage(AppLanguage.Ru)
+        storage.setMirroredAppLanguage("ru")
+        storage.requestAppLanguageMirror(null, "ru")
+        storage.requestAppLanguageMirror(AppLanguage.En, "ru")
+        assertEquals(SettledLanguage(AppLanguage.En, AppLanguage.En), settledAppLanguage(storage, "ru").first())
         rememberAppLanguageMirror(storage, "en") { true }
-        storage.finishSystemAppLanguageReset()
-        assertFalse(storage.isSystemAppLanguageResetPending())
+        storage.finishAppLanguageMirror(null)
+        assertNull(storage.getAppLanguageMirrorBaseline())
         assertEquals(AppLanguage.En, storage.getLanguage())
         assertEquals("en", storage.getMirroredAppLanguage())
+    }
+
+    @Test
+    fun android_settings_choice_supersedes_a_pending_system_reset() = runBlocking {
+        val storage = newStorage()
+        storage.setLanguage(AppLanguage.Ru)
+        storage.setMirroredAppLanguage("ru")
+        storage.requestAppLanguageMirror(null, "ru")
+        assertEquals(SettledLanguage(AppLanguage.En, null), settledAppLanguage(storage, "en").first())
+        assertNull(storage.getAppLanguageMirrorBaseline())
     }
 
     @Test

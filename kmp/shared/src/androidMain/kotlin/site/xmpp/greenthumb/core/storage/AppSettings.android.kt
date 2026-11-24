@@ -39,11 +39,12 @@ public actual class AppSettings actual constructor(
 
     actual override suspend fun clearLanguage() = delegate.clearLanguage()
 
-    override suspend fun requestSystemAppLanguageReset() = delegate.requestSystemAppLanguageReset()
+    override suspend fun requestAppLanguageMirror(language: AppLanguage?, systemOverride: String?) =
+        delegate.requestAppLanguageMirror(language, systemOverride)
 
-    override suspend fun isSystemAppLanguageResetPending(): Boolean = delegate.isSystemAppLanguageResetPending()
+    override suspend fun getAppLanguageMirrorBaseline(): String? = delegate.getAppLanguageMirrorBaseline()
 
-    override suspend fun finishSystemAppLanguageReset() = delegate.finishSystemAppLanguageReset()
+    override suspend fun finishAppLanguageMirror(tag: String?) = delegate.finishAppLanguageMirror(tag)
 
     actual override suspend fun getLayoutMode(): LayoutMode? = delegate.getLayoutMode()
 
