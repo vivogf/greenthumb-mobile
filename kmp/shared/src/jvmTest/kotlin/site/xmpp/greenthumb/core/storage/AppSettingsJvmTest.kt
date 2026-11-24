@@ -2,6 +2,7 @@ package site.xmpp.greenthumb.core.storage
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -217,6 +218,39 @@ class AppSettingsJvmTest {
         assertNull(os)
         assertEquals("", storage.getAppLanguageMirrorBaseline())
         assertEquals(SettledLanguage(AppLanguage.En, AppLanguage.En), settledAppLanguage(storage, os).first())
+    }
+
+    @Test
+    fun recreated_activity_reads_android_only_after_the_in_flight_picker_write() = runBlocking {
+        val storage = newStorage()
+        storage.setLanguage(AppLanguage.Ru)
+        storage.setMirroredAppLanguage("ru")
+        val pickerSaved = CompletableDeferred<Unit>()
+        val finishPicker = CompletableDeferred<Unit>()
+        val delayedStore = object : AppPreferencesStore by storage {
+            override suspend fun requestAppLanguageMirror(language: AppLanguage?, systemOverride: String?) {
+                storage.requestAppLanguageMirror(language, systemOverride)
+                pickerSaved.complete(Unit)
+                finishPicker.await()
+            }
+        }
+        var os: String? = "ru"
+        val reads = mutableListOf<String?>()
+        val mirror = AppLanguageMirror({ os.also { reads += it } }) { tag ->
+            os = tag
+            true
+        }
+        val picker = launch { mirror.choose(delayedStore, AppLanguage.En) }
+        pickerSaved.await()
+        val recreated = async(start = CoroutineStart.UNDISPATCHED) { mirror.settle(storage) }
+        val readsWhilePickerWasWaiting = reads.toList()
+        finishPicker.complete(Unit)
+        picker.join()
+        assertEquals(AppLanguage.En, recreated.await())
+        assertEquals(listOf<String?>("ru"), readsWhilePickerWasWaiting)
+        assertEquals(listOf<String?>("ru", "en"), reads.toList())
+        assertEquals(AppLanguage.En, storage.getLanguage())
+        assertEquals("en", os)
     }
 
     @Test

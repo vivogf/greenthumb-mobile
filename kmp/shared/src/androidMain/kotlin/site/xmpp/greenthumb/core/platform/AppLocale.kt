@@ -73,8 +73,8 @@ public object AppLocale {
         applyToApplication()
     }
 
-    /** Записать сверенный язык; null снимает переопределение и очищает запись о зеркале. */
-    internal suspend fun remember(tag: String?, settings: AppPreferencesStore) = mirror.sync(settings, tag)
+    /** Сверить системный и сохранённый выбор, прежде чем записывать зеркало. */
+    internal suspend fun remember(settings: AppPreferencesStore): AppLanguage? = mirror.settle(settings)
 
     internal suspend fun choose(settings: AppPreferencesStore, language: AppLanguage?) = mirror.choose(settings, language)
 

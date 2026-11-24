@@ -33,9 +33,8 @@ import site.xmpp.greenthumb.core.platform.effectiveAppLanguage
 import site.xmpp.greenthumb.core.platform.isSystemDarkTheme
 import site.xmpp.greenthumb.core.platform.lastWindowDark
 import site.xmpp.greenthumb.core.platform.LocalAppLocale
-import site.xmpp.greenthumb.core.platform.settledAppLanguage
+import site.xmpp.greenthumb.core.platform.observeAppLanguage
 import site.xmpp.greenthumb.core.platform.systemAppLanguageOverride
-import site.xmpp.greenthumb.core.platform.syncSystemAppLanguage
 import site.xmpp.greenthumb.core.storage.AppPreferencesStore
 import site.xmpp.greenthumb.core.storage.CurrentRecoveryKey
 import site.xmpp.greenthumb.core.storage.SessionManager
@@ -182,14 +181,9 @@ fun App(
     // языка приложения (Android 13+: выбор в системных настройках побеждает на старте), null = системная.
     // До первого значения (чтение DataStore) кадры идут с системной локалью.
     val startupLanguageOverride = remember(settings) { systemAppLanguageOverride() }
-    val languageSettle by remember(settings) { settledAppLanguage(settings, startupLanguageOverride) }
+    val languageSettle by remember(settings) { observeAppLanguage(settings) }
         .collectAsState(initial = null)
     val languagePreference = languageSettle?.language
-    // Пикер сам применяет выбор; этот эффект сверяет только первый результат после чтения настроек.
-    LaunchedEffect(settings, languageSettle != null) {
-        val settle = languageSettle ?: return@LaunchedEffect
-        syncSystemAppLanguage(settings, settle.language?.wire)
-    }
     val sessionState by session.state.collectAsState()
     val signedInUserId = (sessionState as? SessionState.SignedIn)?.user?.id
     // Окно после входа (Stage 7 п.2–3): RN-подавление автоперехода из show-key.

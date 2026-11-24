@@ -29,11 +29,16 @@ internal expect val canChooseSystemAppLanguage: Boolean
 
 internal expect suspend fun chooseAppLanguage(settings: AppPreferencesStore, language: AppLanguage?)
 
-/** Отразить уже сверенный выбор в системных настройках приложения (Android 13+). */
-internal expect suspend fun syncSystemAppLanguage(settings: AppPreferencesStore, tag: String?)
+/** Сверить и отразить выбор на старте; вернуть язык, сохранённый до сверки. */
+internal expect suspend fun settlePlatformAppLanguage(settings: AppPreferencesStore): AppLanguage?
 
 /** Сохранённый язык после сверки на старте; [savedBefore] — значение в настройках до сверки. */
 public data class SettledLanguage(val language: AppLanguage?, val savedBefore: AppLanguage?)
+
+internal fun observeAppLanguage(settings: AppPreferencesStore): Flow<SettledLanguage> = flow {
+    val savedBefore = settlePlatformAppLanguage(settings)
+    emitAll(settings.language.map { SettledLanguage(it, savedBefore) })
+}
 
 /** Решение сверки сохранённого языка с системным выбором языка приложения. */
 public sealed interface LanguageSettle {
@@ -121,10 +126,11 @@ internal class AppLanguageMirror(
         }
     }
 
-    suspend fun sync(settings: AppPreferencesStore, tag: String?) {
-        mutex.withLock {
-            if (settings.getLanguage()?.wire == tag) rememberAppLanguageMirror(settings, tag, writeOverride)
-        }
+    suspend fun settle(settings: AppPreferencesStore): AppLanguage? = mutex.withLock {
+        // Снимок для первого кадра может устареть при пересоздании Activity.
+        val settled = settledAppLanguage(settings, readOverride()).first()
+        rememberAppLanguageMirror(settings, settled.language?.wire, writeOverride)
+        settled.savedBefore
     }
 }
 

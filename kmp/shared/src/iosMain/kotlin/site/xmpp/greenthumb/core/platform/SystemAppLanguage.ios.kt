@@ -1,5 +1,6 @@
 package site.xmpp.greenthumb.core.platform
 
+import kotlinx.coroutines.flow.first
 import site.xmpp.greenthumb.core.storage.AppLanguage
 import site.xmpp.greenthumb.core.storage.AppPreferencesStore
 
@@ -11,4 +12,5 @@ internal actual suspend fun chooseAppLanguage(settings: AppPreferencesStore, lan
     if (language != null) settings.setLanguage(language)
 }
 
-internal actual suspend fun syncSystemAppLanguage(settings: AppPreferencesStore, tag: String?) {}
+internal actual suspend fun settlePlatformAppLanguage(settings: AppPreferencesStore): AppLanguage? =
+    settings.language.first()
