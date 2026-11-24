@@ -59,21 +59,24 @@ public class PushLanguageFollower(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) {
     private val mutex = Mutex()
-    private var last: String? = null
+    // Только сверенный язык: после неудачи следующий вызов в том же процессе (пересоздание Activity) повторяет.
+    private var lastSynced: String? = null
 
     public fun onLanguage(language: String, primeWith: String): Job =
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             mutex.withLock {
-                val stored = if (last == null) settings?.getPushLanguageSent() else null
-                val previous = last ?: stored ?: primeWith
-                last = language
+                val stored = if (lastSynced == null) settings?.getPushLanguageSent() else null
+                val previous = lastSynced ?: stored ?: primeWith
                 try {
                     val synced = when {
                         previous == language -> true
                         push.subscriptionStatus() -> push.resubscribe(language) is PushOutcome.Subscribed
                         else -> true // выключенные пуши не включаются сами; включение подпишет действующим языком
                     }
-                    if (synced && stored != language) settings?.setPushLanguageSent(language)
+                    if (synced) {
+                        lastSynced = language
+                        if (stored != language) settings?.setPushLanguageSent(language)
+                    }
                 } catch (cancellation: CancellationException) {
                     throw cancellation
                 } catch (_: Exception) {

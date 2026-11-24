@@ -184,6 +184,25 @@ class I18nPlumbingTest {
         assertEquals(null, settings.pushLanguageSent, "неудача не записывается")
         PushLanguageFollower(failing, settings, this).onLanguage("en", primeWith = "ru").join()
         assertEquals(2, failing.calls)
+        assertEquals(null, settings.pushLanguageSent)
+        // Неудача, затем повтор в том же процессе (пересоздание Activity) уже онлайн: запрос уходит.
+        var online = false
+        val flaky = object : PushTokens() {
+            val sent = mutableListOf<String>()
+            override suspend fun subscriptionStatus(): Boolean = true
+            override suspend fun resubscribe(language: String): PushOutcome {
+                if (!online) return PushOutcome.Error("offline")
+                sent += language
+                return PushOutcome.Subscribed("t")
+            }
+        }
+        val flakySettings = MemorySettings()
+        val sameProcess = PushLanguageFollower(flaky, flakySettings, this)
+        sameProcess.onLanguage("en", primeWith = "ru").join()
+        online = true
+        sameProcess.onLanguage("en", primeWith = "ru").join()
+        assertEquals(listOf("en"), flaky.sent)
+        assertEquals("en", flakySettings.pushLanguageSent)
         // Пуши выключены: сверять нечего, язык записан без запроса.
         val off = RecordingPush(enabled = false)
         val offSettings = MemorySettings()
