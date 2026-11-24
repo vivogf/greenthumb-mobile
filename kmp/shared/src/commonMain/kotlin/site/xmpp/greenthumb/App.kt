@@ -190,8 +190,8 @@ fun App(
     LaunchedEffect(languageSettle, signedIn, pushLanguage) {
         val settle = languageSettle ?: return@LaunchedEffect
         if (!signedIn) return@LaunchedEffect
-        val before = settle.savedBefore?.wire ?: pushLanguage
-        PushLanguageFollower.forPush(push).onLanguage(pushLanguage, primeWith = before)
+        val before = settle.savedBefore?.wire ?: PushLanguageFollower.LEGACY_PUSH_LANGUAGE
+        PushLanguageFollower.forPush(push, settings).onLanguage(pushLanguage, primeWith = before)
     }
     // Окно после входа (Stage 7 п.2–3): RN-подавление автоперехода из show-key.
     // remember (не rememberSaveable): после смерти процесса RN-эквивалент тоже

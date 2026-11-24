@@ -37,10 +37,16 @@ public fun filterAndSortPlants(
     var result = plants
     // Тот же ключ поиска, что у каталога видов (регистр, диакритика, ß/ı, кана, арабские формы).
     val query = foldForSearch(searchQuery)
+    val raw = searchQuery.trim().lowercase()
     if (query.isNotEmpty()) {
         result = result.filter { plant ->
             foldForSearch(plant.name).contains(query) ||
                 foldForSearch(plant.location).contains(query)
+        }
+    } else if (raw.isNotEmpty()) {
+        // Свёртка выбрасывает эмодзи и знаки препинания; такой запрос ищется как раньше, без свёртки.
+        result = result.filter { plant ->
+            plant.name.lowercase().contains(raw) || plant.location.lowercase().contains(raw)
         }
     }
     when (filter) {

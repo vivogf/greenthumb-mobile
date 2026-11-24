@@ -761,12 +761,15 @@ def check_android_app_res(problems):
 # ---------------------------------------------------------------------------
 # 16 языков (architecture §7/§9, library/i18n.md): папки ресурсов и формы CLDR.
 # Поставляемые языки — ровно androidApp/src/main/res/xml/locales_config.xml
-# (тот же список, что AppLanguage.shipped; ShippedLanguagesTest сверяет код).
+# (тот же список, что AppLanguage.shipped; I18nPlumbingTest.localesConfigListsExactlyTheShippedLanguages сверяет код).
 # ---------------------------------------------------------------------------
 
 CLDR_ONE_OTHER = frozenset({"one", "other"})
 CLDR_SLAVIC = frozenset({"one", "few", "many", "other"})
 CLDR_OTHER = frozenset({"other"})
+# es/fr/it/pt: CLDR 38+ (ICU 70) знает ещё «many» — только для миллионов; форма необязательна (library/i18n.md),
+# но перевод с ней не ошибка.
+OPTIONAL_PLURAL_FORMS = {lang: frozenset({"many"}) for lang in ("es", "pt-BR", "fr", "it")}
 LANGUAGES = {
     # wire: (папки values-<…>; у en — основная values/, формы плюралов CLDR)
     "en": ((), CLDR_ONE_OTHER),
@@ -835,7 +838,7 @@ def check_translation(problems, lang, label, en, got, plural_forms):
         items = got_plurals[name]
         for q in sorted(plural_forms - set(items)):
             problems.append(f"{lang}: {label} — {name}: нет quantity \"{q}\" (CLDR {lang}: {sorted(plural_forms)})")
-        for q in sorted(set(items) - plural_forms):
+        for q in sorted(set(items) - plural_forms - OPTIONAL_PLURAL_FORMS.get(lang, frozenset())):
             problems.append(f"{lang}: {label} — {name}: лишний quantity \"{q}\" (CLDR {lang}: {sorted(plural_forms)})")
         en_allowed = set(FULL_PLACEHOLDER_RE.findall(" ".join(en_plurals[name].values())))
         en_other = placeholders(en_plurals[name].get("other", ""))

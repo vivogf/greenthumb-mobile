@@ -46,13 +46,16 @@ public fun settledAppLanguage(settings: AppPreferencesStore, systemOverride: Str
  * на новом языке без повторного включения тумблера.
  *
  * Живёт на процесс ([forPush]) и работает в своём scope: смена языка на Android 13+ пересоздаёт Activity
- * (зеркало LocaleManager), и запрос, начатый в композиции, отменился бы вместе с ней. Первый вызов только
- * запоминает язык (значение до сверки — язык, с которым подписка, скорее всего, уже сохранена); каждый
- * следующий, отличный от прежнего, переподписывает устройство, если подписка включена. Вызовы выполняются
- * строго по очереди.
+ * (зеркало LocaleManager), и запрос, начатый в композиции, отменился бы вместе с ней. Прежний язык подписки
+ * берётся из памяти процесса, иначе из настроек ([AppPreferencesStore.getPushLanguageSent], переживает
+ * рестарт), иначе из [primeWith] (сохранённый до сверки язык, а без него "ru" — так подписывали версии до
+ * выбора из 16 языков). Отличие от действующего языка переподписывает устройство, если подписка включена;
+ * сверенный язык записывается в настройки, неудача (сеть) повторяется на следующем старте. Вызовы
+ * выполняются строго по очереди.
  */
 public class PushLanguageFollower(
     private val push: PushTokens,
+    private val settings: AppPreferencesStore? = null,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) {
     private val mutex = Mutex()
@@ -61,24 +64,32 @@ public class PushLanguageFollower(
     public fun onLanguage(language: String, primeWith: String): Job =
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             mutex.withLock {
-                val previous = last ?: primeWith
+                val stored = if (last == null) settings?.getPushLanguageSent() else null
+                val previous = last ?: stored ?: primeWith
                 last = language
-                if (previous == language) return@withLock
                 try {
-                    if (push.subscriptionStatus()) push.resubscribe(language)
+                    val synced = when {
+                        previous == language -> true
+                        push.subscriptionStatus() -> push.resubscribe(language) is PushOutcome.Subscribed
+                        else -> true // выключенные пуши не включаются сами; включение подпишет действующим языком
+                    }
+                    if (synced && stored != language) settings?.setPushLanguageSent(language)
                 } catch (cancellation: CancellationException) {
                     throw cancellation
                 } catch (_: Exception) {
-                    // Статус недоступен (сеть): язык подписки обновится при следующем включении тумблера.
+                    // Статус недоступен (сеть): настройки не тронуты, сверка повторится на следующем старте.
                 }
             }
         }
 
     public companion object {
+        /** Язык подписки версий, где без сохранённого выбора на сервер уходил "ru". */
+        public const val LEGACY_PUSH_LANGUAGE: String = "ru"
+
         private val followers = HashMap<PushTokens, PushLanguageFollower>()
 
         /** Один на экземпляр [PushTokens] (на Android — на процесс, SessionGraph.push). */
-        public fun forPush(push: PushTokens): PushLanguageFollower =
-            followers.getOrPut(push) { PushLanguageFollower(push) }
+        public fun forPush(push: PushTokens, settings: AppPreferencesStore): PushLanguageFollower =
+            followers.getOrPut(push) { PushLanguageFollower(push, settings) }
     }
 }

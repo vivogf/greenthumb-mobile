@@ -105,6 +105,10 @@ public expect class AppSettings(appContext: Any) : AppPreferencesStore {
 
     override suspend fun setWateringSuggestionMark(userId: String, plantId: String, mark: String)
 
+    override suspend fun getPushLanguageSent(): String?
+
+    override suspend fun setPushLanguageSent(language: String)
+
     /** Реактивное чтение (null = не задано) — без перезапуска процесса. */
     override val language: Flow<AppLanguage?>
     override val layoutMode: Flow<LayoutMode?>
@@ -150,6 +154,9 @@ public object AppSettingsKeys {
      * Не INTRO_SEEN: тот флаг ставит и handoff из Expo.
      */
     public const val SESSION_ENDED: String = "session_ended"
+
+    /** Язык последней сверки подписки на пуши (PushLanguageFollower). */
+    public const val PUSH_LANGUAGE_SENT: String = "push_language_sent"
 
     /** Отметка решения по подсказке полива одного растения одного пользователя. */
     public fun wateringSuggestionMark(userId: String, plantId: String): String =
@@ -199,7 +206,7 @@ public enum class AppLanguage(public val wire: String, public val nativeName: St
         /**
          * Языки, у которых есть перевод в сборке. Единственный список: по нему строится пикер профиля, а
          * `androidApp/src/main/res/xml/locales_config.xml` обязан перечислять ровно эти коды
-         * (ShippedLanguagesTest и kmp/scripts/i18n_check.py). Непереведённый язык не предлагается.
+         * (I18nPlumbingTest.localesConfigListsExactlyTheShippedLanguages и kmp/scripts/i18n_check.py). Непереведённый язык не предлагается.
          */
         public val shipped: List<AppLanguage> = listOf(En, Ru)
 
@@ -342,6 +349,12 @@ public abstract class PreferencesAppSettingsCore : AppPreferencesStore {
 
     public override suspend fun getWateringSuggestionMark(userId: String, plantId: String): String? =
         readString(AppSettingsKeys.wateringSuggestionMark(userId, plantId))
+
+    public override suspend fun getPushLanguageSent(): String? = readString(AppSettingsKeys.PUSH_LANGUAGE_SENT)
+
+    public override suspend fun setPushLanguageSent(language: String) {
+        writeString(AppSettingsKeys.PUSH_LANGUAGE_SENT, language)
+    }
 
     public override suspend fun setWateringSuggestionMark(userId: String, plantId: String, mark: String) {
         writeString(AppSettingsKeys.wateringSuggestionMark(userId, plantId), mark)

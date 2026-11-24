@@ -102,12 +102,21 @@ class FoldForSearchTest {
             lastWateredDate = "2026-09-20",
             createdAt = "2026-09-01T10:00:00.000Z",
         )
-        val plants = listOf(plant("a", "Straße-Kaktus"), plant("b", "Ölbaum"), plant("c", "サボテン", "Küche"))
+        val plants = listOf(
+            plant("a", "Straße-Kaktus"),
+            plant("b", "Ölbaum"),
+            plant("c", "サボテン", "Küche"),
+            plant("d", "🌵 Кактус"),
+        )
         val today = LocalDate.parse("2026-09-27")
         fun find(query: String) = filterAndSortPlants(plants, query, DashboardFilter.All, today).map { it.id }
         assertEquals(listOf("a"), find("strasse"))
         assertEquals(listOf("b"), find("olbaum"))
         assertEquals(listOf("c"), find("さぼ"))
         assertEquals(listOf("c"), find("kuche"))
+        // Запрос из одних эмодзи или знаков свёртка обнуляет: он ищется без свёртки, а не показывает всё.
+        assertEquals(listOf("d"), find("🌵"))
+        assertEquals(listOf("a"), find("-"))
+        assertEquals(4, find("  ").size)
     }
 }

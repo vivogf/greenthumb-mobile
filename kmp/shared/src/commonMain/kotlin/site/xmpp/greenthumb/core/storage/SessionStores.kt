@@ -94,6 +94,15 @@ public interface AppPreferencesStore {
 
     public suspend fun setWateringSuggestionMark(userId: String, plantId: String, mark: String) {}
 
+    /**
+     * Язык, с которым устройство последний раз подписано на пуши (или выключенные пуши сверены), либо null:
+     * сверки ещё не было. Нужен, чтобы подписка версии без сохранённого языка (там всегда "ru") один раз
+     * переехала на действующий язык. Тела по умолчанию — для тестовых двойников.
+     */
+    public suspend fun getPushLanguageSent(): String? = null
+
+    public suspend fun setPushLanguageSent(language: String) {}
+
     public val language: Flow<AppLanguage?>
     public val layoutMode: Flow<LayoutMode?>
     public val theme: Flow<ThemePreference?>

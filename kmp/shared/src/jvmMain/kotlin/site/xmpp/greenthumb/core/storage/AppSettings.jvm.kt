@@ -56,6 +56,10 @@ public actual class AppSettings actual constructor(appContext: Any) : AppPrefere
     actual override suspend fun setWateringSuggestionMark(userId: String, plantId: String, mark: String) =
         delegate.setWateringSuggestionMark(userId, plantId, mark)
 
+    actual override suspend fun getPushLanguageSent(): String? = delegate.getPushLanguageSent()
+
+    actual override suspend fun setPushLanguageSent(language: String) = delegate.setPushLanguageSent(language)
+
     actual override val language: Flow<AppLanguage?> = delegate.language
     actual override val layoutMode: Flow<LayoutMode?> = delegate.layoutMode
     actual override val theme: Flow<ThemePreference?> = delegate.theme

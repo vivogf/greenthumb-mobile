@@ -58,6 +58,9 @@ internal class MemorySettings : AppPreferencesStore {
     override suspend fun getCachedUser(): UserDto? = cachedUserState.value
     override suspend fun setCachedUser(user: UserDto) { cachedUserState.value = user }
     override suspend fun clearCachedUser() { cachedUserState.value = null }
+    var pushLanguageSent: String? = null
+    override suspend fun getPushLanguageSent(): String? = pushLanguageSent
+    override suspend fun setPushLanguageSent(language: String) { pushLanguageSent = language }
 
     override val language: Flow<AppLanguage?> = languageState
     override val layoutMode: Flow<LayoutMode?> = layoutState

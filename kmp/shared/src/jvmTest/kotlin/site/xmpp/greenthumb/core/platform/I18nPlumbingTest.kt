@@ -134,7 +134,7 @@ class I18nPlumbingTest {
     @Test
     fun followerResubscribesOnlyOnARealChangeWithPushOn() = runBlocking {
         val push = RecordingPush(enabled = true)
-        val follower = PushLanguageFollower(push, this)
+        val follower = PushLanguageFollower(push, scope = this)
         follower.onLanguage("ru", primeWith = "ru").join()
         follower.onLanguage("ru", primeWith = "en").join()
         assertEquals(emptyList(), push.resubscribed, "первый вызов только запоминает язык")
@@ -150,8 +150,46 @@ class I18nPlumbingTest {
     fun followerResubscribesWhenTheStartChoiceDiffersFromTheSavedOne() = runBlocking {
         // Системный выбор (en) заменил сохранённый ru до первого кадра: подписка всё ещё на ru.
         val push = RecordingPush(enabled = true)
-        PushLanguageFollower(push, this).onLanguage("en", primeWith = "ru").join()
+        PushLanguageFollower(push, scope = this).onLanguage("en", primeWith = "ru").join()
         assertEquals(listOf("en"), push.resubscribed)
+    }
+
+    @Test
+    fun legacyRuSubscriptionWithoutSavedLanguageMovesOnceAcrossRestarts() = runBlocking {
+        // Подписка прежней версии без выбора языка ушла с "ru"; устройство английское.
+        val settings = MemorySettings()
+        val push = RecordingPush(enabled = true)
+        PushLanguageFollower(push, settings, this)
+            .onLanguage("en", primeWith = PushLanguageFollower.LEGACY_PUSH_LANGUAGE).join()
+        assertEquals(listOf("en"), push.resubscribed)
+        assertEquals("en", settings.pushLanguageSent)
+        // Холодный старт: новый follower на процесс, сверка уже записана — повторной подписки нет.
+        PushLanguageFollower(push, settings, this)
+            .onLanguage("en", primeWith = PushLanguageFollower.LEGACY_PUSH_LANGUAGE).join()
+        assertEquals(listOf("en"), push.resubscribed)
+    }
+
+    @Test
+    fun failedOrUnavailableResubscribeIsRetriedOnTheNextStart() = runBlocking {
+        val settings = MemorySettings()
+        val failing = object : PushTokens() {
+            var calls = 0
+            override suspend fun subscriptionStatus(): Boolean = true
+            override suspend fun resubscribe(language: String): PushOutcome {
+                calls++
+                return PushOutcome.Error("offline")
+            }
+        }
+        PushLanguageFollower(failing, settings, this).onLanguage("en", primeWith = "ru").join()
+        assertEquals(null, settings.pushLanguageSent, "неудача не записывается")
+        PushLanguageFollower(failing, settings, this).onLanguage("en", primeWith = "ru").join()
+        assertEquals(2, failing.calls)
+        // Пуши выключены: сверять нечего, язык записан без запроса.
+        val off = RecordingPush(enabled = false)
+        val offSettings = MemorySettings()
+        PushLanguageFollower(off, offSettings, this).onLanguage("de", primeWith = "ru").join()
+        assertEquals(emptyList(), off.resubscribed)
+        assertEquals("de", offSettings.pushLanguageSent)
     }
 
     // VAL-I18N-010: язык запросов — код языка UI для каждого из 16.
