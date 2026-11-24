@@ -72,6 +72,8 @@ public expect class AppSettings(appContext: Any) : AppPreferencesStore {
 
     override suspend fun setLanguage(language: AppLanguage)
 
+    override suspend fun clearLanguage()
+
     /** Режим отображения дашборда или null (не задан; RN-дефолт list). */
     override suspend fun getLayoutMode(): LayoutMode?
 
@@ -105,9 +107,15 @@ public expect class AppSettings(appContext: Any) : AppPreferencesStore {
 
     override suspend fun setWateringSuggestionMark(userId: String, plantId: String, mark: String)
 
-    override suspend fun getPushLanguageSent(): String?
+    override suspend fun getPushLanguageSent(userId: String): String?
 
-    override suspend fun setPushLanguageSent(language: String)
+    override suspend fun setPushLanguageSent(userId: String, language: String)
+
+    override suspend fun pushLanguageSyncedUsers(): Set<String>
+
+    override suspend fun getMirroredAppLanguage(): String?
+
+    override suspend fun setMirroredAppLanguage(tag: String?)
 
     /** Реактивное чтение (null = не задано) — без перезапуска процесса. */
     override val language: Flow<AppLanguage?>
@@ -155,8 +163,14 @@ public object AppSettingsKeys {
      */
     public const val SESSION_ENDED: String = "session_ended"
 
-    /** Язык последней сверки подписки на пуши (PushLanguageFollower). */
-    public const val PUSH_LANGUAGE_SENT: String = "push_language_sent"
+    /** Префикс ключа языка последней сверки подписки на пуши (PushLanguageFollower), за ним — id пользователя. */
+    public const val PUSH_LANGUAGE_SENT_PREFIX: String = "push_language_sent:"
+
+    /** Язык последней сверки подписки на пуши пользователя [userId] на этом устройстве. */
+    public fun pushLanguageSent(userId: String): String = PUSH_LANGUAGE_SENT_PREFIX + userId
+
+    /** Последний язык, записанный приложением в системный выбор языка приложения (LocaleManager). */
+    public const val MIRRORED_APP_LANGUAGE: String = "app_language_mirrored"
 
     /** Отметка решения по подсказке полива одного растения одного пользователя. */
     public fun wateringSuggestionMark(userId: String, plantId: String): String =
@@ -300,6 +314,10 @@ public abstract class PreferencesAppSettingsCore : AppPreferencesStore {
         writeString(AppSettingsKeys.LANGUAGE, language.wire)
     }
 
+    public override suspend fun clearLanguage() {
+        removeString(AppSettingsKeys.LANGUAGE)
+    }
+
     public override suspend fun getLayoutMode(): LayoutMode? =
         LayoutMode.fromWire(readString(AppSettingsKeys.LAYOUT_MODE))
 
@@ -350,10 +368,24 @@ public abstract class PreferencesAppSettingsCore : AppPreferencesStore {
     public override suspend fun getWateringSuggestionMark(userId: String, plantId: String): String? =
         readString(AppSettingsKeys.wateringSuggestionMark(userId, plantId))
 
-    public override suspend fun getPushLanguageSent(): String? = readString(AppSettingsKeys.PUSH_LANGUAGE_SENT)
+    public override suspend fun getPushLanguageSent(userId: String): String? =
+        readString(AppSettingsKeys.pushLanguageSent(userId))
 
-    public override suspend fun setPushLanguageSent(language: String) {
-        writeString(AppSettingsKeys.PUSH_LANGUAGE_SENT, language)
+    public override suspend fun setPushLanguageSent(userId: String, language: String) {
+        writeString(AppSettingsKeys.pushLanguageSent(userId), language)
+    }
+
+    public override suspend fun pushLanguageSyncedUsers(): Set<String> =
+        dataStore.data.first().asMap().keys.map { it.name }
+            .filter { it.startsWith(AppSettingsKeys.PUSH_LANGUAGE_SENT_PREFIX) }
+            .map { it.removePrefix(AppSettingsKeys.PUSH_LANGUAGE_SENT_PREFIX) }
+            .toSet()
+
+    public override suspend fun getMirroredAppLanguage(): String? = readString(AppSettingsKeys.MIRRORED_APP_LANGUAGE)
+
+    public override suspend fun setMirroredAppLanguage(tag: String?) {
+        if (tag == null) removeString(AppSettingsKeys.MIRRORED_APP_LANGUAGE)
+        else writeString(AppSettingsKeys.MIRRORED_APP_LANGUAGE, tag)
     }
 
     public override suspend fun setWateringSuggestionMark(userId: String, plantId: String, mark: String) {
@@ -426,6 +458,12 @@ public abstract class PreferencesAppSettingsCore : AppPreferencesStore {
     private suspend fun writeString(key: String, value: String) {
         writeMutex.withLock {
             dataStore.edit { prefs -> prefs[stringPreferencesKey(key)] = value }
+        }
+    }
+
+    private suspend fun removeString(key: String) {
+        writeMutex.withLock {
+            dataStore.edit { prefs -> prefs.remove(stringPreferencesKey(key)) }
         }
     }
 

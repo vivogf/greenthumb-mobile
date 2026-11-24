@@ -94,14 +94,31 @@ public interface AppPreferencesStore {
 
     public suspend fun setWateringSuggestionMark(userId: String, plantId: String, mark: String) {}
 
-    /**
-     * Язык, с которым устройство последний раз подписано на пуши (или выключенные пуши сверены), либо null:
-     * сверки ещё не было. Нужен, чтобы подписка версии без сохранённого языка (там всегда "ru") один раз
-     * переехала на действующий язык. Тела по умолчанию — для тестовых двойников.
-     */
-    public suspend fun getPushLanguageSent(): String? = null
+    /** Сброс выбора языка: приложение следует системе. Тело по умолчанию — для тестовых двойников. */
+    public suspend fun clearLanguage() {}
 
-    public suspend fun setPushLanguageSent(language: String) {}
+    /**
+     * Язык, с которым подписка пользователя [userId] на этом устройстве последний раз сверена (или выключенные
+     * пуши сверены), либо null: сверки для него ещё не было. Ключ на пользователя: подписка живёт на сервере
+     * у аккаунта, и сверка одного аккаунта ничего не говорит о подписке другого, вошедшего на том же устройстве.
+     * Тела по умолчанию — для тестовых двойников.
+     */
+    public suspend fun getPushLanguageSent(userId: String): String? = null
+
+    public suspend fun setPushLanguageSent(userId: String, language: String) {}
+
+    /** Пользователи, для которых на устройстве записана сверка языка пушей. */
+    public suspend fun pushLanguageSyncedUsers(): Set<String> = emptySet()
+
+    /**
+     * Последний язык, который приложение записало в системный выбор языка приложения (LocaleManager,
+     * Android 13+), либо null. Пустой системный выбор при записанном зеркале значит, что пользователь выбрал
+     * «по умолчанию системы» в системных настройках. Тела по умолчанию — для тестовых двойников.
+     */
+    public suspend fun getMirroredAppLanguage(): String? = null
+
+    /** null стирает запись. */
+    public suspend fun setMirroredAppLanguage(tag: String?) {}
 
     public val language: Flow<AppLanguage?>
     public val layoutMode: Flow<LayoutMode?>

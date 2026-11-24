@@ -23,22 +23,73 @@ import site.xmpp.greenthumb.core.storage.AppPreferencesStore
  */
 internal expect fun systemAppLanguageOverride(): String?
 
+/**
+ * True, если выбор языка в приложении записывается в системный выбор языка приложения (Android 13+,
+ * AppLocale.remember). Только тогда пустой системный выбор после записи что-то значит.
+ */
+internal expect fun appLanguageMirroredToSystem(): Boolean
+
 /** Сохранённый язык после сверки на старте; [savedBefore] — значение в настройках до сверки. */
 public data class SettledLanguage(val language: AppLanguage?, val savedBefore: AppLanguage?)
+
+/** Решение сверки сохранённого языка с системным выбором языка приложения. */
+public sealed interface LanguageSettle {
+    /** Сохранённый выбор остаётся. */
+    public data object Keep : LanguageSettle
+
+    /** Системный выбор отличается от сохранённого и побеждает. */
+    public data class Adopt(val language: AppLanguage) : LanguageSettle
+
+    /** В системных настройках выбрано «по умолчанию системы»: выбор приложения сбрасывается. */
+    public data object SystemReset : LanguageSettle
+}
+
+/**
+ * Чистое решение сверки. [systemOverride] — системный выбор языка приложения (null — пусто),
+ * [mirroredBefore] — последний язык, записанный приложением в этот системный выбор (null — не записывали).
+ *
+ * Пустой системный выбор сам по себе не значит ничего: Android ниже 13 и версии до зеркала его не заполняли.
+ * Пустой выбор после записи зеркала значит, что пользователь сбросил его в системных настройках.
+ * Системный выбор непоставляемого языка (возможен только через adb) не принимается.
+ */
+public fun languageSettleAction(saved: AppLanguage?, systemOverride: String?, mirroredBefore: String?): LanguageSettle {
+    if (systemOverride.isNullOrBlank()) {
+        return if (mirroredBefore != null && saved != null) LanguageSettle.SystemReset else LanguageSettle.Keep
+    }
+    val system = AppLanguage.fromWire(systemOverride)?.takeIf { it in AppLanguage.shipped } ?: return LanguageSettle.Keep
+    return if (system != saved) LanguageSettle.Adopt(system) else LanguageSettle.Keep
+}
 
 /**
  * Сохранённый язык после сверки с системным выбором языка приложения на старте.
  *
  * Выбор в приложении зеркалируется в LocaleManager (AppLocale.remember, Android 13+), поэтому расхождение на
- * старте значит, что пользователь сменил язык приложения в системных настройках, — и этот выбор побеждает.
- * Он записывается в настройки ДО первого значения потока: прежний выбор не успевает попасть в зеркало и
- * затереть системный. Системный выбор непоставляемого языка (возможен только через adb) не принимается.
+ * старте значит, что пользователь сменил язык приложения в системных настройках, — и этот выбор побеждает;
+ * пустой выбор после зеркала — «по умолчанию системы», и сохранённый выбор стирается
+ * ([languageSettleAction]). Решение записывается в настройки ДО первого значения потока: прежний выбор не
+ * успевает попасть в зеркало и затереть системный.
  */
 public fun settledAppLanguage(settings: AppPreferencesStore, systemOverride: String?): Flow<SettledLanguage> = flow {
     val saved = settings.language.first()
-    val system = AppLanguage.fromWire(systemOverride)?.takeIf { it in AppLanguage.shipped }
-    if (system != null && system != saved) settings.setLanguage(system)
+    when (val action = languageSettleAction(saved, systemOverride, settings.getMirroredAppLanguage())) {
+        is LanguageSettle.Adopt -> settings.setLanguage(action.language)
+        LanguageSettle.SystemReset -> {
+            settings.clearLanguage()
+            settings.setMirroredAppLanguage(null)
+        }
+        LanguageSettle.Keep -> Unit
+    }
     emitAll(settings.language.map { SettledLanguage(it, saved) })
+}
+
+/**
+ * Запомнить, что [settled] записан в системный выбор языка приложения (AppLocale.remember зеркалирует
+ * ненулевой выбор), чтобы следующий старт отличил сброс в системных настройках. Без зеркала — no-op.
+ */
+public suspend fun recordMirroredAppLanguage(settings: AppPreferencesStore, settled: AppLanguage?) {
+    if (!appLanguageMirroredToSystem()) return
+    val tag = settled?.wire
+    if (settings.getMirroredAppLanguage() != tag) settings.setMirroredAppLanguage(tag)
 }
 
 /**
@@ -46,12 +97,18 @@ public fun settledAppLanguage(settings: AppPreferencesStore, systemOverride: Str
  * на новом языке без повторного включения тумблера.
  *
  * Живёт на процесс ([forPush]) и работает в своём scope: смена языка на Android 13+ пересоздаёт Activity
- * (зеркало LocaleManager), и запрос, начатый в композиции, отменился бы вместе с ней. Прежний язык подписки
- * берётся из памяти процесса, иначе из настроек ([AppPreferencesStore.getPushLanguageSent], переживает
- * рестарт), иначе из [primeWith] (сохранённый до сверки язык, а без него "ru" — так подписывали версии до
- * выбора из 16 языков). Отличие от действующего языка переподписывает устройство, если подписка включена;
- * сверенный язык записывается в настройки, неудача (сеть) повторяется на следующем старте. Вызовы
- * выполняются строго по очереди.
+ * (зеркало LocaleManager), и запрос, начатый в композиции, отменился бы вместе с ней.
+ *
+ * Сверка ведётся на пользователя: подписка с её языком хранится на сервере у аккаунта. Прежний язык подписки
+ * пользователя берётся из памяти процесса (если сверялся тот же пользователь), иначе из настроек
+ * ([AppPreferencesStore.getPushLanguageSent], переживает рестарт). Если записи для него нет:
+ * - на устройстве ещё никто не сверялся — это подписка версии до выбора из 16 языков, прежний язык = [primeWith]
+ *   (сохранённый до сверки язык, а без него "ru" — так подписывали те версии);
+ * - сверялся другой пользователь — сохранённый язык описывает его, а не этого: прежний язык неизвестен, и
+ *   включённая подписка переподписывается один раз.
+ * Отличие от действующего языка переподписывает устройство, если подписка включена; сверенный язык
+ * записывается в настройки, неудача (сеть) повторяется на следующем старте. Вызовы выполняются строго по
+ * очереди.
  */
 public class PushLanguageFollower(
     private val push: PushTokens,
@@ -60,22 +117,27 @@ public class PushLanguageFollower(
 ) {
     private val mutex = Mutex()
     // Только сверенный язык: после неудачи следующий вызов в том же процессе (пересоздание Activity) повторяет.
+    private var lastSyncedUser: String? = null
     private var lastSynced: String? = null
 
-    public fun onLanguage(language: String, primeWith: String): Job =
+    public fun onLanguage(userId: String, language: String, primeWith: String): Job =
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             mutex.withLock {
-                val stored = if (lastSynced == null) settings?.getPushLanguageSent() else null
-                val previous = lastSynced ?: stored ?: primeWith
                 try {
+                    val memory = lastSynced.takeIf { lastSyncedUser == userId }
+                    val stored = if (memory == null) settings?.getPushLanguageSent(userId) else null
+                    val otherUserSynced = (lastSyncedUser != null && lastSyncedUser != userId) ||
+                        settings?.pushLanguageSyncedUsers()?.any { it != userId } == true
+                    val previous = memory ?: stored ?: primeWith.takeUnless { otherUserSynced }
                     val synced = when {
                         previous == language -> true
                         push.subscriptionStatus() -> push.resubscribe(language) is PushOutcome.Subscribed
                         else -> true // выключенные пуши не включаются сами; включение подпишет действующим языком
                     }
                     if (synced) {
+                        lastSyncedUser = userId
                         lastSynced = language
-                        if (stored != language) settings?.setPushLanguageSent(language)
+                        if (stored != language) settings?.setPushLanguageSent(userId, language)
                     }
                 } catch (cancellation: CancellationException) {
                     throw cancellation

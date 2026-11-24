@@ -32,6 +32,7 @@ import site.xmpp.greenthumb.core.platform.appNightMode
 import site.xmpp.greenthumb.core.platform.effectiveAppLanguage
 import site.xmpp.greenthumb.core.platform.isSystemDarkTheme
 import site.xmpp.greenthumb.core.platform.lastWindowDark
+import site.xmpp.greenthumb.core.platform.recordMirroredAppLanguage
 import site.xmpp.greenthumb.core.platform.settledAppLanguage
 import site.xmpp.greenthumb.core.platform.systemAppLanguageOverride
 import site.xmpp.greenthumb.core.storage.AppPreferencesStore
@@ -184,14 +185,20 @@ fun App(
     val languagePreference = languageSettle?.language
     // Язык пушей, диагностики и распознавания — действующий язык UI (сохранённый, иначе системный из 16, иначе en).
     val pushLanguage = effectiveAppLanguage(languagePreference).wire
-    val sessionState by session.state.collectAsState()
-    val signedIn = sessionState is SessionState.SignedIn
-    // Смена языка при включённых пушах переподписывает устройство с новым кодом (architecture §9 Q3).
-    LaunchedEffect(languageSettle, signedIn, pushLanguage) {
+    // Запись зеркала: следующий старт отличит «по умолчанию системы» в системных настройках от отсутствия зеркала.
+    LaunchedEffect(languageSettle) {
         val settle = languageSettle ?: return@LaunchedEffect
-        if (!signedIn) return@LaunchedEffect
+        recordMirroredAppLanguage(settings, settle.language)
+    }
+    val sessionState by session.state.collectAsState()
+    val signedInUserId = (sessionState as? SessionState.SignedIn)?.user?.id
+    // Смена языка при включённых пушах переподписывает устройство с новым кодом (architecture §9 Q3); сверка
+    // ведётся на пользователя, поэтому вход другого аккаунта тоже её запускает.
+    LaunchedEffect(languageSettle, signedInUserId, pushLanguage) {
+        val settle = languageSettle ?: return@LaunchedEffect
+        val userId = signedInUserId ?: return@LaunchedEffect
         val before = settle.savedBefore?.wire ?: PushLanguageFollower.LEGACY_PUSH_LANGUAGE
-        PushLanguageFollower.forPush(push, settings).onLanguage(pushLanguage, primeWith = before)
+        PushLanguageFollower.forPush(push, settings).onLanguage(userId, pushLanguage, primeWith = before)
     }
     // Окно после входа (Stage 7 п.2–3): RN-подавление автоперехода из show-key.
     // remember (не rememberSaveable): после смерти процесса RN-эквивалент тоже

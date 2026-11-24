@@ -32,6 +32,10 @@ import site.xmpp.greenthumb.ui.screens.species.IdentifyLogic
 /** Языковая проводка M8: 16 языков, поставляемый список, системный выбор, провод запросов, направление, даты. */
 class I18nPlumbingTest {
 
+    private companion object {
+        const val U = "u1"
+    }
+
     // VAL-I18N-001
 
     @Test
@@ -120,6 +124,47 @@ class I18nPlumbingTest {
         assertEquals(SettledLanguage(null, null), settledAppLanguage(fresh, "de").first())
     }
 
+// «По умолчанию системы» в системных настройках языка приложения после зеркала — сброс выбора.
+
+    @Test
+    fun languageSettleDecisionTable() {
+        val cases = listOf(
+            Triple(AppLanguage.Ru, null, null) to LanguageSettle.Keep, // не зеркалили (Android < 13, до обновления)
+            Triple(AppLanguage.Ru, "ru", "ru") to LanguageSettle.Keep,
+            Triple(AppLanguage.Ru, "ru-RU", "ru") to LanguageSettle.Keep,
+            Triple(AppLanguage.Ru, "en-US", "ru") to LanguageSettle.Adopt(AppLanguage.En),
+            Triple(null, "en", null) to LanguageSettle.Adopt(AppLanguage.En),
+            Triple(AppLanguage.Ru, null, "ru") to LanguageSettle.SystemReset,
+            Triple(AppLanguage.En, null, "ru") to LanguageSettle.SystemReset,
+            Triple(null, null, "ru") to LanguageSettle.Keep, // сбрасывать нечего
+            Triple(AppLanguage.Ru, "de", "ru") to LanguageSettle.Keep, // непоставляемый системный выбор
+        )
+        for ((input, expected) in cases) {
+            val (saved, system, mirrored) = input
+            assertEquals(expected, languageSettleAction(saved, system, mirrored), "$input")
+        }
+    }
+
+    @Test
+    fun emptySystemChoiceAfterAMirrorClearsTheSavedChoice() = runBlocking {
+        val settings = MemorySettings().apply {
+            setLanguage(AppLanguage.Ru)
+            setMirroredAppLanguage("ru")
+        }
+        assertEquals(SettledLanguage(null, AppLanguage.Ru), settledAppLanguage(settings, null).first())
+        assertNull(settings.getLanguage())
+        assertNull(settings.getMirroredAppLanguage())
+        // Следующий холодный старт: выбора нет, приложение следует системе.
+        assertEquals(SettledLanguage(null, null), settledAppLanguage(settings, null).first())
+    }
+
+    @Test
+    fun emptySystemChoiceWithoutAMirrorKeepsTheSavedChoice() = runBlocking {
+        val settings = MemorySettings().apply { setLanguage(AppLanguage.Ru) }
+        assertEquals(SettledLanguage(AppLanguage.Ru, AppLanguage.Ru), settledAppLanguage(settings, null).first())
+        assertEquals(AppLanguage.Ru, settings.getLanguage())
+    }
+
     // Смена языка при включённых пушах переподписывает (architecture §9 Q3).
 
     private class RecordingPush(var enabled: Boolean) : PushTokens() {
@@ -135,14 +180,14 @@ class I18nPlumbingTest {
     fun followerResubscribesOnlyOnARealChangeWithPushOn() = runBlocking {
         val push = RecordingPush(enabled = true)
         val follower = PushLanguageFollower(push, scope = this)
-        follower.onLanguage("ru", primeWith = "ru").join()
-        follower.onLanguage("ru", primeWith = "en").join()
+        follower.onLanguage(U, "ru", primeWith = "ru").join()
+        follower.onLanguage(U, "ru", primeWith = "en").join()
         assertEquals(emptyList(), push.resubscribed, "первый вызов только запоминает язык")
-        follower.onLanguage("de", primeWith = "ru").join()
-        follower.onLanguage("de", primeWith = "ru").join()
+        follower.onLanguage(U, "de", primeWith = "ru").join()
+        follower.onLanguage(U, "de", primeWith = "ru").join()
         assertEquals(listOf("de"), push.resubscribed)
         push.enabled = false
-        follower.onLanguage("fr", primeWith = "ru").join()
+        follower.onLanguage(U, "fr", primeWith = "ru").join()
         assertEquals(listOf("de"), push.resubscribed, "выключенные пуши не включаются сами")
     }
 
@@ -150,7 +195,7 @@ class I18nPlumbingTest {
     fun followerResubscribesWhenTheStartChoiceDiffersFromTheSavedOne() = runBlocking {
         // Системный выбор (en) заменил сохранённый ru до первого кадра: подписка всё ещё на ru.
         val push = RecordingPush(enabled = true)
-        PushLanguageFollower(push, scope = this).onLanguage("en", primeWith = "ru").join()
+        PushLanguageFollower(push, scope = this).onLanguage(U, "en", primeWith = "ru").join()
         assertEquals(listOf("en"), push.resubscribed)
     }
 
@@ -160,13 +205,62 @@ class I18nPlumbingTest {
         val settings = MemorySettings()
         val push = RecordingPush(enabled = true)
         PushLanguageFollower(push, settings, this)
-            .onLanguage("en", primeWith = PushLanguageFollower.LEGACY_PUSH_LANGUAGE).join()
+            .onLanguage(U, "en", primeWith = PushLanguageFollower.LEGACY_PUSH_LANGUAGE).join()
         assertEquals(listOf("en"), push.resubscribed)
-        assertEquals("en", settings.pushLanguageSent)
+        assertEquals("en", settings.pushLanguageSent[U])
         // Холодный старт: новый follower на процесс, сверка уже записана — повторной подписки нет.
         PushLanguageFollower(push, settings, this)
-            .onLanguage("en", primeWith = PushLanguageFollower.LEGACY_PUSH_LANGUAGE).join()
+            .onLanguage(U, "en", primeWith = PushLanguageFollower.LEGACY_PUSH_LANGUAGE).join()
         assertEquals(listOf("en"), push.resubscribed)
+    }
+
+@Test
+    fun secondAccountOnTheSameDeviceMovesItsSubscriptionOnce() = runBlocking {
+        // A (подписка 0.8.2 на "ru") переезжает на en и сверяется; в пикере сохранён en.
+        val settings = MemorySettings().apply { setLanguage(AppLanguage.En) }
+        val push = RecordingPush(enabled = true)
+        val process = PushLanguageFollower(push, settings, this)
+        process.onLanguage("A", "en", primeWith = PushLanguageFollower.LEGACY_PUSH_LANGUAGE).join()
+        assertEquals(listOf("en"), push.resubscribed)
+        // Выход A, вход B в том же процессе с включёнными пушами: подписка B (возможно, строка 0.8.2 "ru")
+        // не описывается сверкой A и сохранённым en — B переподписывается один раз.
+        process.onLanguage("B", "en", primeWith = "en").join()
+        assertEquals(listOf("en", "en"), push.resubscribed)
+        process.onLanguage("B", "en", primeWith = "en").join()
+        assertEquals(listOf("en", "en"), push.resubscribed, "B уже сверен")
+        assertEquals(mapOf("A" to "en", "B" to "en"), settings.pushLanguageSent.toMap())
+        // Холодный старт: сверки обоих в настройках, повторов нет ни для A, ни для B.
+        val restarted = PushLanguageFollower(push, settings, this)
+        restarted.onLanguage("B", "en", primeWith = "en").join()
+        restarted.onLanguage("A", "en", primeWith = "en").join()
+        assertEquals(listOf("en", "en"), push.resubscribed)
+    }
+
+    @Test
+    fun secondAccountAfterAColdStartMovesItsSubscriptionOnce() = runBlocking {
+        // A сверил en в прошлом процессе; новый процесс начинается сразу со входа B.
+        val settings = MemorySettings().apply {
+            setLanguage(AppLanguage.En)
+            setPushLanguageSent("A", "en")
+        }
+        val push = RecordingPush(enabled = true)
+        PushLanguageFollower(push, settings, this).onLanguage("B", "en", primeWith = "en").join()
+        assertEquals(listOf("en"), push.resubscribed)
+        assertEquals("en", settings.pushLanguageSent["B"])
+        PushLanguageFollower(push, settings, this).onLanguage("B", "en", primeWith = "en").join()
+        assertEquals(listOf("en"), push.resubscribed)
+    }
+
+    @Test
+    fun followerWithoutSettingsResetsOnAUserChange() = runBlocking {
+        val push = RecordingPush(enabled = true)
+        val follower = PushLanguageFollower(push, scope = this)
+        follower.onLanguage("A", "ru", primeWith = "ru").join()
+        assertEquals(emptyList(), push.resubscribed)
+        follower.onLanguage("B", "ru", primeWith = "ru").join()
+        assertEquals(listOf("ru"), push.resubscribed, "другой пользователь — сверка A к нему не относится")
+        follower.onLanguage("B", "ru", primeWith = "ru").join()
+        assertEquals(listOf("ru"), push.resubscribed, "B сверен в этом процессе")
     }
 
     @Test
@@ -180,11 +274,11 @@ class I18nPlumbingTest {
                 return PushOutcome.Error("offline")
             }
         }
-        PushLanguageFollower(failing, settings, this).onLanguage("en", primeWith = "ru").join()
-        assertEquals(null, settings.pushLanguageSent, "неудача не записывается")
-        PushLanguageFollower(failing, settings, this).onLanguage("en", primeWith = "ru").join()
+        PushLanguageFollower(failing, settings, this).onLanguage(U, "en", primeWith = "ru").join()
+        assertEquals(null, settings.pushLanguageSent[U], "неудача не записывается")
+        PushLanguageFollower(failing, settings, this).onLanguage(U, "en", primeWith = "ru").join()
         assertEquals(2, failing.calls)
-        assertEquals(null, settings.pushLanguageSent)
+        assertEquals(null, settings.pushLanguageSent[U])
         // Неудача, затем повтор в том же процессе (пересоздание Activity) уже онлайн: запрос уходит.
         var online = false
         val flaky = object : PushTokens() {
@@ -198,17 +292,17 @@ class I18nPlumbingTest {
         }
         val flakySettings = MemorySettings()
         val sameProcess = PushLanguageFollower(flaky, flakySettings, this)
-        sameProcess.onLanguage("en", primeWith = "ru").join()
+        sameProcess.onLanguage(U, "en", primeWith = "ru").join()
         online = true
-        sameProcess.onLanguage("en", primeWith = "ru").join()
+        sameProcess.onLanguage(U, "en", primeWith = "ru").join()
         assertEquals(listOf("en"), flaky.sent)
-        assertEquals("en", flakySettings.pushLanguageSent)
+        assertEquals("en", flakySettings.pushLanguageSent[U])
         // Пуши выключены: сверять нечего, язык записан без запроса.
         val off = RecordingPush(enabled = false)
         val offSettings = MemorySettings()
-        PushLanguageFollower(off, offSettings, this).onLanguage("de", primeWith = "ru").join()
+        PushLanguageFollower(off, offSettings, this).onLanguage(U, "de", primeWith = "ru").join()
         assertEquals(emptyList(), off.resubscribed)
-        assertEquals("de", offSettings.pushLanguageSent)
+        assertEquals("de", offSettings.pushLanguageSent[U])
     }
 
     // VAL-I18N-010: язык запросов — код языка UI для каждого из 16.

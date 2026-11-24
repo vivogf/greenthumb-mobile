@@ -71,6 +71,9 @@ public object AppLocale {
     internal fun remember(locale: Locale?) {
         selected = locale
         applyToApplication()
+        // «Системный» сбрасывает память о зеркале: после сброса в системных настройках тот же язык, выбранный в
+        // приложении снова, обязан попасть в LocaleManager.
+        if (locale == null) mirrored = null
         if (locale != null && locale != mirrored) {
             mirrored = locale
             mirrorToLocaleManager(locale)

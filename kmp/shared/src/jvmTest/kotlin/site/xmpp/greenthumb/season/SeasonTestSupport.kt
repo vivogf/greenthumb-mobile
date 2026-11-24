@@ -49,6 +49,7 @@ internal class MemorySettings : AppPreferencesStore {
 
     override suspend fun getLanguage(): AppLanguage? = languageState.value
     override suspend fun setLanguage(language: AppLanguage) { languageState.value = language }
+    override suspend fun clearLanguage() { languageState.value = null }
     override suspend fun getLayoutMode(): LayoutMode? = layoutState.value
     override suspend fun setLayoutMode(mode: LayoutMode) { layoutState.value = mode }
     override suspend fun getTheme(): ThemePreference? = themeState.value
@@ -58,9 +59,13 @@ internal class MemorySettings : AppPreferencesStore {
     override suspend fun getCachedUser(): UserDto? = cachedUserState.value
     override suspend fun setCachedUser(user: UserDto) { cachedUserState.value = user }
     override suspend fun clearCachedUser() { cachedUserState.value = null }
-    var pushLanguageSent: String? = null
-    override suspend fun getPushLanguageSent(): String? = pushLanguageSent
-    override suspend fun setPushLanguageSent(language: String) { pushLanguageSent = language }
+    val pushLanguageSent = linkedMapOf<String, String>()
+    override suspend fun getPushLanguageSent(userId: String): String? = pushLanguageSent[userId]
+    override suspend fun setPushLanguageSent(userId: String, language: String) { pushLanguageSent[userId] = language }
+    override suspend fun pushLanguageSyncedUsers(): Set<String> = pushLanguageSent.keys.toSet()
+    var mirroredAppLanguage: String? = null
+    override suspend fun getMirroredAppLanguage(): String? = mirroredAppLanguage
+    override suspend fun setMirroredAppLanguage(tag: String?) { mirroredAppLanguage = tag }
 
     override val language: Flow<AppLanguage?> = languageState
     override val layoutMode: Flow<LayoutMode?> = layoutState

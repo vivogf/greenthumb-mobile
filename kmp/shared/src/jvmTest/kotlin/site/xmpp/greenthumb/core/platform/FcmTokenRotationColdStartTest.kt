@@ -73,7 +73,7 @@ class FcmTokenRotationColdStartTest {
         var storedUser: UserDto? = null
         private val languageFlow = MutableStateFlow<AppLanguage?>(AppLanguage.En)
 
-        fun clearLanguage() {
+        override suspend fun clearLanguage() {
             values.remove(AppSettingsKeys.LANGUAGE)
             languageFlow.value = null
         }

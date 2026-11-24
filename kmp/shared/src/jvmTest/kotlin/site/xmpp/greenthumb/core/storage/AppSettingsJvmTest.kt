@@ -84,6 +84,31 @@ class AppSettingsJvmTest {
     }
 
     @Test
+    fun push_language_sync_is_per_user_and_mirror_record_and_language_clear_persist() = runBlocking {
+        val writer = newStorage()
+        assertEquals(emptySet(), writer.pushLanguageSyncedUsers())
+        writer.setPushLanguageSent("90", "en")
+        writer.setPushLanguageSent("91", "ru")
+        writer.setLanguage(AppLanguage.Ru)
+        writer.setMirroredAppLanguage("ru")
+        writer.close()
+        activeStores.remove(writer)
+
+        val reader = newStorage()
+        assertEquals("en", reader.getPushLanguageSent("90"))
+        assertEquals("ru", reader.getPushLanguageSent("91"))
+        assertNull(reader.getPushLanguageSent("92"))
+        assertEquals(setOf("90", "91"), reader.pushLanguageSyncedUsers())
+        assertEquals("ru", reader.getMirroredAppLanguage())
+        reader.clearLanguage()
+        reader.setMirroredAppLanguage(null)
+        assertNull(reader.getLanguage())
+        assertNull(reader.language.first())
+        assertNull(reader.getMirroredAppLanguage())
+        assertEquals("en", reader.getPushLanguageSent("90"), "сброс языка не трогает сверки пушей")
+    }
+
+    @Test
     fun set_then_read_roundtrip_all_fields() = runBlocking {
         val storage = newStorage()
 
