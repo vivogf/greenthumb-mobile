@@ -804,7 +804,7 @@
         "ru": "Сок ядовит и раздражает кожу: обрезайте и пересаживайте в перчатках и держите растение от детей и животных.",
         "en": "The sap is toxic and irritates skin: wear gloves when pruning or repotting and keep it away from kids and pets.",
         "es": "La savia es tóxica e irrita la piel: usa guantes al podar o trasplantar y mantenla lejos de niños y mascotas.",
-        "pt-BR": "A seiva é tóxica e irrita a pele: use luvas ao podar ou replantar e mantenha longe de crianças e animais.",
+        "pt-BR": "A seiva é tóxica e irrita a pele: use luvas ao podar ou replantar e mantenha longe de crianças e animais de estimação.",
         "de": "Der Saft ist giftig und reizt die Haut: Trag beim Schneiden oder Umtopfen Handschuhe und halte sie von Kindern und Haustieren fern."
       }
     },
@@ -2663,8 +2663,7 @@
       "names": {
         "ru": "Традесканция речная",
         "en": "Small-leaf spiderwort",
-        "es": "amor de hombre",
-        "pt-BR": "trapoeraba"
+        "es": "amor de hombre"
       },
       "aliases": {
         "ru": [
@@ -6384,7 +6383,7 @@
         "ru": "Эхмея полосатая",
         "en": "Silver vase plant",
         "es": "Aechmea",
-        "pt-BR": "équimea",
+        "pt-BR": "bromélia-vaso",
         "de": "Lanzenrosette"
       },
       "aliases": {
@@ -6948,9 +6947,6 @@
         ],
         "en": [
           "Common primrose"
-        ],
-        "es": [
-          "primavera"
         ],
         "de": [
           "Stängellose Primel",

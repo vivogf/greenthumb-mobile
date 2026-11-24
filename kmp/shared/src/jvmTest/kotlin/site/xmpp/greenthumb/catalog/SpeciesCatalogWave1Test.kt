@@ -67,6 +67,8 @@ class SpeciesCatalogWave1Test {
             "lengua de suegra" to "dracaena-trifasciata",
             "Schwiegermutterzunge" to "dracaena-trifasciata",
             "Weihnachtsstern" to "euphorbia-pulcherrima",
+            // Имя pt-BR не должно совпадать с алиасом другого вида: иначе первым найдётся чужой вид.
+            "primavera" to "bougainvillea-glabra",
         ).forEach { (query, id) ->
             assertEquals(id, repository.search(query).firstOrNull()?.id, "search '$query'")
         }
