@@ -431,8 +431,8 @@ public fun ProfileScreen(
                         text = stringResource(Res.string.profile_appDescription),
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant,
-                        // Две строки: на 360 dp при шрифте 1.3 в одну строку fr/es/pt/it/ru обрезались.
-                        maxLines = 2,
+                        // Три строки: на 360 dp при шрифте 2.0 ru/es/pt/fr не помещаются и в две.
+                        maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }

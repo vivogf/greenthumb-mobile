@@ -2080,7 +2080,7 @@
       "tip": {
         "ru": "Круглые листья запасают много воды. Поливайте редко, а в горшке с дренажом корни остаются здоровыми.",
         "en": "The round leaves hold a lot of water. Water rarely and use a pot with drainage to keep the roots healthy.",
-        "es": "Las hojas redondas guardan mucha agua. Riega poco y usa una maceta con drenaje para mantener sanas las raíces.",
+        "es": "Las hojas redondas guardan mucha agua. Riega poco y usa una maceta con agujero de drenaje para mantener sanas las raíces.",
         "pt-BR": "As folhas cilíndricas guardam muita água. Regue pouco e use um vaso com furo de drenagem para manter as raízes saudáveis.",
         "de": "Die runden Blätter speichern viel Wasser. Gieß selten und nimm einen Topf mit Abzugsloch, damit die Wurzeln gesund bleiben.",
         "fr": "Les feuilles rondes retiennent beaucoup d’eau. Arrosez rarement et utilisez un pot avec un trou de drainage pour garder des racines saines.",
@@ -3719,7 +3719,7 @@
         "en": "Asparagus fern",
         "es": "esparraguera plumosa",
         "pt-BR": "aspargo-plumoso",
-        "de": "Zierspargel",
+        "de": "Federspargel",
         "fr": "asparagus plumeux",
         "it": "asparagina"
       },
@@ -3736,7 +3736,7 @@
           "helecho de encaje"
         ],
         "de": [
-          "Federspargel"
+          "Zierspargel"
         ]
       },
       "waterIntervalDays": 7,
@@ -3883,7 +3883,7 @@
       "names": {
         "ru": "Хамедорея изящная",
         "en": "Parlor palm",
-        "es": "camedorea",
+        "es": "palmera de salón",
         "pt-BR": "camedórea-elegante",
         "de": "Bergpalme",
         "fr": "palmier de salon",
@@ -3899,7 +3899,7 @@
           "Parlour palm"
         ],
         "es": [
-          "palmera de salón"
+          "camedorea"
         ],
         "pt-BR": [
           "palmeira-de-salão"
@@ -4957,7 +4957,7 @@
       "tip": {
         "ru": "Берите неглубокий горшок с дренажом. Сморщенные шарики просят воды, а мягкие тёмные - признак гнили от перелива.",
         "en": "Use a shallow pot with drainage. Wrinkled beads ask for water, while soft dark ones signal rot from overwatering.",
-        "es": "Usa una maceta poco profunda con drenaje. Las bolitas arrugadas piden agua, y las blandas y oscuras indican podredumbre por exceso de riego.",
+        "es": "Usa una maceta poco profunda con agujero de drenaje. Las bolitas arrugadas piden agua, y las blandas y oscuras indican podredumbre por exceso de riego.",
         "pt-BR": "Use um vaso raso com furo de drenagem. Bolinhas enrugadas pedem água, e bolinhas moles e escuras indicam podridão por excesso de rega.",
         "de": "Nimm einen flachen Topf mit Abzugsloch. Runzlige Perlen wollen Wasser, weiche, dunkle zeigen Fäulnis durch zu viel Gießen.",
         "fr": "Prenez un pot peu profond avec un trou de drainage. Des perles ridées demandent de l’eau ; des perles molles et sombres signalent une pourriture par excès d’arrosage.",
@@ -5712,7 +5712,7 @@
         "pt-BR": "É uma epífita: plante num substrato solto de casca e esfagno. As folhinhas redondas enrugam quando falta água.",
         "de": "Eine Epiphyte: Pflanz sie in eine lockere Mischung aus Rinde und Sphagnum. Die kleinen runden Blätter werden runzlig, wenn ihr Wasser fehlt.",
         "fr": "Épiphyte : plantez-la dans un mélange aéré d’écorce et de sphaigne. Les petites feuilles rondes se rident quand l’eau manque.",
-        "it": "È un’epifita: piantala in un mix sciolto di corteccia e sfagno. Le piccole foglie rotonde si raggrinziscono quando manca l’acqua."
+        "it": "È un’epifita: piantala in una miscela sciolta di corteccia e sfagno. Le piccole foglie rotonde si raggrinziscono quando manca l’acqua."
       }
     },
     {
@@ -5964,7 +5964,7 @@
         "pt-BR": "Gosta de luz difusa e ar úmido. Os caules pendem em zigue-zague, então use um vaso suspenso com substrato à base de casca.",
         "de": "Mag gestreutes Licht und feuchte Luft. Die Triebe hängen im Zickzack, nimm also eine Ampel mit Substrat auf Rindenbasis.",
         "fr": "Il aime la lumière diffuse et l’air humide. Les tiges retombent en zigzag : utilisez un pot suspendu avec un mélange à base d’écorce.",
-        "it": "Ama la luce diffusa e l’aria umida. Gli steli ricadono a zigzag, quindi usa un vaso sospeso con un mix a base di corteccia."
+        "it": "Ama la luce diffusa e l’aria umida. Gli steli ricadono a zigzag, quindi usa un vaso sospeso con una miscela a base di corteccia."
       }
     },
     {
@@ -6858,7 +6858,7 @@
         "pt-BR": "Não tem pseudobulbos, então mantenha o substrato levemente úmido. Sol direto faz mal, por isso dê luz suave.",
         "de": "Sie hat keine Pseudobulben, halte das Substrat also leicht feucht. Direkte Sonne schadet ihr, gib ihr deshalb sanftes Licht.",
         "fr": "Il n’a pas de pseudobulbes : gardez le substrat légèrement humide. Le soleil direct est nocif : offrez-lui une lumière douce.",
-        "it": "Non ha pseudobulbi, quindi tieni il mix leggermente umido. Il sole diretto è dannoso, quindi dalle una luce soffusa."
+        "it": "Non ha pseudobulbi, quindi tieni il substrato leggermente umido. Il sole diretto è dannoso, quindi dalle una luce soffusa."
       }
     },
     {
@@ -7824,7 +7824,7 @@
         "pt-BR": "Pode os caules em um terço na primavera e adube com fórmula rica em potássio, pois as flores se formam nos ramos novos.",
         "de": "Schneide die Triebe im Frühling um ein Drittel zurück und dünge kaliumreich, denn die Blüten bilden sich am neuen Austrieb.",
         "fr": "Taillez les tiges d’un tiers au printemps et fertilisez avec un engrais riche en potassium : les fleurs se forment sur les nouvelles pousses.",
-        "it": "Pota gli steli di un terzo in primavera e concima con un mix ricco di potassio, perché i fiori si formano sui nuovi getti."
+        "it": "Pota gli steli di un terzo in primavera e concima con un fertilizzante ricco di potassio, perché i fiori si formano sui nuovi getti."
       }
     },
     {
@@ -9050,7 +9050,8 @@
         "es": "cola de gato",
         "pt-BR": "rabo-de-gato",
         "de": "Katzenschwanz",
-        "fr": "queue de chat"
+        "fr": "queue de chat",
+        "it": "coda di gatto"
       },
       "aliases": {
         "ru": [

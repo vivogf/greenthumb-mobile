@@ -106,29 +106,83 @@ class SpeciesCatalogWave1Test {
         }
     }
 
+    /**
+     * Показываемое имя (своё или английское запасное) различает виды: в каждом языке волны 1 его не носит
+     * другая запись ни как имя, ни как алиас того же языка.
+     */
     @Test
-    fun no_wave1_name_is_a_bare_genus_shared_by_several_species() {
-        // Род считается и по синонимам: Sansevieria теперь Dracaena, но это имя по-прежнему у двух видов.
-        val genusCount = catalog.species
-            .flatMap { entry ->
-                (listOf(entry.scientificName) + entry.synonyms).map { foldForSearch(it.substringBefore(' ')) }.distinct()
+    fun no_wave1_display_name_is_used_by_two_entries() {
+        val collisions = languages.flatMap { language ->
+            val owners = mutableMapOf<String, MutableSet<String>>()
+            catalog.species.forEach { entry ->
+                (listOf(entry.nameFor(language)) + entry.aliases.forLanguage(language)).forEach { term ->
+                    owners.getOrPut(foldForSearch(term)) { mutableSetOf() } += entry.id
+                }
             }
-            .groupingBy { it }
-            .eachCount()
-        val shared = genusCount.filterValues { it > 1 }.keys
-        // Род, записанный по-местному: такое имя тоже не различает виды одного рода.
-        val localGenus = setOf(
-            "anturio", "aglaoneme", "chefflera", "cheflera", "coleo", "calanchoe", "tilandsia",
-            "estreptocarpo", "cisso", "peperomia", "primevere", "primula", "sauge", "salbei",
-            "sanseviere", "fensterblatt", "drachenbaum",
-        )
+            catalog.species.mapNotNull { entry ->
+                val name = entry.nameFor(language)
+                val others = owners.getValue(foldForSearch(name)) - entry.id
+                if (others.isEmpty()) null else "$language: ${entry.id} «$name» also $others"
+            }
+        }
+        assertEquals(emptyList(), collisions)
+    }
+
+    /**
+     * Имя на языке не может быть родом, общим для нескольких видов каталога, в любом написании:
+     * «camedorea» — это Chamaedorea, «anturio» — Anthurium. Род считается и по синонимам.
+     */
+    @Test
+    fun no_wave1_name_is_a_spelling_of_a_shared_genus() {
+        val shared = sharedGenusSkeletons()
         val bare = languages.flatMap { language ->
             catalog.species.mapNotNull { entry ->
                 val name = entry.names.exactly(language) ?: return@mapNotNull null
-                val key = foldForSearch(name)
-                if (key in shared || key in localGenus) "${entry.id} names.$language = $name" else null
+                if (genusSkeleton(name) in shared) "${entry.id} names.$language = $name" else null
             }
         }
         assertEquals(emptyList(), bare)
+    }
+
+    /** Сопоставление написаний ловит местные формы рода, которые раньше перечислялись вручную. */
+    @Test
+    fun genus_spelling_match_catches_local_spellings() {
+        mapOf(
+            "camedorea" to "Chamaedorea", "camedórea" to "Chamaedorea", "anturio" to "Anthurium",
+            "aglaoneme" to "Aglaonema", "chefflera" to "Schefflera", "cheflera" to "Schefflera", "coleo" to "Coleus",
+            "calanchoe" to "Kalanchoe", "tilandsia" to "Tillandsia", "estreptocarpo" to "Streptocarpus",
+            "cisso" to "Cissus", "peperomia" to "Peperomia", "sansevière" to "Sansevieria", "filodendro" to "Philodendron",
+        ).forEach { (word, genus) -> assertEquals(genusSkeleton(genus), genusSkeleton(word), "«$word» vs $genus") }
+        val shared = sharedGenusSkeletons()
+        listOf("camedorea", "anturio", "calanchoe", "sansevière").forEach { word ->
+            assertTrue(genusSkeleton(word) in shared, "«$word» is not matched to a shared catalog genus")
+        }
+        listOf("palmera de salón", "geranio", "Bergpalme", "misère").forEach { word ->
+            assertTrue(genusSkeleton(word) !in shared, "«$word» is matched by mistake")
+        }
+    }
+
+    private fun sharedGenusSkeletons(): Set<String> =
+        catalog.species
+            .flatMap { entry -> (listOf(entry.scientificName) + entry.synonyms).map { genusSkeleton(it.substringBefore(' ')) }.distinct() }
+            .groupingBy { it }
+            .eachCount()
+            .filterValues { it > 1 }
+            .keys
+
+    /**
+     * Скелет слова для сравнения с родом: латинские сочетания сведены к местным написаниям (ch, k → c; ph → f;
+     * th → t; y → i; ae, oe → e), удвоенные буквы схлопнуты, испанское «es» перед согласной сведено к «s», окончание снято.
+     * Имя из нескольких слов родом не считается.
+     */
+    private fun genusSkeleton(word: String): String {
+        val folded = foldForSearch(word)
+        if (' ' in folded) return folded
+        var s = folded
+            .replace("sch", "c").replace("ch", "c").replace("k", "c").replace("ph", "f").replace("th", "t")
+            .replace("rh", "r").replace("y", "i").replace("ae", "e").replace("oe", "e")
+        s = s.replace(Regex("""(.)\1+"""), "$1")
+        s = s.replace(Regex("""^es(?=[^aeiou])"""), "s")
+        return s.replace(Regex("""(ium|um|us|ia|io|on|a|o|e|i)$"""), "")
     }
 }

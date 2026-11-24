@@ -1186,37 +1186,39 @@ class ProfileScreenTest {
     }
 
     /**
-     * The header subtitle under the user name never ends in «…»: on a 360×640 dp phone at font scale 1.3
-     * the longest translations wrap to a second line instead of being cut.
+     * The header subtitle under the user name never ends in «…»: on a 360×640 dp phone at font scales 1.3 and 2.0
+     * the longest translations wrap instead of being cut, in every shipped wave 1 language plus en and ru.
      */
     @Test
     fun profileHeaderSubtitle_smallPhoneLargeFont_neverEllipsized() {
-        val graph = newHarness()
-        graph.settings.presetEnglishSignedOut()
-        runSkikoComposeUiTest(size = Size(SMALL_PHONE_WIDTH, SMALL_PHONE_HEIGHT), density = Density(1f, LARGE_FONT)) {
-            setContent { App(graph.session, graph.connectivity, graph.opener, graph.settings, graph.push) }
-            openProfileTabBySemantics()
+        val failures = mutableListOf<String>()
+        for (fontScale in listOf(LARGE_FONT, HUGE_FONT)) {
+            val graph = newHarness()
+            graph.settings.presetEnglishSignedOut()
+            runSkikoComposeUiTest(size = Size(SMALL_PHONE_WIDTH, SMALL_PHONE_HEIGHT), density = Density(1f, fontScale)) {
+                setContent { App(graph.session, graph.connectivity, graph.opener, graph.settings, graph.push) }
+                openProfileTabBySemantics()
 
-            val failures = mutableListOf<String>()
-            for (language in listOf(AppLanguage.Fr, AppLanguage.Es, AppLanguage.PtBr, AppLanguage.It, AppLanguage.De, AppLanguage.Ru, AppLanguage.En)) {
-                runBlocking { graph.settings.setLanguage(language) }
-                waitUntil(timeoutMillis = TIMEOUT) { appDescriptionNodes().size == 1 }
-                waitForIdle()
-                val node = appDescriptionNodes().single()
-                val text = node.config[SemanticsProperties.Text].joinToString("") { it.text }
-                val results = mutableListOf<TextLayoutResult>()
-                node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
-                val layout = results.single()
-                // Skiko does not report isLineEllipsized: a cut shows as lines over maxLines and a visible end short of the text.
-                val shown = layout.getLineEnd(layout.lineCount - 1, visibleEnd = true)
-                if (layout.multiParagraph.didExceedMaxLines || shown < text.length || layout.lineCount > 2) {
-                    failures += "${language.wire}: «$text» shows $shown of ${text.length} chars in ${layout.lineCount} line(s)"
+                for (language in listOf(AppLanguage.En, AppLanguage.Ru, AppLanguage.Es, AppLanguage.PtBr, AppLanguage.De, AppLanguage.Fr, AppLanguage.It)) {
+                    runBlocking { graph.settings.setLanguage(language) }
+                    waitUntil(timeoutMillis = TIMEOUT) { appDescriptionNodes().size == 1 }
+                    waitForIdle()
+                    val node = appDescriptionNodes().single()
+                    val text = node.config[SemanticsProperties.Text].joinToString("") { it.text }
+                    val results = mutableListOf<TextLayoutResult>()
+                    node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+                    val layout = results.single()
+                    // Skiko does not report isLineEllipsized: a cut shows as lines over maxLines and a visible end short of the text.
+                    val shown = layout.getLineEnd(layout.lineCount - 1, visibleEnd = true)
+                    if (layout.multiParagraph.didExceedMaxLines || shown < text.length) {
+                        failures += "font $fontScale ${language.wire}: «$text» shows $shown of ${text.length} chars in ${layout.lineCount} line(s)"
+                    }
                 }
-            }
-            assertTrue(failures.isEmpty(), failures.joinToString("\n"))
 
-            runOnIdle { graph.close() }
+                runOnIdle { graph.close() }
+            }
         }
+        assertTrue(failures.isEmpty(), failures.joinToString("\n"))
     }
 
     /** The subtitle node: the only text starting with «GreenThumb» other than the «GreenThumb v…» version line. */
@@ -1501,6 +1503,7 @@ class ProfileScreenTest {
         const val SMALL_PHONE_WIDTH: Float = 360f
         const val SMALL_PHONE_HEIGHT: Float = 640f
         const val LARGE_FONT: Float = 1.3f
+        const val HUGE_FONT: Float = 2.0f
         const val STATUS_BAR: Float = 24f
         const val NAVIGATION_BAR: Float = 48f
 
