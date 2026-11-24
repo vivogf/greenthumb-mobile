@@ -300,7 +300,7 @@
     <string name="profile_seasonAuto">Auto</string>
     <string name="profile_seasonNorth">Nord</string>
     <string name="profile_seasonSouth">Sud</string>
-    <string name="profile_seasonOff">Off</string>
+    <string name="profile_seasonOff">No</string>
     <string name="profile_seasonAutoNorth">Auto: emisfero nord — da novembre a febbraio annaffia 1,5× meno spesso</string>
     <string name="profile_seasonAutoSouth">Auto: emisfero sud — da maggio ad agosto annaffia 1,5× meno spesso</string>
     <string name="profile_seasonAutoTropical">Auto: tropici — nessuna correzione stagionale</string>

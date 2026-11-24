@@ -300,7 +300,7 @@
     <string name="profile_seasonAuto">Auto</string>
     <string name="profile_seasonNorth">Nord</string>
     <string name="profile_seasonSouth">Sud</string>
-    <string name="profile_seasonOff">Off</string>
+    <string name="profile_seasonOff">Non</string>
     <string name="profile_seasonAutoNorth">Auto : hémisphère nord — arrosage 1,5× moins fréquent de novembre à février</string>
     <string name="profile_seasonAutoSouth">Auto : hémisphère sud — arrosage 1,5× moins fréquent de mai à août</string>
     <string name="profile_seasonAutoTropical">Auto : tropiques — pas d’ajustement saisonnier</string>
