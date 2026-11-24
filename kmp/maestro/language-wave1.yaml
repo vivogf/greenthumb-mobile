@@ -1,0 +1,136 @@
+# VAL-I18N-002 / VAL-I18N-033 / VAL-I18N-025: wave 1 language picker, live switch and key screens.
+# Signed-in staging account with plants (push-enable.yaml first). Switches from the current
+# language (FROM_*) to the target (TO_*) through Profile → Language without a restart, then
+# captures Profile, the dashboard in list/card/grid mode, plant detail, Add Plant and Progress.
+# Example (English → German):
+#   maestro test --udid emulator-5554 --test-output-dir <dir> \
+#     -e FROM_PROFILE=Profile -e FROM_LANGUAGE=Language -e "FROM_CHOOSE=Choose Language" \
+#     -e TO_NATIVE=Deutsch -e TO_PROFILE=Profil -e TO_LANGUAGE=Sprache -e TO_PLANTS=Pflanzen \
+#     -e "TO_MY_PLANTS=Meine Pflanzen" -e "TO_ADD=Neue Pflanze hinzufügen" \
+#     -e "TO_WATER_TAB=Gießen \\(\\d+\\)" -e TO_ALL=Alle -e "TO_MORE=Weitere Optionen" \
+#     -e TO_CARD=Kartenansicht -e TO_GRID=Rasteransicht -e TO_LIST=Listenansicht \
+#     -e "TO_PROGRESS=Fortschritt und Erfolge" -e PLANT=Monstera kmp/maestro/language-wave1.yaml
+appId: com.greenthumbplantcare.debug
+name: GreenThumb wave 1 language switch
+---
+- launchApp:
+    stopApp: false
+- runFlow:
+    when:
+      visible: "OK"
+    commands:
+      - tapOn: "OK"
+- tapOn: ${FROM_PROFILE}
+# Profile keeps its scroll position between visits, so the row can be above or below.
+- runFlow:
+    when:
+      notVisible: ${FROM_LANGUAGE}
+    commands:
+      - scrollUntilVisible:
+          element:
+            text: ${FROM_LANGUAGE}
+          direction: UP
+          centerElement: true
+          optional: true
+- runFlow:
+    when:
+      notVisible: ${FROM_LANGUAGE}
+    commands:
+      - scrollUntilVisible:
+          element:
+            text: ${FROM_LANGUAGE}
+          direction: DOWN
+          centerElement: true
+- tapOn: ${FROM_LANGUAGE}
+- extendedWaitUntil:
+    visible: ${FROM_CHOOSE}
+    timeout: 10000
+- assertVisible: "English"
+- assertVisible: "Русский"
+- assertVisible: "Español"
+- assertVisible: "Português \\(Brasil\\)"
+- assertVisible: "Deutsch"
+- assertVisible: "Français"
+- assertVisible: "Italiano"
+- takeScreenshot: picker-before
+- tapOn: ${TO_NATIVE}
+- extendedWaitUntil:
+    visible: ${TO_LANGUAGE}
+    timeout: 10000
+- assertVisible: ${TO_NATIVE}
+- assertVisible: ${TO_PROFILE}
+- takeScreenshot: profile-language-row
+- tapOn: ${TO_LANGUAGE}
+- assertVisible:
+    checked: true
+    containsDescendants:
+      - text: ${TO_NATIVE}
+- takeScreenshot: picker-after
+- back
+- scroll
+- takeScreenshot: profile-lower
+- scroll
+- takeScreenshot: profile-bottom
+# The Progress row exists only when the build wires the Progress screen.
+- runFlow:
+    when:
+      visible: ${TO_PROGRESS}
+    commands:
+      - tapOn: ${TO_PROGRESS}
+      - waitForAnimationToEnd:
+          timeout: 5000
+      - takeScreenshot: progress
+      - back
+- tapOn: ${TO_PLANTS}
+- extendedWaitUntil:
+    visible: ${TO_MY_PLANTS}
+    timeout: 20000
+- runFlow:
+    when:
+      visible: ${TO_LIST}
+    commands:
+      - tapOn: ${TO_LIST}
+- takeScreenshot: dashboard-list
+# The water filter shows the bulk buttons (water all / postpone all).
+- tapOn: ${TO_WATER_TAB}
+- takeScreenshot: dashboard-water-filter
+- tapOn: ${TO_ALL}
+- tapOn: ${TO_CARD}
+- takeScreenshot: dashboard-card
+- tapOn: ${TO_GRID}
+- takeScreenshot: dashboard-grid
+- tapOn: ${TO_LIST}
+- tapOn: ${PLANT}
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: detail-top
+- scroll
+- takeScreenshot: detail-middle
+- scroll
+- takeScreenshot: detail-bottom
+- back
+- extendedWaitUntil:
+    visible: ${TO_MY_PLANTS}
+    timeout: 20000
+- tapOn: ${TO_ADD}
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: add-collapsed
+- scrollUntilVisible:
+    element:
+      text: ${TO_MORE}
+    direction: DOWN
+    centerElement: true
+- tapOn: ${TO_MORE}
+- takeScreenshot: add-more
+- scroll
+- takeScreenshot: add-more-bottom
+- back
+- runFlow:
+    when:
+      notVisible: ${TO_MY_PLANTS}
+    commands:
+      - back
+- extendedWaitUntil:
+    visible: ${TO_MY_PLANTS}
+    timeout: 20000
