@@ -53,7 +53,7 @@ class SpeciesCatalogWave1Test {
             assertEquals(null, adansonii.names.exactly(language), "monstera-adansonii names.$language")
             assertEquals("Swiss cheese vine", adansonii.nameFor(language))
         }
-        assertEquals("Fensterblatt", repository.byId("monstera-deliciosa")!!.nameFor("de"))
+        assertEquals("Köstliches Fensterblatt", repository.byId("monstera-deliciosa")!!.nameFor("de"))
         // Во французском у адансони есть своё имя, поэтому запасной путь проверяется на другом виде.
         val erubescens = repository.byId("philodendron-erubescens")!!
         listOf("fr", "it").forEach { language ->
@@ -108,12 +108,19 @@ class SpeciesCatalogWave1Test {
 
     @Test
     fun no_wave1_name_is_a_bare_genus_shared_by_several_species() {
-        val genusCount = catalog.species.groupingBy { foldForSearch(it.scientificName.substringBefore(' ')) }.eachCount()
+        // Род считается и по синонимам: Sansevieria теперь Dracaena, но это имя по-прежнему у двух видов.
+        val genusCount = catalog.species
+            .flatMap { entry ->
+                (listOf(entry.scientificName) + entry.synonyms).map { foldForSearch(it.substringBefore(' ')) }.distinct()
+            }
+            .groupingBy { it }
+            .eachCount()
         val shared = genusCount.filterValues { it > 1 }.keys
         // Род, записанный по-местному: такое имя тоже не различает виды одного рода.
         val localGenus = setOf(
             "anturio", "aglaoneme", "chefflera", "cheflera", "coleo", "calanchoe", "tilandsia",
             "estreptocarpo", "cisso", "peperomia", "primevere", "primula", "sauge", "salbei",
+            "sanseviere", "fensterblatt", "drachenbaum",
         )
         val bare = languages.flatMap { language ->
             catalog.species.mapNotNull { entry ->

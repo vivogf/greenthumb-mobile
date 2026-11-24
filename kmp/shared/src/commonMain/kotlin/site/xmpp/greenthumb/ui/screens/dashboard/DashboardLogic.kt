@@ -38,7 +38,7 @@ public fun filterAndSortPlants(
     var result = plants
     // Тот же ключ поиска, что у каталога видов (регистр, диакритика, ß/ı, кана, арабские формы).
     val query = foldForSearch(searchQuery)
-    val raw = searchQuery.trim().lowercase()
+    val raw = sameApostrophe(searchQuery.trim().lowercase())
     if (query.isNotEmpty()) {
         result = result.filter { plant ->
             searchKeys(plant.name).any { it.contains(query) } ||
@@ -47,7 +47,8 @@ public fun filterAndSortPlants(
     } else if (raw.isNotEmpty()) {
         // Свёртка выбрасывает эмодзи и знаки препинания; такой запрос ищется как раньше, без свёртки.
         result = result.filter { plant ->
-            plant.name.lowercase().contains(raw) || plant.location.lowercase().contains(raw)
+            sameApostrophe(plant.name.lowercase()).contains(raw) ||
+                sameApostrophe(plant.location.lowercase()).contains(raw)
         }
     }
     when (filter) {
@@ -65,6 +66,10 @@ public fun filterAndSortPlants(
         daysUntilWatering(plant.lastWateredDate, plant.waterFrequencyDays, today, season, plant.snoozedUntil)
     }
 }
+
+/** Все виды апострофа (’ ‘ ʼ) как ': запрос без букв, набранный любым апострофом, находит одно и то же. */
+private fun sameApostrophe(text: String): String =
+    text.replace('\u2019', '\'').replace('\u2018', '\'').replace('\u02BC', '\'')
 
 /**
  * Порядок рендера списка/сетки во время снапа массового полива (M10-фикс F1

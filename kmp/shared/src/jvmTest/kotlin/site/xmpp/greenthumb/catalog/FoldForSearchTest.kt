@@ -165,5 +165,7 @@ class FoldForSearchTest {
         listOf("queue d’âne", "queue d'âne", "queue dane").forEach { assertEquals(listOf("fr"), find(it), it) }
         listOf("coda d’asino", "coda d'asino", "coda dasino").forEach { assertEquals(listOf("it"), find(it), it) }
         listOf("burro's", "burro’s", "burros tail").forEach { assertEquals(listOf("en"), find(it), it) }
+        // Запрос из одного апострофа идёт мимо свёртки, но любой вид апострофа находит одни и те же растения.
+        listOf("'", "’", "‘", "ʼ").forEach { assertEquals(listOf("fr", "it", "en"), find(it), "apostrophe-only $it") }
     }
 }

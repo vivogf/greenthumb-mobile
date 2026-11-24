@@ -18,7 +18,7 @@
         "en": "Swiss cheese plant",
         "es": "costilla de Adán",
         "pt-BR": "costela-de-adão",
-        "de": "Fensterblatt",
+        "de": "Köstliches Fensterblatt",
         "fr": "faux philodendron",
         "it": "costola di Adamo"
       },
@@ -39,7 +39,7 @@
         ],
         "de": [
           "Monstera",
-          "Köstliches Fensterblatt"
+          "Fensterblatt"
         ],
         "fr": [
           "monstera",
@@ -480,8 +480,7 @@
       "synonyms": [],
       "names": {
         "ru": "Сциндапсус расписной",
-        "en": "Satin pothos",
-        "fr": "scindapsus"
+        "en": "Satin pothos"
       },
       "aliases": {
         "ru": [
@@ -495,6 +494,7 @@
           "scindapsus"
         ],
         "fr": [
+          "scindapsus",
           "pothos argenté"
         ]
       },
@@ -1884,7 +1884,7 @@
         "en": "Dragon tree",
         "es": "dracena marginata",
         "pt-BR": "dracena-marginata",
-        "de": "Drachenbaum",
+        "de": "Gerandeter Drachenbaum",
         "fr": "dragonnier de Madagascar",
         "it": "dracena marginata"
       },
@@ -1901,7 +1901,7 @@
           "drago de Madagascar"
         ],
         "de": [
-          "Gerandeter Drachenbaum"
+          "Drachenbaum"
         ]
       },
       "waterIntervalDays": 12,
@@ -1930,8 +1930,8 @@
         "es": "lengua de suegra",
         "pt-BR": "espada-de-são-jorge",
         "de": "Bogenhanf",
-        "fr": "sansevière",
-        "it": "sansevieria"
+        "fr": "langue de belle-mère",
+        "it": "lingua di suocera"
       },
       "aliases": {
         "ru": [
@@ -1955,10 +1955,10 @@
           "Schwiegermutterzunge"
         ],
         "fr": [
-          "langue de belle-mère"
+          "sansevière"
         ],
         "it": [
-          "lingua di suocera"
+          "sansevieria"
         ]
       },
       "waterIntervalDays": 18,
@@ -6857,8 +6857,8 @@
         "es": "No tiene pseudobulbos, así que mantén el sustrato ligeramente húmedo. El sol directo la daña, así que dale luz suave.",
         "pt-BR": "Não tem pseudobulbos, então mantenha o substrato levemente úmido. Sol direto faz mal, por isso dê luz suave.",
         "de": "Sie hat keine Pseudobulben, halte das Substrat also leicht feucht. Direkte Sonne schadet ihr, gib ihr deshalb sanftes Licht.",
-        "fr": "Il n’a pas de pseudobulbes : gardez le terreau légèrement humide. Le soleil direct est nocif : offrez-lui une lumière douce.",
-        "it": "Non ha pseudobulbi, quindi tieni il terriccio leggermente umido. Il sole diretto è dannoso, quindi dalle una luce soffusa."
+        "fr": "Il n’a pas de pseudobulbes : gardez le substrat légèrement humide. Le soleil direct est nocif : offrez-lui une lumière douce.",
+        "it": "Non ha pseudobulbi, quindi tieni il mix leggermente umido. Il sole diretto è dannoso, quindi dalle una luce soffusa."
       }
     },
     {
@@ -7451,7 +7451,7 @@
         "pt-BR": "Deixe o topo do substrato secar entre as regas; o estreptocarpo aguenta um período seco muito melhor que substrato encharcado.",
         "de": "Lass die obere Substratschicht zwischen dem Gießen abtrocknen; eine Drehfrucht verträgt Trockenheit viel besser als nasse Erde.",
         "fr": "Laissez le haut du terreau sécher entre les arrosages : le streptocarpus supporte bien mieux la sécheresse qu’un terreau détrempé.",
-        "it": "Lascia asciugare la superficie del mix tra le annaffiature; lo streptocarpus tollera la siccità molto meglio del terriccio inzuppato."
+        "it": "Lascia asciugare la superficie del terriccio tra le annaffiature; lo streptocarpus tollera la siccità molto meglio del terriccio inzuppato."
       }
     },
     {

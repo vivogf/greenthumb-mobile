@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -894,6 +895,11 @@ class DashboardScreenTest {
             openDashboard(firstVisible = names.first())
             runBlocking { graph.settings.setLanguage(language) }
             waitForIdle()
+            // Смена языка пересоздаёт дерево под key(locale): сетка может вернуться не в том же кадре.
+            waitUntil(timeoutMillis = TIMEOUT) {
+                onAllNodesWithTag("dashboard_grid_name_word${names.lastIndex}", useUnmergedTree = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
             for ((index, name) in names.withIndex()) {
                 val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
                 onNodeWithTag("dashboard_grid_name_word$index", useUnmergedTree = true)
