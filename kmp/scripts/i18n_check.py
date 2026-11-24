@@ -894,18 +894,23 @@ def check_languages(problems):
 
 
 def check_catalog(problems, shipped):
-    """Каталог видов: подсказка обязательна для каждого поставляемого языка, имена — необязательны (фолбэк en → латынь)."""
+    """Каталог видов: подсказка обязательна для en, ru и каждого языка, начатого хотя бы в одной записи
+    (тот же набор, что requiredTipLanguages в SpeciesCatalogValidator.kt); имена — необязательны (фолбэк en → латынь).
+    Поставляемый язык без перевода каталога показывает английскую подсказку; каталог переводится отдельно от UI."""
     if not CATALOG_FILE.is_file():
         problems.append(f"нет {CATALOG_FILE}")
         return
     species = json.loads(CATALOG_FILE.read_text(encoding="utf-8")).get("species", [])
+    tip_languages = ["en", "ru"] + sorted(
+        {code for entry in species for code in (entry.get("tip") or {}) if code in LANGUAGES} - {"en", "ru"}
+    )
     for entry in species:
         sid = entry.get("id", "?")
         tip = entry.get("tip") or {}
         names = entry.get("names") or {}
         if not str(names.get("en") or "").strip():
             problems.append(f"en: каталог {sid} — нет names.en (фолбэк имени)")
-        for lang in shipped:
+        for lang in tip_languages:
             if not str(tip.get(lang) or "").strip():
                 problems.append(f"{lang}: каталог {sid} — нет tip.{lang}")
         for key in ("names", "tip", "aliases"):

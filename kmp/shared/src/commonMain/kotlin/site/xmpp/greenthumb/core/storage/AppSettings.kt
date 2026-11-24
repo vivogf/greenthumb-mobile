@@ -224,7 +224,7 @@ public enum class AppLanguage(public val wire: String, public val nativeName: St
          * `androidApp/src/main/res/xml/locales_config.xml` обязан перечислять ровно эти коды
          * (I18nPlumbingTest.localesConfigListsExactlyTheShippedLanguages и kmp/scripts/i18n_check.py). Непереведённый язык не предлагается.
          */
-        public val shipped: List<AppLanguage> = listOf(En, Ru)
+        public val shipped: List<AppLanguage> = listOf(En, Ru, Es, PtBr, De, Fr, It)
 
         /**
          * Терпимый разбор: регистр и `_` не важны, регион и скрипт отбрасываются (`ru-RU` → ru, `en_US` → en),

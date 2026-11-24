@@ -1,0 +1,90 @@
+package site.xmpp.greenthumb.ui
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import java.io.File
+import java.util.Locale
+import javax.xml.parsers.DocumentBuilderFactory
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import org.jetbrains.compose.resources.ExperimentalResourceApi
+import org.jetbrains.compose.resources.pluralStringResource
+import org.w3c.dom.Element
+import site.xmpp.greenthumb.core.platform.AppEnvironment
+import site.xmpp.greenthumb.core.storage.AppLanguage
+import site.xmpp.greenthumb.ui.res.Res
+import site.xmpp.greenthumb.ui.res.allPluralStringResources
+
+/**
+ * VAL-I18N-023: каждый плюрал при 0, 1, 2, 5, 21 во всех поставляемых языках рендерится формой CLDR.
+ *
+ * Ожидаемая форма считается здесь своими правилами CLDR (не рантаймом CMP), текст берётся из
+ * strings.xml папки языка: fr и pt — 0 и 1 → one; es, de, it, en — только 1 → one; ru — one/few/many.
+ */
+@OptIn(ExperimentalTestApi::class, ExperimentalResourceApi::class)
+class PluralFormsTest {
+
+    private val counts = listOf(0, 1, 2, 5, 21)
+    private var originalLocale: Locale? = null
+
+    @AfterTest
+    fun restoreLocale() {
+        originalLocale?.let { Locale.setDefault(it) }
+    }
+
+    private fun cldrCategory(language: AppLanguage, n: Int): String = when (language) {
+        AppLanguage.Fr, AppLanguage.PtBr -> if (n == 0 || n == 1) "one" else "other"
+        AppLanguage.Ru -> when {
+            n % 10 == 1 && n % 100 != 11 -> "one"
+            n % 10 in 2..4 && n % 100 !in 12..14 -> "few"
+            else -> "many"
+        }
+        else -> if (n == 1) "one" else "other"
+    }
+
+    private fun pluralItems(language: AppLanguage): Map<String, Map<String, String>> {
+        val folder = language.resourceFolders.firstOrNull()?.let { "values-$it" } ?: "values"
+        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(File("src/commonMain/composeResources/$folder/strings.xml"))
+        val plurals = doc.getElementsByTagName("plurals")
+        return (0 until plurals.length).map { plurals.item(it) as Element }.associate { plural ->
+            val items = plural.getElementsByTagName("item")
+            plural.getAttribute("name") to (0 until items.length).map { items.item(it) as Element }
+                .associate { it.getAttribute("quantity") to it.textContent }
+        }
+    }
+
+    @Test
+    fun every_plural_uses_the_cldr_form_in_every_shipped_language() {
+        if (originalLocale == null) originalLocale = Locale.getDefault()
+        val resources = Res.allPluralStringResources
+        assertEquals(pluralItems(AppLanguage.En).keys, resources.keys, "plural resources in values/strings.xml")
+        assertEquals(
+            listOf(AppLanguage.En, AppLanguage.Ru, AppLanguage.Es, AppLanguage.PtBr, AppLanguage.De, AppLanguage.Fr, AppLanguage.It),
+            AppLanguage.shipped,
+        )
+        AppLanguage.shipped.forEach { language ->
+            val items = pluralItems(language)
+            val rendered = mutableMapOf<Pair<String, Int>, String>()
+            runDesktopComposeUiTest {
+                setContent {
+                    AppEnvironment(customAppLocale = language.wire) {
+                        resources.forEach { (name, resource) ->
+                            counts.forEach { n -> rendered[name to n] = pluralStringResource(resource, n, n) }
+                        }
+                    }
+                }
+                waitForIdle()
+            }
+            resources.keys.forEach { name ->
+                counts.forEach { n ->
+                    val category = cldrCategory(language, n)
+                    val template = items.getValue(name).getValue(category)
+                    val expected = String.format(Locale.ROOT, template, n)
+                    assertEquals(expected, rendered[name to n], "${language.wire} $name n=$n ($category)")
+                }
+            }
+        }
+    }
+}

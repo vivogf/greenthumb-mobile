@@ -120,8 +120,8 @@ class I18nPlumbingTest {
         }
         val fresh = MemorySettings()
         assertEquals(SettledLanguage(null, null), settledAppLanguage(fresh, null).first())
-        // Непоставляемый язык (de до волны 1) не записывается.
-        assertEquals(SettledLanguage(null, null), settledAppLanguage(fresh, "de").first())
+        // Непоставляемый язык (tr до волны 2) не записывается.
+        assertEquals(SettledLanguage(null, null), settledAppLanguage(fresh, "tr").first())
     }
 
     // «По умолчанию системы» в системных настройках языка приложения после зеркала — сброс выбора.
@@ -137,7 +137,8 @@ class I18nPlumbingTest {
             Triple(AppLanguage.Ru, null, "ru") to LanguageSettle.SystemReset,
             Triple(AppLanguage.En, null, "ru") to LanguageSettle.SystemReset,
             Triple(null, null, "ru") to LanguageSettle.Keep, // сбрасывать нечего
-            Triple(AppLanguage.Ru, "de", "ru") to LanguageSettle.Keep, // непоставляемый системный выбор
+            Triple(AppLanguage.Ru, "tr", "ru") to LanguageSettle.Keep, // непоставляемый системный выбор
+            Triple(AppLanguage.Ru, "de", "ru") to LanguageSettle.Adopt(AppLanguage.De), // волна 1 поставляется
         )
         for ((input, expected) in cases) {
             val (saved, system, mirrored) = input
@@ -407,7 +408,8 @@ class I18nPlumbingTest {
 
     @Test
     fun unshippedLanguagesFallBackToEnglishPlaceLabels() {
-        assertEquals(PlacePresets.en, PlacePresets.labelsFor("de"))
+        assertEquals(PlacePresets.en, PlacePresets.labelsFor("tr"))
+        assertEquals(PlacePresets.byLanguage.getValue(AppLanguage.De), PlacePresets.labelsFor("de-AT"))
         assertEquals(PlacePresets.ru, PlacePresets.labelsFor("ru-RU"))
         assertNotEquals(PlacePresets.en, PlacePresets.labelsFor("ru"))
     }

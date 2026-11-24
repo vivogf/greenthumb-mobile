@@ -117,8 +117,17 @@ class ProfileLanguageDisplayTest {
     )
 
     @Test
-    fun germanSystemLocaleShowsEnglish() = checkDefaultLanguage(
+    fun germanSystemLocaleShowsGerman() = checkDefaultLanguage(
         Locale.GERMAN,
+        rowLabel = "Sprache",
+        expectedValue = "Deutsch",
+        otherValue = "English",
+        pickerTitle = "Sprache wählen",
+    )
+
+    @Test
+    fun unshippedSystemLocaleShowsEnglish() = checkDefaultLanguage(
+        Locale.forLanguageTag("tr"),
         rowLabel = "Language",
         expectedValue = "English",
         otherValue = "Русский",

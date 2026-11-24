@@ -19,7 +19,15 @@ public object PlacePresets {
     public val en: List<String> = listOf("Living room", "Kitchen", "Bedroom", "Balcony", "Bathroom", "Office")
 
     /** Labels per language; a language without its own labels uses English. Translation waves add entries. */
-    public val byLanguage: Map<AppLanguage, List<String>> = mapOf(AppLanguage.En to en, AppLanguage.Ru to ru)
+    public val byLanguage: Map<AppLanguage, List<String>> = mapOf(
+        AppLanguage.En to en,
+        AppLanguage.Ru to ru,
+        AppLanguage.Es to listOf("Salón", "Cocina", "Dormitorio", "Balcón", "Baño", "Oficina"),
+        AppLanguage.PtBr to listOf("Sala", "Cozinha", "Quarto", "Varanda", "Banheiro", "Escritório"),
+        AppLanguage.De to listOf("Wohnzimmer", "Küche", "Schlafzimmer", "Balkon", "Bad", "Büro"),
+        AppLanguage.Fr to listOf("Salon", "Cuisine", "Chambre", "Balcon", "Salle de bain", "Bureau"),
+        AppLanguage.It to listOf("Soggiorno", "Cucina", "Camera", "Balcone", "Bagno", "Ufficio"),
+    )
 
     internal fun labelsFor(language: String): List<String> =
         byLanguage[AppLanguage.fromWire(language) ?: AppLanguage.En] ?: en

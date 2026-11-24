@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">GreenThumb : arrosage</string>
+    <string name="widget_description">Plantes à arroser aujourd’hui</string>
+    <string name="widget_title">Arroser aujourd’hui</string>
+    <string name="widget_all_watered">Toutes les plantes sont arrosées</string>
+    <string name="widget_no_plants">Ajoutez votre première plante</string>
+    <string name="widget_signed_out">Ouvrez l’application</string>
+    <string name="widget_due_today">Aujourd’hui</string>
+    <string name="widget_overdue">Retard : %1$d j</string>
+    <string name="widget_more">+%1$d autres</string>
+    <string name="widget_water">Arrosé</string>
+    <string name="widget_water_description">Marquer l’arrosage : %1$s</string>
+</resources>

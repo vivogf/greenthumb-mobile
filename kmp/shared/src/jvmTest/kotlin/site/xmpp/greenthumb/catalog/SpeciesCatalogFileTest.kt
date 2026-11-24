@@ -197,6 +197,9 @@ class SpeciesCatalogFileTest {
         assertEquals(emptyList(), validateSpeciesCatalog(doc(validEntry.withNested("names", "pt-BR", JsonPrimitive("Costela-de-adão")))))
         assertRejected("missing names.en", doc(validEntry.withNested("names", "en", null)))
         assertRejected("missing tip.ru (shipped)", doc(validEntry.withNested("tip", "ru", null)))
+        // Язык без подсказок каталога допустим (фолбэк на en); начатый перевод подсказок обязан быть полным.
+        assertEquals(emptyList(), validateSpeciesCatalog(doc(validEntry.withNested("tip", "de", null))))
+        assertRejected("tip.de in one entry only", doc(validEntry.withNested("tip", "de", JsonPrimitive("Tipp")), validEntry.with("id", JsonPrimitive("other")).with("scientificName", JsonPrimitive("Otherus otherus"))))
         assertRejected("unknown language key", doc(validEntry.withNested("names", "xx", JsonPrimitive("X"))))
         assertRejected("pt instead of pt-BR", doc(validEntry.withNested("tip", "pt", JsonPrimitive("Dica"))))
         assertRejected("names.de number", doc(validEntry.withNested("names", "de", JsonPrimitive(3))))

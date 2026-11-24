@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">GreenThumb: rega</string>
+    <string name="widget_description">Plantas que precisam de rega hoje</string>
+    <string name="widget_title">Regar hoje</string>
+    <string name="widget_all_watered">Todas as plantas estão regadas</string>
+    <string name="widget_no_plants">Adicione sua primeira planta</string>
+    <string name="widget_signed_out">Abra o app</string>
+    <string name="widget_due_today">Hoje</string>
+    <string name="widget_overdue">%1$d d de atraso</string>
+    <string name="widget_more">+%1$d mais</string>
+    <string name="widget_water">Reguei</string>
+    <string name="widget_water_description">Marcar rega: %1$s</string>
+</resources>
