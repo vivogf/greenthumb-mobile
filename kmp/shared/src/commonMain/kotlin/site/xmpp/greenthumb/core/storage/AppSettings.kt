@@ -15,6 +15,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import site.xmpp.greenthumb.core.network.UserDto
 
+// Вместо BCP-47 тега: выбор уже системный, но LocaleManager ещё не подтвердил сброс.
+private const val PENDING_SYSTEM_LANGUAGE_RESET = "@pending-system-reset"
+
 /**
  * Кроссплатформенное хранилище настроек поверх androidx.datastore-preferences
  * 1.2.1 — architecture.md §6, VAL-STOR-002.
@@ -316,6 +319,29 @@ public abstract class PreferencesAppSettingsCore : AppPreferencesStore {
 
     public override suspend fun clearLanguage() {
         removeString(AppSettingsKeys.LANGUAGE)
+    }
+
+    public override suspend fun requestSystemAppLanguageReset() {
+        writeString(AppSettingsKeys.LANGUAGE, PENDING_SYSTEM_LANGUAGE_RESET)
+    }
+
+    public override suspend fun isSystemAppLanguageResetPending(): Boolean =
+        readString(AppSettingsKeys.LANGUAGE) == PENDING_SYSTEM_LANGUAGE_RESET
+
+    public override suspend fun finishSystemAppLanguageReset() {
+        val languageKey = stringPreferencesKey(AppSettingsKeys.LANGUAGE)
+        val mirrorKey = stringPreferencesKey(AppSettingsKeys.MIRRORED_APP_LANGUAGE)
+        dataStore.edit { prefs ->
+            when (prefs[languageKey]) {
+                PENDING_SYSTEM_LANGUAGE_RESET -> {
+                    prefs.remove(languageKey)
+                    prefs.remove(mirrorKey)
+                }
+                null -> prefs.remove(mirrorKey)
+                // Новый явный выбор уже заменил запрос сброса.
+                else -> Unit
+            }
+        }
     }
 
     public override suspend fun getLayoutMode(): LayoutMode? =

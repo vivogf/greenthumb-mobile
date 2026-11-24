@@ -1018,7 +1018,7 @@ public fun ProfileScreen(
                         onClick = {
                             showLanguagePicker = false
                             Haptics.light()
-                            scope.launch { settings.clearLanguage() }
+                            scope.launch { settings.requestSystemAppLanguageReset() }
                         },
                     )
                 }

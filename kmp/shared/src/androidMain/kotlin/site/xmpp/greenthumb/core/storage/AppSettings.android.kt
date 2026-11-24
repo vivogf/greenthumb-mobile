@@ -39,6 +39,12 @@ public actual class AppSettings actual constructor(
 
     actual override suspend fun clearLanguage() = delegate.clearLanguage()
 
+    override suspend fun requestSystemAppLanguageReset() = delegate.requestSystemAppLanguageReset()
+
+    override suspend fun isSystemAppLanguageResetPending(): Boolean = delegate.isSystemAppLanguageResetPending()
+
+    override suspend fun finishSystemAppLanguageReset() = delegate.finishSystemAppLanguageReset()
+
     actual override suspend fun getLayoutMode(): LayoutMode? = delegate.getLayoutMode()
 
     actual override suspend fun setLayoutMode(mode: LayoutMode) = delegate.setLayoutMode(mode)

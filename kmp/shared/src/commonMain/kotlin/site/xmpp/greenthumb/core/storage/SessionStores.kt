@@ -97,6 +97,14 @@ public interface AppPreferencesStore {
     /** Сброс выбора языка: приложение следует системе. Тело по умолчанию — для тестовых двойников. */
     public suspend fun clearLanguage() {}
 
+    /** Сохранить выбор «как в системе» до завершения сброса LocaleManager. */
+    public suspend fun requestSystemAppLanguageReset() { clearLanguage() }
+
+    public suspend fun isSystemAppLanguageResetPending(): Boolean = false
+
+    /** После успешного сброса убрать отметку сброса и запись зеркала. */
+    public suspend fun finishSystemAppLanguageReset() { setMirroredAppLanguage(null) }
+
     /**
      * Язык, с которым подписка пользователя [userId] на этом устройстве последний раз сверена (или выключенные
      * пуши сверены), либо null: сверки для него ещё не было. Ключ на пользователя: подписка живёт на сервере

@@ -72,13 +72,16 @@ public fun languageSettleAction(saved: AppLanguage?, systemOverride: String?, mi
  */
 public fun settledAppLanguage(settings: AppPreferencesStore, systemOverride: String?): Flow<SettledLanguage> = flow {
     val saved = settings.language.first()
-    when (val action = languageSettleAction(saved, systemOverride, settings.getMirroredAppLanguage())) {
-        is LanguageSettle.Adopt -> settings.setLanguage(action.language)
-        LanguageSettle.SystemReset -> {
-            settings.clearLanguage()
-            settings.setMirroredAppLanguage(null)
+    // Если процесс прервался при сбросе из приложения, старое зеркало не считается выбором пользователя.
+    if (!settings.isSystemAppLanguageResetPending()) {
+        when (val action = languageSettleAction(saved, systemOverride, settings.getMirroredAppLanguage())) {
+            is LanguageSettle.Adopt -> settings.setLanguage(action.language)
+            LanguageSettle.SystemReset -> {
+                settings.clearLanguage()
+                settings.setMirroredAppLanguage(null)
+            }
+            LanguageSettle.Keep -> Unit
         }
-        LanguageSettle.Keep -> Unit
     }
     emitAll(settings.language.map { SettledLanguage(it, saved) })
 }
@@ -94,7 +97,10 @@ internal suspend fun rememberAppLanguageMirror(
 ) {
     if (!mirror(tag)) return
     // LocaleManager может пересоздать Activity: запись должна пережить отмену её композиции.
-    withContext(NonCancellable) { settings.setMirroredAppLanguage(tag) }
+    withContext(NonCancellable) {
+        if (tag == null) settings.finishSystemAppLanguageReset()
+        else settings.setMirroredAppLanguage(tag)
+    }
 }
 
 /**

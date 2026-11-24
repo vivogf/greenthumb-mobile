@@ -3,6 +3,9 @@ package site.xmpp.greenthumb.core.storage
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import site.xmpp.greenthumb.core.network.UserDto
+import site.xmpp.greenthumb.core.platform.SettledLanguage
+import site.xmpp.greenthumb.core.platform.rememberAppLanguageMirror
+import site.xmpp.greenthumb.core.platform.settledAppLanguage
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.deleteRecursively
@@ -106,6 +109,38 @@ class AppSettingsJvmTest {
         assertNull(reader.language.first())
         assertNull(reader.getMirroredAppLanguage())
         assertEquals("en", reader.getPushLanguageSent("90"), "сброс языка не трогает сверки пушей")
+    }
+
+    @Test
+    fun interrupted_system_reset_does_not_readopt_the_old_android_override() = runBlocking {
+        val writer = newStorage()
+        writer.setLanguage(AppLanguage.Ru)
+        writer.setMirroredAppLanguage("ru")
+        writer.requestSystemAppLanguageReset()
+        rememberAppLanguageMirror(writer, null) { false }
+        writer.close()
+        activeStores.remove(writer)
+
+        val reader = newStorage()
+        assertTrue(reader.isSystemAppLanguageResetPending())
+        assertEquals("ru", reader.getMirroredAppLanguage())
+        assertEquals(SettledLanguage(null, null), settledAppLanguage(reader, "ru").first())
+        rememberAppLanguageMirror(reader, null) { true }
+        assertFalse(reader.isSystemAppLanguageResetPending())
+        assertNull(reader.getMirroredAppLanguage())
+        assertEquals(SettledLanguage(null, null), settledAppLanguage(reader, null).first())
+    }
+
+    @Test
+    fun explicit_language_supersedes_a_pending_reset() = runBlocking {
+        val storage = newStorage()
+        storage.requestSystemAppLanguageReset()
+        storage.setLanguage(AppLanguage.En)
+        rememberAppLanguageMirror(storage, "en") { true }
+        storage.finishSystemAppLanguageReset()
+        assertFalse(storage.isSystemAppLanguageResetPending())
+        assertEquals(AppLanguage.En, storage.getLanguage())
+        assertEquals("en", storage.getMirroredAppLanguage())
     }
 
     @Test
