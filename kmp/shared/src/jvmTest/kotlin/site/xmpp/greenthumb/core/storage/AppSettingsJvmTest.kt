@@ -1,8 +1,12 @@
 package site.xmpp.greenthumb.core.storage
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import site.xmpp.greenthumb.core.network.UserDto
+import site.xmpp.greenthumb.core.platform.AppLanguageMirror
 import site.xmpp.greenthumb.core.platform.SettledLanguage
 import site.xmpp.greenthumb.core.platform.rememberAppLanguageMirror
 import site.xmpp.greenthumb.core.platform.settledAppLanguage
@@ -154,6 +158,65 @@ class AppSettingsJvmTest {
         storage.requestAppLanguageMirror(null, "ru")
         assertEquals(SettledLanguage(AppLanguage.En, null), settledAppLanguage(storage, "en").first())
         assertNull(storage.getAppLanguageMirrorBaseline())
+    }
+
+    @Test
+    fun reselecting_system_retries_a_rejected_setter_without_a_new_language_emission() = runBlocking {
+        val storage = newStorage()
+        storage.setLanguage(AppLanguage.Ru)
+        storage.setMirroredAppLanguage("ru")
+        var os: String? = "ru"
+        var calls = 0
+        val mirror = AppLanguageMirror({ os }) { tag ->
+            if (++calls == 1) false else {
+                os = tag
+                true
+            }
+        }
+        mirror.choose(storage, null)
+        assertEquals("ru", os)
+        assertEquals("ru", storage.getMirroredAppLanguage())
+        mirror.choose(storage, null)
+        assertEquals(2, calls)
+        assertNull(os)
+        assertNull(storage.getMirroredAppLanguage())
+        assertNull(storage.getAppLanguageMirrorBaseline())
+    }
+
+    @Test
+    fun overlapping_choices_write_android_before_the_next_choice_captures_its_baseline() = runBlocking {
+        val storage = newStorage()
+        storage.setLanguage(AppLanguage.Ru)
+        storage.setMirroredAppLanguage("ru")
+        val firstSaved = CompletableDeferred<Unit>()
+        val completeFirst = CompletableDeferred<Unit>()
+        val delayedStore = object : AppPreferencesStore by storage {
+            override suspend fun requestAppLanguageMirror(language: AppLanguage?, systemOverride: String?) {
+                storage.requestAppLanguageMirror(language, systemOverride)
+                if (language == null) {
+                    firstSaved.complete(Unit)
+                    completeFirst.await()
+                }
+            }
+        }
+        var os: String? = "ru"
+        val mirror = AppLanguageMirror({ os }) { tag ->
+            if (tag == "en") false else {
+                os = tag
+                true
+            }
+        }
+        val reset = launch { mirror.choose(delayedStore, null) }
+        firstSaved.await()
+        val english = launch(start = CoroutineStart.UNDISPATCHED) { mirror.choose(delayedStore, AppLanguage.En) }
+        val whileResetInFlight = storage.getLanguage()
+        completeFirst.complete(Unit)
+        reset.join()
+        english.join()
+        assertNull(whileResetInFlight)
+        assertNull(os)
+        assertEquals("", storage.getAppLanguageMirrorBaseline())
+        assertEquals(SettledLanguage(AppLanguage.En, AppLanguage.En), settledAppLanguage(storage, os).first())
     }
 
     @Test

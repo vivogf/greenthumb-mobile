@@ -185,7 +185,8 @@ fun App(
     val languageSettle by remember(settings) { settledAppLanguage(settings, startupLanguageOverride) }
         .collectAsState(initial = null)
     val languagePreference = languageSettle?.language
-    LaunchedEffect(settings, languageSettle) {
+    // Пикер сам применяет выбор; этот эффект сверяет только первый результат после чтения настроек.
+    LaunchedEffect(settings, languageSettle != null) {
         val settle = languageSettle ?: return@LaunchedEffect
         syncSystemAppLanguage(settings, settle.language?.wire)
     }

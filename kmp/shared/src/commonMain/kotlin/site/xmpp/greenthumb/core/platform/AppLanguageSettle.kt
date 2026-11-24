@@ -27,6 +27,8 @@ internal expect fun systemAppLanguageOverride(): String?
 
 internal expect val canChooseSystemAppLanguage: Boolean
 
+internal expect suspend fun chooseAppLanguage(settings: AppPreferencesStore, language: AppLanguage?)
+
 /** Отразить уже сверенный выбор в системных настройках приложения (Android 13+). */
 internal expect suspend fun syncSystemAppLanguage(settings: AppPreferencesStore, tag: String?)
 
@@ -102,6 +104,28 @@ internal suspend fun rememberAppLanguageMirror(
     if (!mirror(tag)) return
     // LocaleManager может пересоздать Activity: запись должна пережить отмену её композиции.
     withContext(NonCancellable) { settings.finishAppLanguageMirror(tag) }
+}
+
+/** Пикер и стартовая сверка не могут записывать LocaleManager одновременно. */
+internal class AppLanguageMirror(
+    private val readOverride: () -> String?,
+    private val writeOverride: (String?) -> Boolean,
+) {
+    private val mutex = Mutex()
+
+    suspend fun choose(settings: AppPreferencesStore, language: AppLanguage?) = withContext(NonCancellable) {
+        mutex.withLock {
+            settings.requestAppLanguageMirror(language, readOverride())
+            // Повторный выбор тоже пробует запись, даже если Flow языка не изменился.
+            rememberAppLanguageMirror(settings, language?.wire, writeOverride)
+        }
+    }
+
+    suspend fun sync(settings: AppPreferencesStore, tag: String?) {
+        mutex.withLock {
+            if (settings.getLanguage()?.wire == tag) rememberAppLanguageMirror(settings, tag, writeOverride)
+        }
+    }
 }
 
 /**

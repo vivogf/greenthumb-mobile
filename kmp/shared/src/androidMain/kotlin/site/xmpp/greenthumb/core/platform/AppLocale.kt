@@ -6,6 +6,7 @@ import android.content.res.Resources
 import android.os.Build
 import android.os.LocaleList
 import android.util.Log
+import site.xmpp.greenthumb.core.storage.AppLanguage
 import site.xmpp.greenthumb.core.storage.AppPreferencesStore
 import java.util.Locale
 
@@ -63,6 +64,7 @@ import java.util.Locale
 public object AppLocale {
     @Volatile
     private var selected: LocaleList? = null
+    private val mirror = AppLanguageMirror({ systemAppLocale()?.toLanguageTag() }, ::writeSystemAppLocale)
 
     /** Зафиксировать локаль для последующих доставок конфигурации, не меняя системную настройку. */
     internal fun select(locale: Locale?) {
@@ -72,18 +74,20 @@ public object AppLocale {
     }
 
     /** Записать сверенный язык; null снимает переопределение и очищает запись о зеркале. */
-    internal suspend fun remember(tag: String?, settings: AppPreferencesStore) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        val manager = appContextOrNull()?.getSystemService(LocaleManager::class.java) ?: return
-        rememberAppLanguageMirror(settings, tag) { wanted ->
-            try {
-                // Android не пересоздаёт Activity, если список уже совпадает.
-                manager.applicationLocales = LocaleList.forLanguageTags(wanted.orEmpty())
-                true
-            } catch (error: RuntimeException) {
-                Log.w("AppLocale", "Не удалось обновить язык в LocaleManager", error)
-                false
-            }
+    internal suspend fun remember(tag: String?, settings: AppPreferencesStore) = mirror.sync(settings, tag)
+
+    internal suspend fun choose(settings: AppPreferencesStore, language: AppLanguage?) = mirror.choose(settings, language)
+
+    private fun writeSystemAppLocale(tag: String?): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+        val manager = appContextOrNull()?.getSystemService(LocaleManager::class.java) ?: return false
+        return try {
+            // Android не пересоздаёт Activity, если список уже совпадает.
+            manager.applicationLocales = LocaleList.forLanguageTags(tag.orEmpty())
+            true
+        } catch (error: RuntimeException) {
+            Log.w("AppLocale", "Не удалось обновить язык в LocaleManager", error)
+            false
         }
     }
 
