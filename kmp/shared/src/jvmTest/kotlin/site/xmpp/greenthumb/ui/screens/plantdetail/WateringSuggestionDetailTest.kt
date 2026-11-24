@@ -229,6 +229,36 @@ class WateringSuggestionDetailTest {
         }
     }
 
+    /**
+     * Второе нажатие по той же карточке после того, как первое сохранение уже закончилось, но кадр
+     * ещё не перерисовал экран: запрос идёт в deleteScope на Dispatchers.Default, его finally снимает
+     * suggestionBusy без кадра, и устаревшая лямбда «Изменить» могла отправить второй PATCH.
+     */
+    @Test
+    fun second_tap_on_the_stale_card_after_the_save_finished_sends_no_second_patch() {
+        val server = Server()
+        val store = newStore()
+        open(server).use { box ->
+            runSkikoComposeUiTest {
+                show(box, "p1", "en", store)
+                waitFor { exists(hasTestTag(SuggestionTags.CHANGE)) }
+                tap(SuggestionTags.CHANGE)
+                // Без кадров: ждём реальное время, пока сохранение не дойдёт до конца на своём потоке.
+                val deadline = System.currentTimeMillis() + TIMEOUT
+                while (server.patches.isEmpty()) {
+                    check(System.currentTimeMillis() < deadline) { "first PATCH not sent" }
+                    Thread.sleep(20)
+                }
+                Thread.sleep(500)
+                runCatching { tap(SuggestionTags.CHANGE) }
+                Thread.sleep(500)
+                waitFor { !exists(hasTestTag(SuggestionTags.CARD)) }
+                settle()
+                assertEquals(1, server.patches.size)
+            }
+        }
+    }
+
     @Test
     fun russian_card_text() {
         val server = Server()

@@ -616,8 +616,11 @@ public fun PlantDetailScreen(
             // Отметка ставится до запроса: оптимистичная запись новой частоты иначе на время запроса
             // показала бы подсказку от новой базы. Запрос идёт в deleteScope, чтобы уход с экрана не
             // отменил его между записью частоты и записью отметки.
+            // Отметка совпадает с этой подсказкой — решение по ней уже принято. suggestionBusy этого не
+            // покрывает: finally в deleteScope снимает его без кадра, и второе нажатие по ещё не
+            // перерисованной карточке отправило бы второй PATCH.
             fun acceptSuggestion(made: WateringSuggestion) {
-                if (suggestionBusy) return
+                if (suggestionBusy || suggestionMark == made.newestEvent) return
                 suggestionBusy = true
                 val previous = suggestionMark
                 suggestionMark = made.newestEvent
