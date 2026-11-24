@@ -58,3 +58,21 @@ Each cell gives the verb, the noun or the label form that the app uses. The «jo
 | `profile_dataExport`, `data_exportTitle`, `profile_dataImport`, `data_importTitle` | export, import |
 
 `plantDetails_postponeTitle` («Is the soil still moist?») carries the soil word of the «soil moist» row (es tierra, pt-BR solo, de Erde, fr terre, it terriccio).
+
+## Catalog tip terms (wave 1)
+
+Species catalog tips (`composeResources/files/species_catalog.json`, `tip.<lang>`) use these words. Common names appear only where the language has an established name; otherwise the app shows the English name, then the Latin one.
+
+| Term | en | es | pt-BR | de |
+|---|---|---|---|---|
+| potting mix | mix / soil | sustrato | substrato | Substrat / Erde |
+| pot | pot | maceta | vaso | Topf |
+| drainage hole | drainage hole | agujero de drenaje | furo de drenagem | Abzugsloch |
+| bright indirect light (as `species_lightBrightIndirect`) | bright indirect light | luz brillante indirecta | luz indireta forte | helles, indirektes Licht |
+| direct sun | direct sun | sol directo | sol direto | direkte Sonne |
+| humidity | humidity | humedad ambiental | umidade do ar | Luftfeuchtigkeit |
+| cactus mix | cactus mix | sustrato para cactus | substrato para cactos | Kakteenerde |
+| moss pole | moss pole | tutor de musgo | tutor de musgo | Moosstab |
+| toxic to pets | toxic to pets | tóxica para mascotas | tóxica para animais de estimação | giftig für Haustiere |
+| soft water | soft water | agua blanda | água mole | weiches Wasser |
+| temperature | 15 C | 15 °C | 15 °C | 15 °C |

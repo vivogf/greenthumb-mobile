@@ -1,0 +1,79 @@
+# Wave 1 catalog search on the device (translate-wave1-catalog-a): the app is signed in and its
+# language is set before the run (cmd locale set-app-locales … --locales <tag>, then force-stop).
+# Searches a translated common name, a translated alias and a species without a local name
+# (falls back to the English name), then picks the translated one, saves the plant and shows
+# the translated care tip on plant detail.
+# Example (German):
+#   maestro test --udid emulator-5554 --test-output-dir <dir> \
+#     -e "ADD=Neue Pflanze hinzufügen" -e "MORE=Weitere Optionen" \
+#     -e "PICK=oder wähle eine Art aus der Liste" -e "CHOOSE=Art wählen" \
+#     -e "HINT=Name oder wissenschaftlicher Name" -e QUERY_NAME=Fensterblatt \
+#     -e QUERY_ALIAS=Schwiegermutterzunge -e SAVE=Hinzufügen -e LOCAL_NAME=Fensterblatt \
+#     -e TIP=Pflegetipp -e LANG=de kmp/maestro/species-search-wave1.yaml
+appId: com.greenthumbplantcare.debug
+name: GreenThumb species catalog — wave 1 search
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: ${ADD}
+    timeout: 30000
+- tapOn: ${ADD}
+# The species link («or pick a species from the list») sits under «More options» in Add Plant.
+- runFlow:
+    when:
+      notVisible: ${PICK}
+    commands:
+      - tapOn: ${MORE}
+      - scrollUntilVisible:
+          element:
+            text: ${PICK}
+          direction: DOWN
+          centerElement: true
+- tapOn: ${PICK}
+- extendedWaitUntil:
+    visible: ${CHOOSE}
+    timeout: 5000
+- tapOn: ${HINT}
+# 1. Translated common name → Monstera deliciosa
+- inputText: ${QUERY_NAME}
+- extendedWaitUntil:
+    visible: "Monstera deliciosa"
+    timeout: 3000
+- takeScreenshot: ${LANG}-q1-name
+# 2. Translated alias → Dracaena trifasciata
+- eraseText: 40
+- inputText: ${QUERY_ALIAS}
+- extendedWaitUntil:
+    visible: "Dracaena trifasciata"
+    timeout: 3000
+- takeScreenshot: ${LANG}-q2-alias
+# 3. No local name: the English name is shown
+- eraseText: 40
+- inputText: "adansonii"
+- extendedWaitUntil:
+    visible: "Monstera adansonii"
+    timeout: 3000
+- assertVisible: "Swiss cheese vine"
+- takeScreenshot: ${LANG}-q3-fallback
+# 4. Pick the translated entry: name and tip in the UI language
+- eraseText: 40
+- inputText: ${QUERY_NAME}
+- tapOn: "Monstera deliciosa"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: ${LANG}-picked
+# 5. Save (the name is filled from the species) and read the translated care tip on plant detail.
+#    This adds one plant to the signed-in staging account.
+- tapOn: ${SAVE}
+- extendedWaitUntil:
+    visible: ${LOCAL_NAME}
+    timeout: 20000
+- tapOn: ${LOCAL_NAME}
+- scrollUntilVisible:
+    element:
+      text: ${TIP}
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: ${LANG}-detail-tip
+- back
