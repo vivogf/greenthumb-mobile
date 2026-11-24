@@ -20,6 +20,7 @@ import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
+import site.xmpp.greenthumb.core.platform.AppLocale
 import site.xmpp.greenthumb.core.storage.AppLanguage
 import site.xmpp.greenthumb.data.buildWidgetUiNow
 import site.xmpp.greenthumb.data.widgetLanguage
@@ -70,9 +71,12 @@ internal fun plantIntent(context: Context, plantId: String): Intent =
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
-/** Texts in the in-app language, or the device language when none is saved. */
+/**
+ * Texts in the in-app language, or the system language when none is saved: the per-app language from the
+ * system settings (Android 13+) first, then the device language.
+ */
 internal fun widgetTexts(context: Context, saved: AppLanguage?): WidgetTexts {
-    val device = Resources.getSystem().configuration.locales[0].language
+    val device = (AppLocale.systemAppLocale() ?: Resources.getSystem().configuration.locales[0]).toLanguageTag()
     val language = widgetLanguage(saved, device)
     val configuration = Configuration(context.resources.configuration).apply {
         setLocale(Locale.forLanguageTag(language.wire))

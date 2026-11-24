@@ -1,5 +1,6 @@
 package site.xmpp.greenthumb.ui.screens.diagnosis
 
+import site.xmpp.greenthumb.core.storage.AppLanguage
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockEngineConfig
 import io.ktor.client.engine.mock.MockRequestHandler
@@ -83,11 +84,17 @@ class DiagnosisLogicTest {
     }
 
     @Test
-    fun wire_language_is_ru_for_russian_and_en_otherwise() {
-        assertEquals("ru", DiagnosisLogic.wireLanguage("ru"))
+    fun wire_language_is_the_bcp47_code_of_the_ui_language() {
+        // VAL-I18N-010: код любого из 16 языков уходит как есть, регион/скрипт нормализуются, чужой — en.
+        AppLanguage.entries.forEach { assertEquals(it.wire, DiagnosisLogic.wireLanguage(it.wire)) }
         assertEquals("ru", DiagnosisLogic.wireLanguage("ru-RU"))
         assertEquals("en", DiagnosisLogic.wireLanguage("en-US"))
-        assertEquals("en", DiagnosisLogic.wireLanguage("de"))
+        assertEquals("de", DiagnosisLogic.wireLanguage("de"))
+        assertEquals("pt-BR", DiagnosisLogic.wireLanguage("pt_BR"))
+        assertEquals("zh-Hans", DiagnosisLogic.wireLanguage("zh-CN"))
+        assertEquals("id", DiagnosisLogic.wireLanguage("in"))
+        assertEquals("en", DiagnosisLogic.wireLanguage("sv"))
+        assertEquals("en", DiagnosisLogic.wireLanguage(""))
     }
 
     @Test

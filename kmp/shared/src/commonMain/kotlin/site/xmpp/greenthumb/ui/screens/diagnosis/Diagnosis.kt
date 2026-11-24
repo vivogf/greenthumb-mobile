@@ -9,6 +9,7 @@ import site.xmpp.greenthumb.core.network.ApiError
 import site.xmpp.greenthumb.core.network.DiagnosisResponse
 import site.xmpp.greenthumb.core.network.GreenThumbApi
 import site.xmpp.greenthumb.core.network.PHOTO_CAPTION_MAX_LENGTH
+import site.xmpp.greenthumb.core.storage.AppLanguage
 import site.xmpp.greenthumb.ui.screens.smartcam.StandaloneDiagnoser
 
 /** Likelihood of a cause, shown only as a word (architecture §8.7: no numbers). */
@@ -92,9 +93,9 @@ public object DiagnosisLogic {
 
     private const val PHOTO_QUALITY: Double = 0.8
 
-    /** Wire language of the request: `ru` for a Russian UI, otherwise `en`. */
+    /** Wire language of the request: the BCP-47 code of the UI language (one of 16), otherwise `en`. */
     public fun wireLanguage(locale: String): String =
-        if (locale.lowercase().startsWith("ru")) "ru" else "en"
+        AppLanguage.fromWire(locale)?.wire ?: AppLanguage.En.wire
 
     /** At most [MAX_NOTE_LENGTH] UTF-16 units, never ending in half of a surrogate pair. */
     public fun clampNote(note: String): String {

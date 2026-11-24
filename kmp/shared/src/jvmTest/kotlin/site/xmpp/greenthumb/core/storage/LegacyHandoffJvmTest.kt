@@ -160,7 +160,8 @@ class LegacyHandoffJvmTest {
     fun valid_document_without_optional_settings_parses_with_nulls() {
         // Мусор в настройках / их отсутствие → null: ключ всё равно
         // переносится, applyLegacyHandoffValues(null) ничего не перезапишет.
-        val json = """{"v":1,"recovery_key":"key-42","language":"fr","theme":"system"}"""
+        // "sv" — не один из 16 языков AppLanguage (fr с M8 — валидный код).
+        val json = """{"v":1,"recovery_key":"key-42","language":"sv","theme":"system"}"""
 
         assertEquals(
             HandoffPayload(recoveryKey = "key-42"),

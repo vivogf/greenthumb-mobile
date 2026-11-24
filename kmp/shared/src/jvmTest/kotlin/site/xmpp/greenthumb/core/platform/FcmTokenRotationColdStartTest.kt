@@ -73,6 +73,11 @@ class FcmTokenRotationColdStartTest {
         var storedUser: UserDto? = null
         private val languageFlow = MutableStateFlow<AppLanguage?>(AppLanguage.En)
 
+        fun clearLanguage() {
+            values.remove(AppSettingsKeys.LANGUAGE)
+            languageFlow.value = null
+        }
+
         override suspend fun getLanguage(): AppLanguage? =
             values[AppSettingsKeys.LANGUAGE]?.let { AppLanguage.fromWire(it) }
 
@@ -254,7 +259,7 @@ class FcmTokenRotationColdStartTest {
         assertNull(manager.state.value, "холодный процесс: стартовая последовательность ещё не крутилась")
 
         val outcome = rotateFcmTokenAfterColdStart(
-            manager, settings, FcmTokenRotation(subs), "cold-token-2", "android",
+            manager, settings, FcmTokenRotation(subs), "cold-token-2", "android", "ru",
         )
 
         // startup сам восстановил сессию ключом (его собственный 401-шов) —
@@ -279,7 +284,7 @@ class FcmTokenRotationColdStartTest {
         val subs = FakeSubs()
 
         val outcome = rotateFcmTokenAfterColdStart(
-            manager, settings, FcmTokenRotation(subs), "cold-token-3", "android",
+            manager, settings, FcmTokenRotation(subs), "cold-token-3", "android", "ru",
         )
 
         assertNull(outcome, "без SignedIn-сессии ротация не выполняется")
@@ -300,10 +305,10 @@ class FcmTokenRotationColdStartTest {
         assertEquals(1, server.meCount, "базовый прогон: один me-запрос на старт приложения")
 
         val first = rotateFcmTokenAfterColdStart(
-            manager, settings, FcmTokenRotation(subs), "warm-token-1", "android",
+            manager, settings, FcmTokenRotation(subs), "warm-token-1", "android", "ru",
         )
         val second = rotateFcmTokenAfterColdStart(
-            manager, settings, FcmTokenRotation(subs), "warm-token-2", "android",
+            manager, settings, FcmTokenRotation(subs), "warm-token-2", "android", "ru",
         )
 
         assertIs<FcmTokenRotation.Outcome.Updated>(first)
@@ -311,5 +316,22 @@ class FcmTokenRotationColdStartTest {
         assertEquals(1, server.meCount, "повторная ротация не перезапускает startup")
         assertEquals(2, subs.subscribeCalls, "обе ротации дошли до шва напрямую")
         assertEquals("warm-token-2", subs.lastToken, "серверу отправлен последний токен")
+    }
+
+    @Test
+    fun noSavedLanguage_systemLanguageDecides() = runBlocking {
+        // VAL-I18N-010: без выбора в приложении — системный язык из 16 (in → id), неподдерживаемый — en, не ru.
+        val server = ColdServer().apply { meOk = true }
+        val manager = newManager(server)
+        val subs = FakeSubs()
+        assertTrue(manager.startup() is SessionState.SignedIn)
+        settings.clearLanguage()
+
+        rotateFcmTokenAfterColdStart(manager, settings, FcmTokenRotation(subs), "t-1", "android", "in-ID")
+        assertEquals("id", subs.lastLanguage)
+        rotateFcmTokenAfterColdStart(manager, settings, FcmTokenRotation(subs), "t-2", "android", "sv-SE")
+        assertEquals("en", subs.lastLanguage)
+        rotateFcmTokenAfterColdStart(manager, settings, FcmTokenRotation(subs), "t-3", "android", "de-DE")
+        assertEquals("de", subs.lastLanguage)
     }
 }

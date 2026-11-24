@@ -68,6 +68,10 @@ public actual open class PushTokens {
         offFlag.turnedOff = true
     }
 
+    /** Уведомления iOS локальные, языка подписки на сервере нет: только состояние разрешения, без запроса. */
+    public actual open suspend fun resubscribe(language: String): PushOutcome =
+        if (subscriptionStatus()) PushOutcome.Subscribed(LOCAL_ONLY_TOKEN) else PushOutcome.Denied
+
     public actual open suspend fun sendLocalTestNotification() {
         // The permission can be revoked in iOS Settings while Profile is open; iOS would then accept the
         // request and drop it silently, and Profile would say "Test sent".

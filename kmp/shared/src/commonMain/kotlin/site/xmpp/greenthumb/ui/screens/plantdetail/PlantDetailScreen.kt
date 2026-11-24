@@ -1532,7 +1532,7 @@ internal fun SettingsSpeciesRow(
     onClear: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val name = catalog?.byId(form.speciesId)?.names?.forLanguage(locale) ?: form.speciesName
+    val name = catalog?.byId(form.speciesId)?.nameFor(locale) ?: form.speciesName
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
         Text(
             text = stringResource(Res.string.species_title),
@@ -1589,7 +1589,7 @@ private fun SpeciesCard(info: PlantSpeciesInfo, language: String) {
             is PlantSpeciesInfo.Catalog -> {
                 val entry = info.entry
                 Text(
-                    text = entry.names.forLanguage(language),
+                    text = entry.nameFor(language),
                     style = MaterialTheme.typography.bodyLarge,
                     color = scheme.onSurface,
                 )

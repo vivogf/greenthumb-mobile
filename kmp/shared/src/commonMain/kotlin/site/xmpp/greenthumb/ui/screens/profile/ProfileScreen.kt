@@ -126,8 +126,6 @@ import site.xmpp.greenthumb.ui.res.profile_hide
 import site.xmpp.greenthumb.ui.res.profile_keyRegenerated
 import site.xmpp.greenthumb.ui.res.profile_keyRegeneratedHint
 import site.xmpp.greenthumb.ui.res.profile_language
-import site.xmpp.greenthumb.ui.res.profile_languageEnglish
-import site.xmpp.greenthumb.ui.res.profile_languageRussian
 import site.xmpp.greenthumb.ui.res.profile_notificationTime
 import site.xmpp.greenthumb.ui.res.profile_notificationEveryDay
 import site.xmpp.greenthumb.ui.res.profile_notificationLocalTime
@@ -294,7 +292,8 @@ public fun ProfileScreen(
 
     val themePreference by settings.theme.collectAsState(initial = null)
     val languagePreference by settings.language.collectAsState(initial = null)
-    val shownLanguage = effectiveAppLanguage(languagePreference)
+    // Язык без перевода в сборке UI рисует ресурсами values/ (английский) — строка и чекмарк показывают его.
+    val shownLanguage = effectiveAppLanguage(languagePreference).takeIf { it in AppLanguage.shipped } ?: AppLanguage.En
 
     // Статус подписки на mount (RN profile.tsx:60-73); недоступен → off.
     LaunchedEffect(user?.id) {
@@ -570,10 +569,8 @@ public fun ProfileScreen(
                 icon = { GtGlobeMark(tint = scheme.secondary, modifier = it) },
                 chevron = true,
                 label = stringResource(Res.string.profile_language),
-                value = when (shownLanguage) {
-                    AppLanguage.Ru -> stringResource(Res.string.profile_languageRussian)
-                    AppLanguage.En -> stringResource(Res.string.profile_languageEnglish)
-                },
+                // Название языка — на самом языке (architecture §9 Q2), не на языке UI.
+                value = shownLanguage.nativeName,
                 onClick = { showLanguagePicker = true },
             )
         }
@@ -1000,7 +997,7 @@ public fun ProfileScreen(
     }
 
     // ------------------------------------------------------------------
-    // Пикер языка (RN Modal 2: en/ru, чекмарк, немедленное применение).
+    // Пикер языка (RN Modal 2: поставляемые языки, чекмарк, немедленное применение).
     // ------------------------------------------------------------------
 
     if (showLanguagePicker) {
@@ -1013,10 +1010,9 @@ public fun ProfileScreen(
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = TextAlign.Center,
                 )
-                listOf(
-                    AppLanguage.En to stringResource(Res.string.profile_languageEnglish),
-                    AppLanguage.Ru to stringResource(Res.string.profile_languageRussian),
-                ).forEach { (language, label) ->
+                // Только языки с переводом в сборке (AppLanguage.shipped = locales_config.xml).
+                AppLanguage.shipped.forEach { language ->
+                    val label = language.nativeName
                     val selected = shownLanguage == language
                     OptionRow(
                         label = label,

@@ -4,6 +4,7 @@ import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import org.w3c.dom.Element
 import site.xmpp.greenthumb.core.storage.AppLanguage
 
@@ -54,6 +55,26 @@ class WidgetStringsTest {
         val table = widgetStrings(AppLanguage.Ru).byKey()
         assertEquals(table, strings("src/commonMain/composeResources/values-ru/strings.xml"))
         assertEquals(table, strings("../androidApp/src/main/res/values-ru/strings.xml"))
+    }
+
+    @Test
+    fun everyTableRowEqualsItsResourceFolders() {
+        // Строка таблицы языка = widget_* его папок (`values-pt`, `values-in` и `values-id`, …).
+        widgetStringTable.forEach { (language, row) ->
+            val folders = language.resourceFolders.map { "values-$it" }.ifEmpty { listOf("values") }
+            folders.forEach { folder ->
+                assertEquals(row.byKey(), strings("src/commonMain/composeResources/$folder/strings.xml"), "$language $folder")
+                assertEquals(row.byKey(), strings("../androidApp/src/main/res/$folder/strings.xml"), "$language $folder")
+            }
+        }
+    }
+
+    @Test
+    fun everyShippedLanguageHasItsOwnRowAndOthersFallBackToEnglish() {
+        AppLanguage.shipped.forEach { assertTrue(it in widgetStringTable, "$it shipped without widget texts") }
+        AppLanguage.entries.filter { it !in widgetStringTable }.forEach {
+            assertEquals(widgetStrings(AppLanguage.En), widgetStrings(it))
+        }
     }
 
     @Test

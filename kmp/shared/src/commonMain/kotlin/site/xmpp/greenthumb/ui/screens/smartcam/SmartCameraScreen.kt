@@ -1223,7 +1223,7 @@ private fun CandidateCard(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val title = candidate.catalogEntry?.names?.forLanguage(language) ?: candidate.commonName
+    val title = candidate.catalogEntry?.nameFor(language) ?: candidate.commonName
     GtCard(
         modifier = Modifier
             .fillMaxWidth()

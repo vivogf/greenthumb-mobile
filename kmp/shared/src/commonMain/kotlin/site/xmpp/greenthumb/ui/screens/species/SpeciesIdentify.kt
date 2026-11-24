@@ -17,6 +17,7 @@ import site.xmpp.greenthumb.core.network.SpeciesCandidateDto
 import site.xmpp.greenthumb.core.platform.PickResult
 import site.xmpp.greenthumb.core.platform.PickSource
 import site.xmpp.greenthumb.core.platform.photoDataUri
+import site.xmpp.greenthumb.core.storage.AppLanguage
 
 /** Confidence shown as a word, never as a number (architecture §8.4). */
 public enum class ScoreLevel { High, Medium, Low }
@@ -76,9 +77,9 @@ public object IdentifyLogic {
     public fun stateForError(error: Throwable): IdentifyState =
         if (error is ApiError.Client && error.status == 429) IdentifyState.QuotaExceeded else IdentifyState.Unavailable
 
-    /** Wire language of the request: `ru` for a Russian UI, otherwise `en`. */
+    /** Wire language of the request: the BCP-47 code of the UI language (one of 16), otherwise `en`. */
     public fun wireLanguage(locale: String): String =
-        if (locale.lowercase().startsWith("ru")) "ru" else "en"
+        AppLanguage.fromWire(locale)?.wire ?: AppLanguage.En.wire
 }
 
 /**

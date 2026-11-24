@@ -133,9 +133,9 @@ class SpeciesCatalogFileTest {
     }
 
     @Test
-    fun missing_names_ru_is_rejected() {
-        assertRejected("missing names.ru", doc(validEntry.withNested("names", "ru", null)))
-        assertRejected("blank names.ru", doc(validEntry.withNested("names", "ru", JsonPrimitive(""))))
+    fun missing_or_blank_names_en_is_rejected() {
+        assertRejected("missing names.en", doc(validEntry.withNested("names", "en", null)))
+        assertRejected("blank names.en", doc(validEntry.withNested("names", "en", JsonPrimitive(""))))
     }
 
     @Test
@@ -186,7 +186,32 @@ class SpeciesCatalogFileTest {
     fun synonyms_and_aliases_must_be_string_arrays() {
         assertRejected("synonyms string", doc(validEntry.with("synonyms", JsonPrimitive("Oldus"))))
         assertRejected("aliases.en number", doc(validEntry.withNested("aliases", "en", JsonArray(listOf(JsonPrimitive(3))))))
-        assertRejected("aliases.ru missing", doc(validEntry.withNested("aliases", "ru", null)))
+        assertRejected("aliases string", doc(validEntry.with("aliases", JsonPrimitive("x"))))
+    }
+
+    @Test
+    fun languages_beyond_en_ru_are_keyed_by_wire_code() {
+        // Имена и алиасы необязательны для языка (фолбэк en → латынь); подсказка обязательна для поставляемых.
+        assertEquals(emptyList(), validateSpeciesCatalog(doc(validEntry.withNested("aliases", "ru", null))))
+        assertEquals(emptyList(), validateSpeciesCatalog(doc(validEntry.withNested("names", "ru", null))))
+        assertEquals(emptyList(), validateSpeciesCatalog(doc(validEntry.withNested("names", "pt-BR", JsonPrimitive("Costela-de-adão")))))
+        assertRejected("missing names.en", doc(validEntry.withNested("names", "en", null)))
+        assertRejected("missing tip.ru (shipped)", doc(validEntry.withNested("tip", "ru", null)))
+        assertRejected("unknown language key", doc(validEntry.withNested("names", "xx", JsonPrimitive("X"))))
+        assertRejected("pt instead of pt-BR", doc(validEntry.withNested("tip", "pt", JsonPrimitive("Dica"))))
+        assertRejected("names.de number", doc(validEntry.withNested("names", "de", JsonPrimitive(3))))
+    }
+
+    @Test
+    fun entry_name_falls_back_to_english_then_latin() {
+        val entry = decodeSpeciesCatalog(text).species.first()
+        val keyed = entry.copy(names = SpeciesText(mapOf("en" to "Swiss", "de" to "Fensterblatt")))
+        assertEquals("Fensterblatt", keyed.nameFor("de-DE"))
+        assertEquals("Swiss", keyed.nameFor("fr"))
+        assertEquals("Swiss", keyed.nameFor("sv"))
+        assertEquals(entry.scientificName, entry.copy(names = SpeciesText(emptyMap())).nameFor("ja"))
+        assertEquals("Dica", SpeciesText(mapOf("en" to "Tip", "pt-BR" to "Dica")).forLanguage("pt_BR"))
+        assertEquals("Tip", SpeciesText(mapOf("en" to "Tip", "pt-BR" to "Dica")).forLanguage("it"))
     }
 
     @Test

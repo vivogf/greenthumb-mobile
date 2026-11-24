@@ -182,8 +182,11 @@ class AppSettingsJvmTest {
     @Test
     fun fromWire_unknown_values_are_null() {
         assertNull(AppLanguage.fromWire(null))
-        assertNull(AppLanguage.fromWire("fr"))
-        assertNull(AppLanguage.fromWire("RU"))
+        assertNull(AppLanguage.fromWire("sv"))
+        assertNull(AppLanguage.fromWire("xx"))
+        assertNull(AppLanguage.fromWire(""))
+        assertEquals(AppLanguage.Fr, AppLanguage.fromWire("fr"))
+        assertEquals(AppLanguage.Ru, AppLanguage.fromWire("RU"))
         assertEquals(AppLanguage.En, AppLanguage.fromWire("en"))
         assertEquals(AppLanguage.Ru, AppLanguage.fromWire("ru"))
 

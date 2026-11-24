@@ -7,14 +7,16 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
+import site.xmpp.greenthumb.core.storage.AppLanguage
 
 /**
  * Подпись и граница [GtDatePickerField].
  *
- * Формат — по языку UI (`en` / `ru`), не по локали JVM и не хардкодом
+ * Формат — по языку UI, не по локали JVM и не хардкодом
  * `ru-RU` из `components/DatePickerInput.tsx`. Язык без региона: `en` →
  * `MM/dd/yyyy` (как `toLocaleDateString('en-US', {day,month:2-digit, year:numeric})`),
- * `ru` → `dd.MM.yyyy`. Пустой тег — en, чтобы отсутствие языка не вернуло баг.
+ * `ru` → `dd.MM.yyyy`; остальные языки — платформенный форматтер по скелету `yMMdd`.
+ * Пустой или неизвестный тег — en, чтобы отсутствие языка не вернуло баг.
  *
  * Миллисекунды пикера — UTC-полночь календарного дня (контракт Material3),
  * не локальный момент. Сравнивать их через локальную зону нельзя: в UTC−8
@@ -35,9 +37,27 @@ fun formatPickerDate(isoDate: String, languageTag: String): String {
     val day = date.day.toString().padStart(2, '0')
     val month = date.month.number.toString().padStart(2, '0')
     val year = date.year.toString()
-    return if (uiLanguage(languageTag) == "ru") "$day.$month.$year" else "$month/$day/$year"
+    return when (val tag = dateLocaleTag(languageTag)) {
+        AppLanguage.Ru.wire -> "$day.$month.$year"
+        AppLanguage.En.wire -> "$month/$day/$year"
+        else -> platformFormatDate(date, tag, NUMERIC_DATE_SKELETON)
+    }
 }
 
+/**
+ * Локаль форматирования дат для языка UI: BCP-47 код [AppLanguage] (неизвестный → en),
+ * для арабского — латинские цифры (`ar-u-nu-latn`, architecture §9).
+ */
+fun dateLocaleTag(languageTag: String): String {
+    val language = AppLanguage.fromWire(languageTag) ?: AppLanguage.En
+    return if (language == AppLanguage.Ar) "ar-u-nu-latn" else language.wire
+}
+
+/** Дата платформенным форматтером по CLDR-скелету (`yMMdd`, `MMMd`) в локали [localeTag]. */
+internal expect fun platformFormatDate(date: LocalDate, localeTag: String, skeleton: String): String
+
+internal const val NUMERIC_DATE_SKELETON = "yMMdd"
+internal const val DAY_MONTH_SKELETON = "MMMd"
 fun pickerToday(
     zone: TimeZone = TimeZone.currentSystemDefault(),
     clock: Clock = Clock.System,

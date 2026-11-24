@@ -26,8 +26,8 @@ import site.xmpp.greenthumb.core.storage.SessionState
  *   не существует, а 401 от шва не должен запускать восстановление сессии
  *   из фонового колбэка.
  *
- * Язык подписки — текущий язык UI (тот же контракт, что у тумблера,
- * VAL-PUSH-007; нет значения — RN-фолбэк 'ru').
+ * Язык подписки — действующий язык UI (тот же контракт, что у тумблера,
+ * VAL-PUSH-007): сохранённый выбор, иначе [systemLanguage] из 16, иначе en.
  *
  * Возвращённый исход логирует сервис; на UI не выходит (фоновый путь).
  *
@@ -40,9 +40,10 @@ public suspend fun rotateFcmTokenAfterColdStart(
     rotation: FcmTokenRotation,
     token: String,
     platform: String,
+    systemLanguage: String,
 ): FcmTokenRotation.Outcome? {
     val state = manager.startupIfNeeded()
     if (state !is SessionState.SignedIn) return null
-    val language = settings.language.first()?.wire ?: "ru"
+    val language = effectiveAppLanguage(settings.language.first(), systemLanguage).wire
     return rotation.rotate(token, platform, language)
 }

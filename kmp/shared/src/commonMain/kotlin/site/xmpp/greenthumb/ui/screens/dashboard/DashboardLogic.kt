@@ -2,6 +2,7 @@ package site.xmpp.greenthumb.ui.screens.dashboard
 
 import androidx.compose.ui.unit.Dp
 import kotlinx.datetime.LocalDate
+import site.xmpp.greenthumb.catalog.foldForSearch
 import site.xmpp.greenthumb.core.network.PlantDto
 import site.xmpp.greenthumb.data.WateringStatus
 import site.xmpp.greenthumb.data.daysUntilWatering
@@ -20,7 +21,7 @@ public enum class DashboardFilter {
 
 /**
  * Порт `filteredPlants` из `app/(tabs)/index.tsx` (useMemo): поиск по имени И
- * локации (подстрока, без учёта регистра), затем фильтр по статусу, затем
+ * локации (подстрока по [foldForSearch]), затем фильтр по статусу, затем
  * сортировка по дням до полива по возрастанию — просроченные первыми, при
  * равенстве исходный порядок сохраняется (стабильная сортировка, как `[...result].sort`).
  *
@@ -34,11 +35,12 @@ public fun filterAndSortPlants(
     season: SeasonContext = SeasonContext.Off,
 ): List<PlantDto> {
     var result = plants
-    val query = searchQuery.trim().lowercase()
+    // Тот же ключ поиска, что у каталога видов (регистр, диакритика, ß/ı, кана, арабские формы).
+    val query = foldForSearch(searchQuery)
     if (query.isNotEmpty()) {
         result = result.filter { plant ->
-            plant.name.lowercase().contains(query) ||
-                plant.location.lowercase().contains(query)
+            foldForSearch(plant.name).contains(query) ||
+                foldForSearch(plant.location).contains(query)
         }
     }
     when (filter) {

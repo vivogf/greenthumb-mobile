@@ -53,6 +53,7 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import kotlin.time.Clock
+import site.xmpp.greenthumb.core.storage.AppLanguage
 import site.xmpp.greenthumb.core.storage.AppPreferencesStore
 import site.xmpp.greenthumb.core.storage.SessionManager
 import site.xmpp.greenthumb.core.storage.SessionState
@@ -199,11 +200,10 @@ public fun GtAppNavGraph(
      */
     push: PushTokens = PushTokens(),
     /**
-     * Язык подписки пушей (RN `i18n.language`, 'ru'/'en'): wire-значение
-     * AppLanguage, при системной локали — RN-фолбэк 'ru'
-     * (subscribeToExpoNotifications). Лямбда: значение на момент действия.
+     * Язык подписки пушей: wire-код действующего языка UI (App() передаёт effectiveAppLanguage).
+     * Лямбда: значение на момент действия. Дефолт — en, как у неподдерживаемого системного языка.
      */
-    pushLanguage: () -> String = { "ru" },
+    pushLanguage: () -> String = { AppLanguage.En.wire },
     /**
      * Deep-link пуша (Stage 9 п.7, фича kmp-push-offline-routing):
      * `data.plant_id` из launch-intent. App() передаёт id ТОЛЬКО в

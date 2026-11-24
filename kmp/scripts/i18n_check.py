@@ -23,6 +23,12 @@
 architecture §5.8): одинаковые переводимые ключи, без пустых текстов, с теми же
 плейсхолдерами. RN-аналогов у них нет.
 
+Языки M8 (check_languages): поставляемые — по androidApp/res/xml/locales_config.xml;
+для каждого поставляемого (и для каждой существующей папки перевода) — все ключи
+values/strings.xml, непустые тексты, плейсхолдеры как в английском, формы плюралов CLDR
+языка, тексты виджета в androidApp values-<папка>, values-in == values-id побайтно,
+подсказка каталога видов на каждом поставляемом языке (имена необязательны).
+
 Любое расхождение (пропуск, лишний ключ, несовпадение текста/интерполяции,
 несимметричность en/ru) — exit 1 со списком проблем.
 """
@@ -752,6 +758,159 @@ def check_android_app_res(problems):
     return len(en)
 
 
+# ---------------------------------------------------------------------------
+# 16 языков (architecture §7/§9, library/i18n.md): папки ресурсов и формы CLDR.
+# Поставляемые языки — ровно androidApp/src/main/res/xml/locales_config.xml
+# (тот же список, что AppLanguage.shipped; ShippedLanguagesTest сверяет код).
+# ---------------------------------------------------------------------------
+
+CLDR_ONE_OTHER = frozenset({"one", "other"})
+CLDR_SLAVIC = frozenset({"one", "few", "many", "other"})
+CLDR_OTHER = frozenset({"other"})
+LANGUAGES = {
+    # wire: (папки values-<…>; у en — основная values/, формы плюралов CLDR)
+    "en": ((), CLDR_ONE_OTHER),
+    "ru": (("ru",), CLDR_SLAVIC),
+    "es": (("es",), CLDR_ONE_OTHER),
+    "pt-BR": (("pt",), CLDR_ONE_OTHER),
+    "de": (("de",), CLDR_ONE_OTHER),
+    "fr": (("fr",), CLDR_ONE_OTHER),
+    "it": (("it",), CLDR_ONE_OTHER),
+    "tr": (("tr",), CLDR_ONE_OTHER),
+    "pl": (("pl",), CLDR_SLAVIC),
+    "uk": (("uk",), CLDR_SLAVIC),
+    "id": (("in", "id"), CLDR_OTHER),
+    "ja": (("ja",), CLDR_OTHER),
+    "ko": (("ko",), CLDR_OTHER),
+    "zh-Hans": (("zh",), CLDR_OTHER),
+    "hi": (("hi",), CLDR_ONE_OTHER),
+    "ar": (("ar",), frozenset({"zero", "one", "two", "few", "many", "other"})),
+}
+FOLDER_LANGUAGE = {folder: wire for wire, (folders, _) in LANGUAGES.items() for folder in folders}
+LOCALES_CONFIG = ANDROID_APP_RES / "xml" / "locales_config.xml"
+CATALOG_FILE = RES_DIR / "files" / "species_catalog.json"
+ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
+FULL_PLACEHOLDER_RE = re.compile(r"%(?:\d+\$)?[sdf]")
+
+
+def shipped_languages(problems):
+    if not LOCALES_CONFIG.is_file():
+        problems.append(f"нет {LOCALES_CONFIG} (android:localeConfig)")
+        return ["en", "ru"]
+    tags = [el.get(f"{ANDROID_NS}name") for el in ET.parse(LOCALES_CONFIG).getroot() if el.tag == "locale"]
+    for tag in tags:
+        if tag not in LANGUAGES:
+            problems.append(f"locales_config.xml: {tag!r} — не один из 16 кодов AppLanguage")
+    if "en" not in tags:
+        problems.append("locales_config.xml: нет en (язык по умолчанию)")
+    return [t for t in tags if t in LANGUAGES]
+
+
+def placeholders(text):
+    return sorted(FULL_PLACEHOLDER_RE.findall(text))
+
+
+def check_translation(problems, lang, label, en, got, plural_forms):
+    """Одна папка перевода против английской: ключи, пустые тексты, плейсхолдеры, формы CLDR."""
+    en_strings, en_plurals = en
+    got_strings, got_plurals = got
+    for name in sorted(set(en_strings) - set(got_strings)):
+        problems.append(f"{lang}: {label} — нет <string name=\"{name}\">")
+    for name in sorted(set(got_strings) - set(en_strings)):
+        problems.append(f"{lang}: {label} — лишний <string name=\"{name}\"> (нет в values/)")
+    for name in sorted(set(en_plurals) - set(got_plurals)):
+        problems.append(f"{lang}: {label} — нет <plurals name=\"{name}\">")
+    for name in sorted(set(got_plurals) - set(en_plurals)):
+        problems.append(f"{lang}: {label} — лишний <plurals name=\"{name}\"> (нет в values/)")
+    for name in sorted(set(en_strings) & set(got_strings)):
+        text = got_strings[name]
+        if not text.strip():
+            problems.append(f"{lang}: {label} — пустой текст {name}")
+        elif placeholders(text) != placeholders(en_strings[name]):
+            problems.append(
+                f"{lang}: {label} — плейсхолдеры {name} не совпадают с английскими: "
+                f"en={placeholders(en_strings[name])} {lang}={placeholders(text)}"
+            )
+    for name in sorted(set(en_plurals) & set(got_plurals)):
+        items = got_plurals[name]
+        for q in sorted(plural_forms - set(items)):
+            problems.append(f"{lang}: {label} — {name}: нет quantity \"{q}\" (CLDR {lang}: {sorted(plural_forms)})")
+        for q in sorted(set(items) - plural_forms):
+            problems.append(f"{lang}: {label} — {name}: лишний quantity \"{q}\" (CLDR {lang}: {sorted(plural_forms)})")
+        en_allowed = set(FULL_PLACEHOLDER_RE.findall(" ".join(en_plurals[name].values())))
+        en_other = placeholders(en_plurals[name].get("other", ""))
+        for q, text in sorted(items.items()):
+            if not text.strip():
+                problems.append(f"{lang}: {label} — {name}[{q}]: пустой текст")
+            elif not set(FULL_PLACEHOLDER_RE.findall(text)) <= en_allowed:
+                problems.append(f"{lang}: {label} — {name}[{q}]: плейсхолдеры {placeholders(text)} не из английских {sorted(en_allowed)}")
+            elif q == "other" and placeholders(text) != en_other:
+                problems.append(f"{lang}: {label} — {name}[other]: плейсхолдеры {placeholders(text)} ≠ en {en_other}")
+
+
+def check_languages(problems):
+    """Все папки языков (поставляемых — обязательно), values-in == values-id, виджет, каталог."""
+    shipped = shipped_languages(problems)
+    en_compose = parse_strings_xml(RES_DIR / "values" / "strings.xml")
+    en_widget = android_app_strings(ANDROID_APP_RES / "values")
+    en_widget_pair = ({n: t[0] for n, t in en_widget.items() if len(t) == 1}, {})
+    checked = set()
+    present = {
+        FOLDER_LANGUAGE[p.name[len("values-"):]]
+        for base in (RES_DIR, ANDROID_APP_RES)
+        for p in base.glob("values-*")
+        if p.name[len("values-"):] in FOLDER_LANGUAGE
+    }
+    for lang in [l for l in LANGUAGES if l != "en" and (l in shipped or l in present)]:
+        folders, forms = LANGUAGES[lang]
+        for folder in folders:
+            compose = RES_DIR / f"values-{folder}" / "strings.xml"
+            if compose.is_file():
+                check_translation(problems, lang, f"values-{folder}/strings.xml", en_compose, parse_strings_xml(compose), forms)
+                for name in find_escaped_quotes(compose):
+                    problems.append(f"{lang}: values-{folder}/strings.xml — {name}: \\' или \\\" (обратный слэш виден в UI)")
+            elif lang in shipped:
+                problems.append(f"{lang}: нет {compose.relative_to(SCRIPT_DIR.parent)} (язык в locales_config.xml)")
+            widget_dir = ANDROID_APP_RES / f"values-{folder}"
+            if widget_dir.is_dir():
+                got = {n: t[0] for n, t in android_app_strings(widget_dir).items() if len(t) == 1}
+                check_translation(problems, lang, f"androidApp values-{folder}", en_widget_pair, (got, {}), forms)
+            elif lang in shipped:
+                problems.append(f"{lang}: нет androidApp/src/main/res/values-{folder}/ (тексты виджета)")
+        checked.add(lang)
+    for base, label in ((RES_DIR, "composeResources"), (ANDROID_APP_RES, "androidApp res")):
+        a, b = base / "values-in", base / "values-id"
+        if a.is_dir() or b.is_dir():
+            names = sorted({p.name for p in a.glob("*.xml")} | {p.name for p in b.glob("*.xml")})
+            for name in names:
+                fa, fb = a / name, b / name
+                if not fa.is_file() or not fb.is_file() or fa.read_bytes() != fb.read_bytes():
+                    problems.append(f"id: {label} values-in/{name} и values-id/{name} не побайтно одинаковы")
+    check_catalog(problems, shipped)
+    return shipped, sorted(checked)
+
+
+def check_catalog(problems, shipped):
+    """Каталог видов: подсказка обязательна для каждого поставляемого языка, имена — необязательны (фолбэк en → латынь)."""
+    if not CATALOG_FILE.is_file():
+        problems.append(f"нет {CATALOG_FILE}")
+        return
+    species = json.loads(CATALOG_FILE.read_text(encoding="utf-8")).get("species", [])
+    for entry in species:
+        sid = entry.get("id", "?")
+        tip = entry.get("tip") or {}
+        names = entry.get("names") or {}
+        if not str(names.get("en") or "").strip():
+            problems.append(f"en: каталог {sid} — нет names.en (фолбэк имени)")
+        for lang in shipped:
+            if not str(tip.get(lang) or "").strip():
+                problems.append(f"{lang}: каталог {sid} — нет tip.{lang}")
+        for key in ("names", "tip", "aliases"):
+            for code in (entry.get(key) or {}):
+                if code not in LANGUAGES:
+                    problems.append(f"{code}: каталог {sid} — {key}.{code} не один из 16 кодов")
+
+
 def main():
     problems = []
 
@@ -868,6 +1027,7 @@ def main():
         )
 
     android_app_count = check_android_app_res(problems)
+    shipped, translated = check_languages(problems)
 
     total_rn = len(rn_en) + len(rn_ru)
     if problems:
@@ -880,7 +1040,8 @@ def main():
         "OK: i18n паритет — RN-ключей en="
         f"{len(rn_en)}, ru={len(rn_ru)}; строк в XML en={len(en_strings)}, ru={len(ru_strings)}; "
         f"плюралов en={len(en_plurals)}, ru={len(ru_plurals)}; KMP-ключей session={len(KMP_ONLY_KEYS)}; "
-        f"androidApp/res en=ru={android_app_count}"
+        f"androidApp/res en=ru={android_app_count}; поставляемые языки (locales_config.xml)={shipped}; "
+        f"проверены папки переводов {translated}"
     )
 
 

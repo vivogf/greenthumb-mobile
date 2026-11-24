@@ -31,8 +31,16 @@ public data class WidgetStrings(
     }
 }
 
-public fun widgetStrings(language: AppLanguage): WidgetStrings = when (language) {
-    AppLanguage.En -> WidgetStrings(
+/**
+ * Widget texts of [language]; a language without its own row uses English.
+ * A translation wave adds its row here together with its `values-<folder>` resources.
+ */
+public fun widgetStrings(language: AppLanguage): WidgetStrings =
+    widgetStringTable[language] ?: widgetStringTable.getValue(AppLanguage.En)
+
+/** Languages with their own widget texts. `WidgetStringsTest` checks every row against the resources. */
+public val widgetStringTable: Map<AppLanguage, WidgetStrings> = mapOf(
+    AppLanguage.En to WidgetStrings(
         title = "Water today",
         allWatered = "All plants are watered",
         noPlants = "Add your first plant",
@@ -40,8 +48,8 @@ public fun widgetStrings(language: AppLanguage): WidgetStrings = when (language)
         dueToday = "Today",
         overdueTemplate = "%1\$d d overdue",
         moreTemplate = "+%1\$d more",
-    )
-    AppLanguage.Ru -> WidgetStrings(
+    ),
+    AppLanguage.Ru to WidgetStrings(
         title = "Полить сегодня",
         allWatered = "Все растения политы",
         noPlants = "Добавьте первое растение",
@@ -49,5 +57,5 @@ public fun widgetStrings(language: AppLanguage): WidgetStrings = when (language)
         dueToday = "Сегодня",
         overdueTemplate = "Просрочено: %1\$d дн.",
         moreTemplate = "ещё %1\$d",
-    )
-}
+    ),
+)

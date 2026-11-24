@@ -22,14 +22,18 @@ import site.xmpp.greenthumb.core.platform.Connectivity
 import site.xmpp.greenthumb.core.platform.EndKeptRuns
 import site.xmpp.greenthumb.core.platform.KillSwitchVerdict
 import site.xmpp.greenthumb.core.platform.OpenUrl
+import site.xmpp.greenthumb.core.platform.PushLanguageFollower
 import site.xmpp.greenthumb.core.platform.PushTokens
 import site.xmpp.greenthumb.core.platform.RemoteKillSwitch
 import site.xmpp.greenthumb.core.platform.platformStoreUrl
 import site.xmpp.greenthumb.core.platform.SyncAppNightMode
 import site.xmpp.greenthumb.core.platform.SyncWindowColors
 import site.xmpp.greenthumb.core.platform.appNightMode
+import site.xmpp.greenthumb.core.platform.effectiveAppLanguage
 import site.xmpp.greenthumb.core.platform.isSystemDarkTheme
 import site.xmpp.greenthumb.core.platform.lastWindowDark
+import site.xmpp.greenthumb.core.platform.settledAppLanguage
+import site.xmpp.greenthumb.core.platform.systemAppLanguageOverride
 import site.xmpp.greenthumb.core.storage.AppPreferencesStore
 import site.xmpp.greenthumb.core.storage.CurrentRecoveryKey
 import site.xmpp.greenthumb.core.storage.SessionManager
@@ -172,14 +176,23 @@ fun App(
     val themePreferenceRead by remember(settings) { settings.theme.map { true } }.collectAsState(initial = false)
     val lastWindowDark = lastWindowDark()
     val systemDark = isSystemDarkTheme()
-    // Локаль (Stage 6 п.4): preference из AppSettings (greenthumb_language) или
-    // null = системная (RN-дефолт: язык устройства вне en/ru → фолбэк ресурсов en).
-    // key(customAppLocale) внутри — перекомпоновка всех подписей при смене языка.
-    val languagePreference by settings.language.collectAsState(initial = null)
-    // Язык подписки пушей (M7): wire-значение выбора; null (системная) —
-    // RN-фолбэк subscribeToExpoNotifications ('ru'). Экран enable-notifications
-    // передаёт его в [PushTokens.requestSubscribe] (активная реализация M9).
-    val pushLanguage = languagePreference?.wire ?: "ru"
+    // Локаль (Stage 6 п.4): preference из AppSettings (greenthumb_language) после сверки с системным выбором
+    // языка приложения (Android 13+: выбор в системных настройках побеждает на старте), null = системная.
+    // До первого значения (чтение DataStore) кадры идут с системной локалью.
+    val languageSettle by remember(settings) { settledAppLanguage(settings, systemAppLanguageOverride()) }
+        .collectAsState(initial = null)
+    val languagePreference = languageSettle?.language
+    // Язык пушей, диагностики и распознавания — действующий язык UI (сохранённый, иначе системный из 16, иначе en).
+    val pushLanguage = effectiveAppLanguage(languagePreference).wire
+    val sessionState by session.state.collectAsState()
+    val signedIn = sessionState is SessionState.SignedIn
+    // Смена языка при включённых пушах переподписывает устройство с новым кодом (architecture §9 Q3).
+    LaunchedEffect(languageSettle, signedIn, pushLanguage) {
+        val settle = languageSettle ?: return@LaunchedEffect
+        if (!signedIn) return@LaunchedEffect
+        val before = settle.savedBefore?.wire ?: pushLanguage
+        PushLanguageFollower.forPush(push).onLanguage(pushLanguage, primeWith = before)
+    }
     // Окно после входа (Stage 7 п.2–3): RN-подавление автоперехода из show-key.
     // remember (не rememberSaveable): после смерти процесса RN-эквивалент тоже
     // потерян (mode в useState) — пользователь повторяет вход.

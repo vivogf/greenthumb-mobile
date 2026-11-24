@@ -14,10 +14,9 @@ public class CatalogRepository(public val entries: List<SpeciesEntry>) {
 
     private val index: List<Indexed> = entries.map { entry ->
         val raw = buildList {
-            add(entry.names.ru)
-            add(entry.names.en)
-            addAll(entry.aliases.ru)
-            addAll(entry.aliases.en)
+            // Все языки каталога: вид находится по имени на любом языке, не только на языке UI.
+            addAll(entry.names.byLanguage.values)
+            entry.aliases.byLanguage.values.forEach(::addAll)
             add(entry.scientificName)
             addAll(entry.synonyms)
         }
@@ -64,7 +63,7 @@ public class CatalogRepository(public val entries: List<SpeciesEntry>) {
 
     /** All entries ordered by their name in [language], for browsing an empty query. */
     public fun sortedByName(language: String): List<SpeciesEntry> =
-        entries.sortedBy { foldForSearch(it.names.forLanguage(language)) }
+        entries.sortedBy { foldForSearch(it.nameFor(language)) }
 
     private fun rank(term: String, query: String): Int = when {
         term == query -> 0
@@ -80,25 +79,58 @@ public class CatalogRepository(public val entries: List<SpeciesEntry>) {
 }
 
 /**
- * Search key: Unicode canonical decomposition, combining marks removed,
- * lower case, every non-letter/digit run turned into one space.
+ * Search key, the same for the catalog and the dashboard search (architecture §7, library/i18n.md):
+ * - Unicode compatibility decomposition (NFKD): full-width Latin and half-width kana become plain forms;
+ * - combining accents of Latin, Cyrillic and Greek are dropped (é = e, ё = е), and so are Arabic harakat;
+ *   other marks stay part of the word: Devanagari vowel signs and virama, the kana voicing marks (が ≠ か);
+ * - targeted maps: ß → ss, dotless ı → i, katakana → hiragana, Arabic tatweel removed, ى → ي, ة → ه;
+ * - lower case; every run of other characters becomes one space.
+ * Substring matching then also works for scripts without spaces (zh, ja).
  */
 public fun foldForSearch(text: String): String {
     val decomposed = decomposeUnicode(text)
     val builder = StringBuilder(decomposed.length)
     var pendingSpace = false
     for (char in decomposed) {
-        if (char.category == CharCategory.NON_SPACING_MARK) continue
-        if (char.isLetterOrDigit()) {
+        val code = char.code
+        if (isDroppedMark(code) || code == ARABIC_TATWEEL) continue
+        val mark = char.category == CharCategory.NON_SPACING_MARK ||
+            char.category == CharCategory.COMBINING_SPACING_MARK ||
+            char.category == CharCategory.ENCLOSING_MARK
+        if (char.isLetterOrDigit() || (mark && builder.isNotEmpty() && !pendingSpace)) {
             if (pendingSpace && builder.isNotEmpty()) builder.append(' ')
             pendingSpace = false
-            builder.append(char.lowercaseChar())
-        } else {
+            when {
+                code == SHARP_S || code == CAPITAL_SHARP_S -> builder.append("ss")
+                code == DOTLESS_I -> builder.append('i')
+                code == ALEF_MAKSURA -> builder.append(ARABIC_YEH.toChar())
+                code == TEH_MARBUTA -> builder.append(ARABIC_HEH.toChar())
+                code in KATAKANA_FOLDED -> builder.append((code - KATAKANA_TO_HIRAGANA).toChar())
+                else -> builder.append(char.lowercaseChar())
+            }
+        } else if (!mark) {
             pendingSpace = true
         }
     }
     return builder.toString()
 }
 
-/** Unicode NFD. */
+private fun isDroppedMark(code: Int): Boolean =
+    code in 0x0300..0x036F || code in 0x1AB0..0x1AFF || code in 0x1DC0..0x1DFF || code in 0x20D0..0x20FF ||
+        code in 0xFE20..0xFE2F || code in 0x064B..0x065F || code == 0x0670
+
+private const val SHARP_S = 0x00DF
+private const val CAPITAL_SHARP_S = 0x1E9E
+private const val DOTLESS_I = 0x0131
+private const val ARABIC_TATWEEL = 0x0640
+private const val ALEF_MAKSURA = 0x0649
+private const val ARABIC_YEH = 0x064A
+private const val TEH_MARBUTA = 0x0629
+private const val ARABIC_HEH = 0x0647
+
+// ァ..ヶ and ヽヾ have hiragana twins 0x60 lower (ぁ..ゖ, ゝゞ); ヷ..ヺ and ー have none.
+private val KATAKANA_FOLDED = (0x30A1..0x30F6) + (0x30FD..0x30FE)
+private const val KATAKANA_TO_HIRAGANA = 0x60
+
+/** Unicode NFKD. */
 internal expect fun decomposeUnicode(text: String): String

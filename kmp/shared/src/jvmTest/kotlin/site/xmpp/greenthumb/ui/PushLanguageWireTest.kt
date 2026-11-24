@@ -380,6 +380,38 @@ class PushLanguageWireTest {
     }
 
     // ------------------------------------------------------------------
+    // Смена языка при включённых пушах переподписывает без тумблера (VAL-I18N-011, §9 Q3)
+    // ------------------------------------------------------------------
+
+    @Test
+    fun languageSwitchWithPushOnResubscribesWithTheNewCode() {
+        val graph = newHarness()
+        runBlocking { graph.settings.setLanguage(AppLanguage.Ru) }
+        graph.push.statusValue = true
+        runDesktopComposeUiTest {
+            setContent { App(graph.session, graph.connectivity, graph.opener, graph.settings, graph.push) }
+            waitUntilAtLeastOneExists(hasText("Растения"), TIMEOUT)
+            // Старт с тем же языком — без лишней переподписки.
+            waitForIdle()
+            assertEquals(0, graph.server.postsToSubscribeFcm().size)
+
+            runBlocking { graph.settings.setLanguage(AppLanguage.En) }
+            waitUntil(timeoutMillis = TIMEOUT) { graph.server.postsToSubscribeFcm().size == 1 }
+            assertTrue(graph.server.postsToSubscribeFcm().single().body!!.contains("\"language\":\"en\""))
+
+            // Пуши выключены — смена языка подписку не создаёт.
+            graph.push.statusValue = false
+            runBlocking { graph.settings.setLanguage(AppLanguage.Ru) }
+            waitUntilAtLeastOneExists(hasText("Растения"), TIMEOUT)
+            waitForIdle()
+            Thread.sleep(500)
+            assertEquals(1, graph.server.postsToSubscribeFcm().size)
+
+            runOnIdle { graph.close() }
+        }
+    }
+
+    // ------------------------------------------------------------------
     // Кнопка тестового уведомления профиля (Stage 9 п.6): вызов actual'а
     // ------------------------------------------------------------------
 

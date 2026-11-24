@@ -157,17 +157,63 @@ public object AppSettingsKeys {
 }
 
 /**
- * Язык интерфейса. Нейминг значений — язык провода handoff-схемы Stage 0
- * (lib/storage.ts) и подписки пушей (subscribe language = 'ru'/'en').
+ * Язык интерфейса. [wire] — код BCP-47: значение `greenthumb_language`, поле `language` подписки пушей и
+ * диагностики, `lang` распознавания. Старые сохранённые значения 0.8.2 (`en`, `ru`) читаются как прежде.
+ * [nativeName] — подпись в пикере на самом языке (не переводится на язык UI).
  */
-public enum class AppLanguage(public val wire: String) {
-    En("en"),
-    Ru("ru");
+public enum class AppLanguage(public val wire: String, public val nativeName: String) {
+    En("en", "English"),
+    Ru("ru", "Русский"),
+    Es("es", "Español"),
+    PtBr("pt-BR", "Português (Brasil)"),
+    De("de", "Deutsch"),
+    Fr("fr", "Français"),
+    It("it", "Italiano"),
+    Tr("tr", "Türkçe"),
+    Pl("pl", "Polski"),
+    Uk("uk", "Українська"),
+    Id("id", "Bahasa Indonesia"),
+    Ja("ja", "日本語"),
+    Ko("ko", "한국어"),
+    ZhHans("zh-Hans", "简体中文"),
+    Hi("hi", "हिन्दी"),
+    Ar("ar", "العربية");
+
+    /** Справа налево (LocalLayoutDirection в AppEnvironment). */
+    public val isRtl: Boolean get() = this == Ar
+
+    /**
+     * Суффиксы папок ресурсов (`values-<суффикс>`, composeResources и androidApp res); у en — основная `values`.
+     * pt-BR лежит в `pt` (иначе pt-PT получит английский), zh-Hans — в `zh`, id — в `in` и `id` (одинаковые).
+     */
+    public val resourceFolders: List<String>
+        get() = when (this) {
+            En -> emptyList()
+            PtBr -> listOf("pt")
+            ZhHans -> listOf("zh")
+            Id -> listOf("in", "id")
+            else -> listOf(wire)
+        }
 
     public companion object {
-        /** Из строки провода; неизвестное/несуществующее значение — null. */
-        public fun fromWire(value: String?): AppLanguage? =
-            entries.firstOrNull { it.wire == value }
+        /**
+         * Языки, у которых есть перевод в сборке. Единственный список: по нему строится пикер профиля, а
+         * `androidApp/src/main/res/xml/locales_config.xml` обязан перечислять ровно эти коды
+         * (ShippedLanguagesTest и kmp/scripts/i18n_check.py). Непереведённый язык не предлагается.
+         */
+        public val shipped: List<AppLanguage> = listOf(En, Ru)
+
+        /**
+         * Терпимый разбор: регистр и `_` не важны, регион и скрипт отбрасываются (`ru-RU` → ru, `en_US` → en),
+         * `pt*` → pt-BR, `zh*` → zh-Hans, устаревший андроидный `in` → id. Неизвестное или пустое — null.
+         */
+        public fun fromWire(value: String?): AppLanguage? {
+            val tag = value?.trim()?.replace('_', '-')?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
+            entries.firstOrNull { it.wire.lowercase() == tag }?.let { return it }
+            val primary = tag.substringBefore('-')
+            if (primary == "in") return Id
+            return entries.firstOrNull { it.wire.lowercase().substringBefore('-') == primary }
+        }
     }
 }
 

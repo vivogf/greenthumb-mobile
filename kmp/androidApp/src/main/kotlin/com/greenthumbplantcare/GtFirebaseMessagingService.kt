@@ -62,6 +62,8 @@ public class GtFirebaseMessagingService : FirebaseMessagingService() {
                 rotation = graph.pushRotation,
                 token = token,
                 platform = PLATFORM_ANDROID,
+                // Язык процесса: системный язык приложения (Android 13+) или устройства.
+                systemLanguage = java.util.Locale.getDefault().toLanguageTag(),
             )
             Log.i(LOG_TAG, "FCM token rotation: ${outcome ?: "skipped (no SignedIn session)"}")
         }

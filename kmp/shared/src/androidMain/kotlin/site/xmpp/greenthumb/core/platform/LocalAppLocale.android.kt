@@ -1,6 +1,5 @@
 package site.xmpp.greenthumb.core.platform
 
-import android.content.res.Resources
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ProvidedValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -42,9 +41,9 @@ public actual object LocalAppLocale {
     @Composable
     public actual infix fun provides(value: String?): ProvidedValue<*> {
         val chosen = value?.let(Locale::forLanguageTag)
-        // «Системный» (null) — первая системная локаль, а не глобальная: та может
-        // ещё нести прежний выбор приложения (ru → «системный»).
-        val new = chosen ?: Resources.getSystem().configuration.locales[0]
+        // «Системный» (null) — системный язык приложения или первая системная локаль,
+        // а не глобальная: та может ещё нести прежний выбор приложения (ru → «системный»).
+        val new = chosen ?: AppLocale.systemLocales()[0]
         // Детерминированный слой M6b: remember — фиксация выбора для будущих
         // доставок конфигурации (и конфигурации Application); setDefault —
         // немедленная видимость выбранного языка в свежих композициях.

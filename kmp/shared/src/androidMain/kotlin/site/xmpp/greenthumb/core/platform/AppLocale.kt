@@ -1,7 +1,9 @@
 package site.xmpp.greenthumb.core.platform
 
+import android.app.LocaleManager
 import android.content.res.Configuration
 import android.content.res.Resources
+import android.os.Build
 import android.os.LocaleList
 import java.util.Locale
 
@@ -42,11 +44,17 @@ import java.util.Locale
  * запуске трамплина иначе успевает в перекомпозицию экрана в фоне.
  * Конфигурация меняется на месте, без updateConfiguration: AssetManager
  * Application по-прежнему отдаёт строки системного языка, поэтому
- * applicationContext.getString для языка приложения не годится. Зеркало
- * LocaleManager (API 33+) должно заменить этот приём, а не опираться на него.
+ * applicationContext.getString для языка приложения не годится.
  *
- * Настройка «системная» (null) возвращает в конфигурацию и LocaleList системные
- * локали (Resources.getSystem()), чтобы после ru → «системный» не остался ru.
+ * Зеркало LocaleManager (Android 13+, architecture §7): [remember] пишет выбор в
+ * LocaleManager.applicationLocales. Тогда система сама поднимает процесс с языком
+ * приложения (холодный старт без вспышки системного языка), виджет и системные
+ * настройки «язык приложения» видят тот же выбор. Обратное направление (выбор в
+ * системных настройках побеждает на старте) — settledAppLanguage в commonMain.
+ *
+ * Настройка «системная» (null) возвращает в конфигурацию и LocaleList системный
+ * язык приложения ([systemAppLocale], если он задан) или системные локали
+ * (Resources.getSystem()), чтобы после ru → «системный» не остался ru.
  *
  * Поле — простое (как SessionManager: доступ только с main-потоком UI).
  * Публичность — граница модулей (:androidApp не видит internal :shared):
@@ -56,10 +64,43 @@ public object AppLocale {
     @Volatile
     private var selected: Locale? = null
 
-    /** Зафиксировать язык настройки для последующих доставок конфигурации. */
+    @Volatile
+    private var mirrored: Locale? = null
+
+    /** Зафиксировать язык настройки для последующих доставок конфигурации и зеркала LocaleManager. */
     internal fun remember(locale: Locale?) {
         selected = locale
         applyToApplication()
+        if (locale != null && locale != mirrored) {
+            mirrored = locale
+            mirrorToLocaleManager(locale)
+        }
+    }
+
+    /**
+     * Системный выбор языка приложения (LocaleManager.applicationLocales) или null: Android ниже 13,
+     * выбора нет, контекст ещё не зарегистрирован.
+     */
+    public fun systemAppLocale(): Locale? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+        val manager = appContextOrNull()?.getSystemService(LocaleManager::class.java) ?: return null
+        val locales = manager.applicationLocales
+        return if (locales.isEmpty) null else locales[0]
+    }
+
+    /** Локали «системного» выбора: язык приложения из системных настроек, иначе язык устройства. */
+    internal fun systemLocales(): LocaleList =
+        systemAppLocale()?.let { LocaleList(it) } ?: Resources.getSystem().configuration.locales
+
+    // Запись отличающегося значения пересоздаёт активности (смена locale не входит в configChanges); на
+    // пересозданной активности зеркало уже совпадает с выбором, поэтому второй записи и цикла нет.
+    private fun mirrorToLocaleManager(locale: Locale) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val manager = appContextOrNull()?.getSystemService(LocaleManager::class.java) ?: return
+        val wanted = LocaleList(locale)
+        if (manager.applicationLocales.toLanguageTags() != wanted.toLanguageTags()) {
+            manager.applicationLocales = wanted
+        }
     }
 
     /**
@@ -77,7 +118,7 @@ public object AppLocale {
      * вызов с уже вписанной локалью — no-op.
      */
     public fun applyToConfiguration(configuration: Configuration): Boolean {
-        val locales = selected?.let { LocaleList(it) } ?: Resources.getSystem().configuration.locales
+        val locales = selected?.let { LocaleList(it) } ?: systemLocales()
         val before = configuration.locales
         configuration.setLocales(locales)
         LocaleList.setDefault(locales)

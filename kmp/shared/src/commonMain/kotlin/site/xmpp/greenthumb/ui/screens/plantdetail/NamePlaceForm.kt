@@ -4,6 +4,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import site.xmpp.greenthumb.core.network.Patch
 import site.xmpp.greenthumb.core.network.PatchPlantDto
+import site.xmpp.greenthumb.core.storage.AppLanguage
 
 /** Ready places of the «Название и место» sheet, in chip order. */
 public enum class PlacePreset { Living, Kitchen, Bedroom, Balcony, Bathroom, Office }
@@ -17,14 +18,18 @@ public object PlacePresets {
     public val ru: List<String> = listOf("Гостиная", "Кухня", "Спальня", "Балкон", "Ванная", "Офис")
     public val en: List<String> = listOf("Living room", "Kitchen", "Bedroom", "Balcony", "Bathroom", "Office")
 
-    internal fun labelsFor(language: String): List<String> = if (language.startsWith("ru")) ru else en
+    /** Labels per language; a language without its own labels uses English. Translation waves add entries. */
+    public val byLanguage: Map<AppLanguage, List<String>> = mapOf(AppLanguage.En to en, AppLanguage.Ru to ru)
 
-    /** Index of the preset whose ru or en label equals [location] (trimmed, case-insensitive). */
+    internal fun labelsFor(language: String): List<String> =
+        byLanguage[AppLanguage.fromWire(language) ?: AppLanguage.En] ?: en
+
+    /** Index of the preset whose label in any language equals [location] (trimmed, case-insensitive). */
     internal fun match(location: String): Int? {
         val value = location.trim()
         if (value.isEmpty()) return null
         return PlacePreset.entries.indexOfFirst { preset ->
-            ru[preset.ordinal].equals(value, ignoreCase = true) || en[preset.ordinal].equals(value, ignoreCase = true)
+            byLanguage.values.any { labels -> labels[preset.ordinal].equals(value, ignoreCase = true) }
         }.takeIf { it >= 0 }
     }
 }

@@ -459,7 +459,7 @@ public fun AddPlantScreen(
 
                     SpeciesField(
                         fields = fields,
-                        chosenName = catalog?.byId(fields.speciesId)?.names?.forLanguage(locale),
+                        chosenName = catalog?.byId(fields.speciesId)?.nameFor(locale),
                         onPick = {
                             focusManager.clearFocus()
                             speciesPickerOpen = true
