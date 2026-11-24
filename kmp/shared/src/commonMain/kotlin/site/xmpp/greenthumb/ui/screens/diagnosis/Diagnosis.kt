@@ -185,16 +185,19 @@ public object DiagnosisLogic {
 
 /** Caption of a diagnosis saved to the plant journal (VAL-CARD-014). */
 public object DiagnosisJournal {
+    private const val CAUSES_PLACEHOLDER = "%1\$s"
     private val spaces = Regex("\\s+")
 
     /**
-     * «<prefix>: <title> (<word>), …» for each shown cause, cut to [PHOTO_CAPTION_MAX_LENGTH]
-     * with «…» and never ending in half of a surrogate pair.
+     * [template] с «<title> (<word>), …» на месте %1$s (fr «Vérification de la plante : %1$s»,
+     * en «Plant check: %1$s»), обрезано до [PHOTO_CAPTION_MAX_LENGTH] с «…» и никогда не кончается
+     * половиной суррогатной пары.
      */
-    public fun caption(prefix: String, causes: List<DiagnosisCause>, word: (Likelihood) -> String): String {
-        val full = prefix.trim() + ": " + causes.joinToString(", ") { cause ->
+    public fun caption(template: String, causes: List<DiagnosisCause>, word: (Likelihood) -> String): String {
+        val list = causes.joinToString(", ") { cause ->
             "${cause.title.replace(spaces, " ").trim()} (${word(cause.likelihood)})"
         }
+        val full = template.trim().replace(CAUSES_PLACEHOLDER, list)
         if (full.length <= PHOTO_CAPTION_MAX_LENGTH) return full
         var cut = full.take(PHOTO_CAPTION_MAX_LENGTH - 1)
         if (cut.last().isHighSurrogate()) cut = cut.dropLast(1)

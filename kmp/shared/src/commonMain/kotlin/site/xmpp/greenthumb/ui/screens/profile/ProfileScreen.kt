@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -430,7 +431,8 @@ public fun ProfileScreen(
                         text = stringResource(Res.string.profile_appDescription),
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant,
-                        maxLines = 1,
+                        // Two lines: fr/es/pt/it/ru are cut on one line at 360 dp and font scale 1.3.
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -933,8 +935,10 @@ public fun ProfileScreen(
                 Spacer(modifier = Modifier.height(Spacing.sm))
                 // RN: ScrollView внутри maxHeight: '70%' экрана — 24 опции
                 // не помещаются в окно целиком.
+                // weight: на низком окне список уступает место заголовку и Cancel, а не сжимает их.
                 Column(
                     modifier = Modifier
+                        .weight(1f, fill = false)
                         .heightIn(max = TimePickerListHeight)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(Spacing.xs),
@@ -1012,31 +1016,33 @@ public fun ProfileScreen(
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = TextAlign.Center,
                 )
-                if (canChooseSystemAppLanguage) {
-                    OptionRow(
-                        label = stringResource(Res.string.profile_themeAuto),
-                        selected = languagePreference == null,
-                        onClick = {
-                            showLanguagePicker = false
-                            Haptics.light()
-                            scope.launch { chooseAppLanguage(settings, null) }
-                        },
-                    )
-                }
-                // Только языки с переводом в сборке (AppLanguage.shipped = locales_config.xml).
-                AppLanguage.shipped.forEach { language ->
-                    val label = language.nativeName
-                    val selected = if (canChooseSystemAppLanguage) languagePreference == language else shownLanguage == language
-                    OptionRow(
-                        label = label,
-                        selected = selected,
-                        onClick = {
-                            showLanguagePicker = false
-                            // RN impactAsync(Light) в handleSelectLanguage (profile.tsx:210).
-                            Haptics.light()
-                            scope.launch { chooseAppLanguage(settings, language) }
-                        },
-                    )
+                PickerOptions(tag = ProfilePickerTags.LANGUAGE_OPTIONS) {
+                    if (canChooseSystemAppLanguage) {
+                        OptionRow(
+                            label = stringResource(Res.string.profile_themeAuto),
+                            selected = languagePreference == null,
+                            onClick = {
+                                showLanguagePicker = false
+                                Haptics.light()
+                                scope.launch { chooseAppLanguage(settings, null) }
+                            },
+                        )
+                    }
+                    // Только языки с переводом в сборке (AppLanguage.shipped = locales_config.xml).
+                    AppLanguage.shipped.forEach { language ->
+                        val label = language.nativeName
+                        val selected = if (canChooseSystemAppLanguage) languagePreference == language else shownLanguage == language
+                        OptionRow(
+                            label = label,
+                            selected = selected,
+                            onClick = {
+                                showLanguagePicker = false
+                                // RN impactAsync(Light) в handleSelectLanguage (profile.tsx:210).
+                                Haptics.light()
+                                scope.launch { chooseAppLanguage(settings, language) }
+                            },
+                        )
+                    }
                 }
                 PickerCancelRow(tag = ProfilePickerTags.LANGUAGE_CANCEL) { showLanguagePicker = false }
             }
@@ -1076,18 +1082,20 @@ public fun ProfileScreen(
                             { GtMoonMark(tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(Spacing.xl)) },
                         ),
                     )
-                themeOptions.forEach { (preference, label, icon) ->
-                    OptionRow(
-                        label = label,
-                        selected = resolvedTheme == preference,
-                        leadingIcon = icon,
-                        onClick = {
-                            showThemePicker = false
-                            // RN impactAsync(Light) в handleSelectTheme (profile.tsx:224).
-                            Haptics.light()
-                            scope.launch { settings.setTheme(preference) }
-                        },
-                    )
+                PickerOptions(tag = ProfilePickerTags.THEME_OPTIONS) {
+                    themeOptions.forEach { (preference, label, icon) ->
+                        OptionRow(
+                            label = label,
+                            selected = resolvedTheme == preference,
+                            leadingIcon = icon,
+                            onClick = {
+                                showThemePicker = false
+                                // RN impactAsync(Light) в handleSelectTheme (profile.tsx:224).
+                                Haptics.light()
+                                scope.launch { settings.setTheme(preference) }
+                            },
+                        )
+                    }
                 }
                 PickerCancelRow(tag = ProfilePickerTags.THEME_CANCEL) { showThemePicker = false }
             }
@@ -1424,6 +1432,8 @@ internal object ProfilePickerTags {
     const val TIME_CANCEL = "profile_timePicker_cancel"
     const val LANGUAGE_CANCEL = "profile_languagePicker_cancel"
     const val THEME_CANCEL = "profile_themePicker_cancel"
+    const val LANGUAGE_OPTIONS = "profile_languagePicker_options"
+    const val THEME_OPTIONS = "profile_themePicker_options"
 }
 
 /**
@@ -1444,6 +1454,23 @@ private fun PickerCancelRow(tag: String, onClick: () -> Unit) {
             .clickable(role = Role.Button, onClick = onClick)
             .wrapContentHeight()
             .testTag(tag),
+    )
+}
+
+/**
+ * Опции пикера между заголовком и Cancel. Когда они не помещаются в окно диалога (малый экран,
+ * крупный шрифт, больше языков), список прокручивается, а не сжимает последние строки до нуля;
+ * когда помещаются — выглядит как раньше.
+ */
+@Composable
+private fun ColumnScope.PickerOptions(tag: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier
+            .weight(1f, fill = false)
+            .verticalScroll(rememberScrollState())
+            .testTag(tag),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        content = content,
     )
 }
 

@@ -188,7 +188,7 @@ import site.xmpp.greenthumb.ui.res.plantDetails_yesterday
 import site.xmpp.greenthumb.ui.res.species_change
 import site.xmpp.greenthumb.ui.res.species_choose
 import site.xmpp.greenthumb.ui.res.species_clear
-import site.xmpp.greenthumb.ui.res.species_light
+import site.xmpp.greenthumb.ui.res.species_lightLine
 import site.xmpp.greenthumb.ui.res.species_notSet
 import site.xmpp.greenthumb.ui.res.species_tip
 import site.xmpp.greenthumb.ui.res.species_title
@@ -1604,7 +1604,7 @@ private fun SpeciesCard(info: PlantSpeciesInfo, language: String) {
                 )
                 Spacer(modifier = Modifier.height(Spacing.sm))
                 Text(
-                    text = stringResource(Res.string.species_light) + ": " + speciesLightLabel(entry.light),
+                    text = stringResource(Res.string.species_lightLine, speciesLightLabel(entry.light)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = scheme.onSurface,
                 )

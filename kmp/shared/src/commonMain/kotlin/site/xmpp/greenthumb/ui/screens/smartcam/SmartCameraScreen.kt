@@ -116,7 +116,7 @@ import site.xmpp.greenthumb.ui.res.common_cancel
 import site.xmpp.greenthumb.ui.res.common_error
 import site.xmpp.greenthumb.ui.res.common_galleryPermissionDenied
 import site.xmpp.greenthumb.ui.res.common_permissionDeniedTitle
-import site.xmpp.greenthumb.ui.res.diagnosis_journalCaptionPrefix
+import site.xmpp.greenthumb.ui.res.diagnosis_journalCaption
 import site.xmpp.greenthumb.ui.res.diagnosis_loading
 import site.xmpp.greenthumb.ui.res.diagnosis_notePlaceholder
 import site.xmpp.greenthumb.ui.res.diagnosis_photoLoadFailed
@@ -1013,7 +1013,8 @@ private fun ResultContent(
     val scheme = MaterialTheme.colorScheme
     // Without a camera the next photo comes from the gallery too, so "Take another" would not be honest.
     val anotherPhoto = stringResource(if (galleryOnly) Res.string.smartcam_chooseAnother else Res.string.smartcam_retake)
-    val captionPrefix = stringResource(Res.string.diagnosis_journalCaptionPrefix)
+    // Без аргументов stringResource оставляет %1$s: шаблон заполняет DiagnosisJournal.caption.
+    val captionTemplate = stringResource(Res.string.diagnosis_journalCaption)
     val words = Likelihood.entries.associateWith { likelihoodWord(it) }
     val phase = controller.phase
 
@@ -1092,7 +1093,7 @@ private fun ResultContent(
                     onSave = {
                         controller.saveToJournal(
                             scope,
-                            DiagnosisJournal.caption(captionPrefix, phase.result.causes) { words.getValue(it) },
+                            DiagnosisJournal.caption(captionTemplate, phase.result.causes) { words.getValue(it) },
                         )
                     },
                     onDone = onClose,

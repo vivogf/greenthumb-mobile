@@ -447,7 +447,7 @@
     <string name="species_title">Specie</string>
     <string name="species_searchHint">Nome o nome scientifico</string>
     <string name="species_noResults">Nessuna specie trovata</string>
-    <string name="species_light">Luce</string>
+    <string name="species_lightLine">Luce: %1$s</string>
     <string name="species_lightLow">Poca luce</string>
     <string name="species_lightMedium">Luce media</string>
     <string name="species_lightBrightIndirect">Luce intensa indiretta</string>
@@ -530,7 +530,7 @@
     <string name="diagnosis_savedToJournal">Salvato nel diario</string>
     <string name="diagnosis_saveFailed">Impossibile salvare. Riprova.</string>
     <string name="diagnosis_done">Fatto</string>
-    <string name="diagnosis_journalCaptionPrefix">Controllo della pianta</string>
+    <string name="diagnosis_journalCaption">Controllo della pianta: %1$s</string>
     <string name="diagnosis_photoLoading">Caricamento della foto della pianta…</string>
     <string name="diagnosis_photoLoadFailed">Impossibile caricare la foto. Scattane una nuova.</string>
     <string name="diagnosis_photoLoadFailedGallery">Impossibile caricare la foto. Scegli un’altra foto.</string>
@@ -679,12 +679,12 @@
     <string name="data_importFailedNote">Alcuni elementi non sono stati importati. Importa di nuovo lo stesso file per riprovare: nulla verrà aggiunto due volte.</string>
     <string name="data_importDone">Fatto</string>
     <string name="data_importClose">Chiudi</string>
-    <string name="data_importErrorNotZip">Questo file non è un export di GreenThumb: non è un archivio zip. Nulla è stato importato.</string>
-    <string name="data_importErrorNoManifest">Questo file zip non è un export di GreenThumb: non contiene manifest.json. Nulla è stato importato.</string>
-    <string name="data_importErrorDamaged">Il file di export è danneggiato e non può essere importato. Nulla è stato importato.</string>
-    <string name="data_importErrorNotExport">Questo file non è un export di GreenThumb. Nulla è stato importato.</string>
+    <string name="data_importErrorNotZip">Questo file non è un’esportazione di GreenThumb: non è un archivio zip. Nulla è stato importato.</string>
+    <string name="data_importErrorNoManifest">Questo file zip non è un’esportazione di GreenThumb: non contiene manifest.json. Nulla è stato importato.</string>
+    <string name="data_importErrorDamaged">Il file di esportazione è danneggiato e non può essere importato. Nulla è stato importato.</string>
+    <string name="data_importErrorNotExport">Questo file non è un’esportazione di GreenThumb. Nulla è stato importato.</string>
     <string name="data_importErrorNewer">Questo file è stato creato da una versione più recente di GreenThumb. Aggiorna l’app e riprova. Nulla è stato importato.</string>
-    <string name="data_importErrorMissingPhoto">Il file di export è incompleto: una foto elencata manca al suo interno. Nulla è stato importato.</string>
+    <string name="data_importErrorMissingPhoto">Il file di esportazione è incompleto: una foto elencata manca al suo interno. Nulla è stato importato.</string>
     <string name="data_importErrorUnreadable">Impossibile leggere il file. Riprova o scegli un altro file. Nulla è stato importato.</string>
     <plurals name="data_importPlants">
         <item quantity="one">%1$d pianta</item>

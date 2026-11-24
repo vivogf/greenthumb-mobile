@@ -466,7 +466,7 @@
     <string name="species_title">Вид</string>
     <string name="species_searchHint">Название или латинское имя</string>
     <string name="species_noResults">Ничего не найдено</string>
-    <string name="species_light">Освещение</string>
+    <string name="species_lightLine">Освещение: %1$s</string>
     <string name="species_lightLow">Тень</string>
     <string name="species_lightMedium">Полутень</string>
     <string name="species_lightBrightIndirect">Яркий рассеянный свет</string>
@@ -552,7 +552,7 @@
     <string name="diagnosis_savedToJournal">Сохранено в журнал</string>
     <string name="diagnosis_saveFailed">Не удалось сохранить. Попробуйте ещё раз.</string>
     <string name="diagnosis_done">Готово</string>
-    <string name="diagnosis_journalCaptionPrefix">Что с растением?</string>
+    <string name="diagnosis_journalCaption">Что с растением?: %1$s</string>
     <string name="diagnosis_photoLoading">Загружаем фото растения…</string>
     <string name="diagnosis_photoLoadFailed">Не удалось загрузить фото. Снимите новое.</string>
     <string name="diagnosis_photoLoadFailedGallery">Не удалось загрузить фото. Выберите другое фото.</string>

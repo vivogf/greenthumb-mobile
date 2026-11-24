@@ -447,7 +447,7 @@
     <string name="species_title">Art</string>
     <string name="species_searchHint">Name oder wissenschaftlicher Name</string>
     <string name="species_noResults">Keine Arten gefunden</string>
-    <string name="species_light">Licht</string>
+    <string name="species_lightLine">Licht: %1$s</string>
     <string name="species_lightLow">Wenig Licht</string>
     <string name="species_lightMedium">Mittleres Licht</string>
     <string name="species_lightBrightIndirect">Hell, indirektes Licht</string>
@@ -530,7 +530,7 @@
     <string name="diagnosis_savedToJournal">Im Tagebuch gespeichert</string>
     <string name="diagnosis_saveFailed">Speichern fehlgeschlagen. Versuche es erneut.</string>
     <string name="diagnosis_done">Fertig</string>
-    <string name="diagnosis_journalCaptionPrefix">Pflanzenprüfung</string>
+    <string name="diagnosis_journalCaption">Pflanzenprüfung: %1$s</string>
     <string name="diagnosis_photoLoading">Pflanzenfoto wird geladen…</string>
     <string name="diagnosis_photoLoadFailed">Das Foto konnte nicht geladen werden. Nimm ein neues auf.</string>
     <string name="diagnosis_photoLoadFailedGallery">Das Foto konnte nicht geladen werden. Wähle ein anderes Foto.</string>

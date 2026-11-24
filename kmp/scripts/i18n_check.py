@@ -173,7 +173,7 @@ KMP_ONLY_KEYS = {
     "species.title",
     "species.searchHint",
     "species.noResults",
-    "species.light",
+    "species.lightLine",
     "species.lightLow",
     "species.lightMedium",
     "species.lightBrightIndirect",
@@ -220,7 +220,7 @@ KMP_ONLY_KEYS = {
     "diagnosis.savedToJournal",
     "diagnosis.saveFailed",
     "diagnosis.done",
-    "diagnosis.journalCaptionPrefix",
+    "diagnosis.journalCaption",
     "diagnosis.photoLoading",
     "diagnosis.photoLoadFailed",
     # Gallery-only smart camera (iOS): the cover-load-failure hint without "take a new one".

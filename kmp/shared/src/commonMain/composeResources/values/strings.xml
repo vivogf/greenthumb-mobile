@@ -456,7 +456,7 @@
     <string name="species_title">Species</string>
     <string name="species_searchHint">Name or scientific name</string>
     <string name="species_noResults">No species found</string>
-    <string name="species_light">Light</string>
+    <string name="species_lightLine">Light: %1$s</string>
     <string name="species_lightLow">Low light</string>
     <string name="species_lightMedium">Medium light</string>
     <string name="species_lightBrightIndirect">Bright indirect light</string>
@@ -542,7 +542,7 @@
     <string name="diagnosis_savedToJournal">Saved to journal</string>
     <string name="diagnosis_saveFailed">Could not save. Try again.</string>
     <string name="diagnosis_done">Done</string>
-    <string name="diagnosis_journalCaptionPrefix">Plant check</string>
+    <string name="diagnosis_journalCaption">Plant check: %1$s</string>
     <string name="diagnosis_photoLoading">Loading the plant photo…</string>
     <string name="diagnosis_photoLoadFailed">Could not load the photo. Take a new one.</string>
     <string name="diagnosis_photoLoadFailedGallery">Could not load the photo. Choose another photo.</string>

@@ -447,7 +447,7 @@
     <string name="species_title">Espécie</string>
     <string name="species_searchHint">Nome ou nome científico</string>
     <string name="species_noResults">Nenhuma espécie encontrada</string>
-    <string name="species_light">Luz</string>
+    <string name="species_lightLine">Luz: %1$s</string>
     <string name="species_lightLow">Pouca luz</string>
     <string name="species_lightMedium">Luz média</string>
     <string name="species_lightBrightIndirect">Luz indireta forte</string>
@@ -530,7 +530,7 @@
     <string name="diagnosis_savedToJournal">Salvo no diário</string>
     <string name="diagnosis_saveFailed">Não foi possível salvar. Tente novamente.</string>
     <string name="diagnosis_done">Pronto</string>
-    <string name="diagnosis_journalCaptionPrefix">Verificação da planta</string>
+    <string name="diagnosis_journalCaption">Verificação da planta: %1$s</string>
     <string name="diagnosis_photoLoading">Carregando a foto da planta…</string>
     <string name="diagnosis_photoLoadFailed">Não foi possível carregar a foto. Tire uma nova.</string>
     <string name="diagnosis_photoLoadFailedGallery">Não foi possível carregar a foto. Escolha outra foto.</string>
