@@ -7,7 +7,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /**
- * Перевод каталога волны 1 (es, pt-BR, de): подсказка есть у каждой записи и сохраняет все числа
+ * Перевод каталога волны 1 (es, pt-BR, de, fr, it): подсказка есть у каждой записи и сохраняет все числа
  * английского оригинала; имени на языке может не быть — тогда показывается английское.
  */
 class SpeciesCatalogWave1Test {
@@ -16,7 +16,7 @@ class SpeciesCatalogWave1Test {
         File("src/commonMain/composeResources/files/species_catalog.json").readText(),
     )
     private val repository = CatalogRepository(catalog.species)
-    private val languages = listOf("es", "pt-BR", "de")
+    private val languages = listOf("es", "pt-BR", "de", "fr", "it")
     private val number = Regex("""\d+(?:[.,]\d+)?""")
 
     private fun numbers(text: String): List<String> =
@@ -49,11 +49,19 @@ class SpeciesCatalogWave1Test {
     @Test
     fun entry_without_a_local_name_shows_the_english_name() {
         val adansonii = repository.byId("monstera-adansonii")!!
-        languages.forEach { language ->
+        listOf("es", "pt-BR", "de", "it").forEach { language ->
             assertEquals(null, adansonii.names.exactly(language), "monstera-adansonii names.$language")
             assertEquals("Swiss cheese vine", adansonii.nameFor(language))
         }
         assertEquals("Fensterblatt", repository.byId("monstera-deliciosa")!!.nameFor("de"))
+        // Во французском у адансони есть своё имя, поэтому запасной путь проверяется на другом виде.
+        val erubescens = repository.byId("philodendron-erubescens")!!
+        listOf("fr", "it").forEach { language ->
+            assertEquals(null, erubescens.names.exactly(language), "philodendron-erubescens names.$language")
+            assertEquals(erubescens.names.en, erubescens.nameFor(language))
+        }
+        assertEquals("monstera d’Adanson", adansonii.nameFor("fr"))
+        assertEquals("tronchetto della felicità", repository.byId("dracaena-fragrans")!!.nameFor("it"))
     }
 
     @Test
@@ -67,6 +75,12 @@ class SpeciesCatalogWave1Test {
             "lengua de suegra" to "dracaena-trifasciata",
             "Schwiegermutterzunge" to "dracaena-trifasciata",
             "Weihnachtsstern" to "euphorbia-pulcherrima",
+            "fougere de boston" to "nephrolepis-exaltata",
+            "figuier pleureur" to "ficus-benjamina",
+            "langue de belle mere" to "dracaena-trifasciata",
+            "bambu della fortuna" to "dracaena-sanderiana",
+            "lingua di suocera" to "dracaena-trifasciata",
+            "stella di Natale" to "euphorbia-pulcherrima",
             // Имя pt-BR не должно совпадать с алиасом другого вида: иначе первым найдётся чужой вид.
             "primavera" to "bougainvillea-glabra",
         ).forEach { (query, id) ->

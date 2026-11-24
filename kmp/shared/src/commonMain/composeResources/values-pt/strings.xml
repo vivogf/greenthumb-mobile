@@ -671,9 +671,9 @@
     <string name="data_importAbortStop">Parar</string>
     <string name="data_importDoneTitle">Importação concluída</string>
     <string name="data_importPartialTitle">Nem tudo foi importado</string>
-    <string name="data_importSummaryPlants">Plantas: %1$d adicionadas, %2$d já existiam, %3$d falharam</string>
-    <string name="data_importSummaryEntries">Registros do diário: %1$d adicionados, %2$d já existiam, %3$d falharam</string>
-    <string name="data_importSummaryPhotos">Fotos: %1$d adicionadas, %2$d já existiam, %3$d falharam</string>
+    <string name="data_importSummaryPlants">Plantas: adicionadas %1$d, já existentes %2$d, com falha %3$d</string>
+    <string name="data_importSummaryEntries">Registros do diário: adicionados %1$d, já existentes %2$d, com falha %3$d</string>
+    <string name="data_importSummaryPhotos">Fotos: adicionadas %1$d, já existentes %2$d, com falha %3$d</string>
     <string name="data_importStoppedNote">A importação foi interrompida. Importe o mesmo arquivo novamente para adicionar o resto: nada será adicionado duas vezes.</string>
     <string name="data_importOfflineNote">A conexão caiu. Conecte-se e importe o mesmo arquivo novamente para adicionar o resto: nada será adicionado duas vezes.</string>
     <string name="data_importFailedNote">Alguns itens não puderam ser importados. Importe o mesmo arquivo novamente para tentar de novo: nada será adicionado duas vezes.</string>
