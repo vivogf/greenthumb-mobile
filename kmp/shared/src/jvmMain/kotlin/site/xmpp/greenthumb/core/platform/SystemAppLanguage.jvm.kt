@@ -1,5 +1,8 @@
 package site.xmpp.greenthumb.core.platform
 
-internal actual fun systemAppLanguageOverride(): String? = null
+import site.xmpp.greenthumb.core.storage.AppPreferencesStore
 
-internal actual fun appLanguageMirroredToSystem(): Boolean = false
+internal actual fun systemAppLanguageOverride(): String? = null
+internal actual val canChooseSystemAppLanguage: Boolean = false
+
+internal actual suspend fun syncSystemAppLanguage(settings: AppPreferencesStore, tag: String?) {}

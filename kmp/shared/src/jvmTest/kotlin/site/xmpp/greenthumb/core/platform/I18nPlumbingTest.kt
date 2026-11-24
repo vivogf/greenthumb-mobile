@@ -165,6 +165,41 @@ class I18nPlumbingTest {
         assertEquals(AppLanguage.Ru, settings.getLanguage())
     }
 
+    @Test
+    fun inAppSystemChoiceClearsTheMirrorAndSurvivesTwoColdStarts() = runBlocking {
+        val settings = MemorySettings().apply { setLanguage(AppLanguage.Ru) }
+        var systemOverride: String? = null
+        val mirror: (String?) -> Boolean = { tag ->
+            assertEquals(systemOverride, settings.mirroredAppLanguage)
+            systemOverride = tag
+            true
+        }
+        rememberAppLanguageMirror(settings, "ru", mirror)
+        assertEquals("ru", systemOverride)
+        assertEquals("ru", settings.getMirroredAppLanguage())
+
+        settings.clearLanguage()
+        rememberAppLanguageMirror(settings, null, mirror)
+        assertNull(systemOverride)
+        assertNull(settings.getMirroredAppLanguage())
+        repeat(2) {
+            assertEquals(SettledLanguage(null, null), settledAppLanguage(settings, systemOverride).first())
+        }
+    }
+
+    @Test
+    fun unavailableMirrorDoesNotRecordAnAndroidSystemChoice() = runBlocking {
+        val settings = MemorySettings().apply { setLanguage(AppLanguage.Ru) }
+        rememberAppLanguageMirror(settings, "ru") { false }
+        assertNull(settings.getMirroredAppLanguage())
+        assertEquals(SettledLanguage(AppLanguage.Ru, AppLanguage.Ru), settledAppLanguage(settings, null).first())
+
+        rememberAppLanguageMirror(settings, "ru") { true }
+        assertEquals("ru", settings.getMirroredAppLanguage())
+        rememberAppLanguageMirror(settings, null) { false }
+        assertEquals("ru", settings.getMirroredAppLanguage())
+    }
+
     // Смена языка при включённых пушах переподписывает (architecture §9 Q3).
 
     private class RecordingPush(var enabled: Boolean) : PushTokens() {

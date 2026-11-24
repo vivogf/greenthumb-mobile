@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import site.xmpp.greenthumb.core.storage.AppLanguage
 import site.xmpp.greenthumb.core.storage.AppPreferencesStore
 
@@ -23,11 +25,10 @@ import site.xmpp.greenthumb.core.storage.AppPreferencesStore
  */
 internal expect fun systemAppLanguageOverride(): String?
 
-/**
- * True, если выбор языка в приложении записывается в системный выбор языка приложения (Android 13+,
- * AppLocale.remember). Только тогда пустой системный выбор после записи что-то значит.
- */
-internal expect fun appLanguageMirroredToSystem(): Boolean
+internal expect val canChooseSystemAppLanguage: Boolean
+
+/** Отразить уже сверенный выбор в системных настройках приложения (Android 13+). */
+internal expect suspend fun syncSystemAppLanguage(settings: AppPreferencesStore, tag: String?)
 
 /** Сохранённый язык после сверки на старте; [savedBefore] — значение в настройках до сверки. */
 public data class SettledLanguage(val language: AppLanguage?, val savedBefore: AppLanguage?)
@@ -83,13 +84,17 @@ public fun settledAppLanguage(settings: AppPreferencesStore, systemOverride: Str
 }
 
 /**
- * Запомнить, что [settled] записан в системный выбор языка приложения (AppLocale.remember зеркалирует
- * ненулевой выбор), чтобы следующий старт отличил сброс в системных настройках. Без зеркала — no-op.
+ * Запомнить только успешную запись системного выбора, чтобы следующий старт отличил сброс
+ * в системных настройках от отсутствия зеркала.
  */
-public suspend fun recordMirroredAppLanguage(settings: AppPreferencesStore, settled: AppLanguage?) {
-    if (!appLanguageMirroredToSystem()) return
-    val tag = settled?.wire
-    if (settings.getMirroredAppLanguage() != tag) settings.setMirroredAppLanguage(tag)
+internal suspend fun rememberAppLanguageMirror(
+    settings: AppPreferencesStore,
+    tag: String?,
+    mirror: (String?) -> Boolean,
+) {
+    if (!mirror(tag)) return
+    // LocaleManager может пересоздать Activity: запись должна пережить отмену её композиции.
+    withContext(NonCancellable) { settings.setMirroredAppLanguage(tag) }
 }
 
 /**

@@ -32,9 +32,10 @@ import site.xmpp.greenthumb.core.platform.appNightMode
 import site.xmpp.greenthumb.core.platform.effectiveAppLanguage
 import site.xmpp.greenthumb.core.platform.isSystemDarkTheme
 import site.xmpp.greenthumb.core.platform.lastWindowDark
-import site.xmpp.greenthumb.core.platform.recordMirroredAppLanguage
+import site.xmpp.greenthumb.core.platform.LocalAppLocale
 import site.xmpp.greenthumb.core.platform.settledAppLanguage
 import site.xmpp.greenthumb.core.platform.systemAppLanguageOverride
+import site.xmpp.greenthumb.core.platform.syncSystemAppLanguage
 import site.xmpp.greenthumb.core.storage.AppPreferencesStore
 import site.xmpp.greenthumb.core.storage.CurrentRecoveryKey
 import site.xmpp.greenthumb.core.storage.SessionManager
@@ -180,26 +181,16 @@ fun App(
     // Локаль (Stage 6 п.4): preference из AppSettings (greenthumb_language) после сверки с системным выбором
     // языка приложения (Android 13+: выбор в системных настройках побеждает на старте), null = системная.
     // До первого значения (чтение DataStore) кадры идут с системной локалью.
-    val languageSettle by remember(settings) { settledAppLanguage(settings, systemAppLanguageOverride()) }
+    val startupLanguageOverride = remember(settings) { systemAppLanguageOverride() }
+    val languageSettle by remember(settings) { settledAppLanguage(settings, startupLanguageOverride) }
         .collectAsState(initial = null)
     val languagePreference = languageSettle?.language
-    // Язык пушей, диагностики и распознавания — действующий язык UI (сохранённый, иначе системный из 16, иначе en).
-    val pushLanguage = effectiveAppLanguage(languagePreference).wire
-    // Запись зеркала: следующий старт отличит «по умолчанию системы» в системных настройках от отсутствия зеркала.
-    LaunchedEffect(languageSettle) {
+    LaunchedEffect(settings, languageSettle) {
         val settle = languageSettle ?: return@LaunchedEffect
-        recordMirroredAppLanguage(settings, settle.language)
+        syncSystemAppLanguage(settings, settle.language?.wire)
     }
     val sessionState by session.state.collectAsState()
     val signedInUserId = (sessionState as? SessionState.SignedIn)?.user?.id
-    // Смена языка при включённых пушах переподписывает устройство с новым кодом (architecture §9 Q3); сверка
-    // ведётся на пользователя, поэтому вход другого аккаунта тоже её запускает.
-    LaunchedEffect(languageSettle, signedInUserId, pushLanguage) {
-        val settle = languageSettle ?: return@LaunchedEffect
-        val userId = signedInUserId ?: return@LaunchedEffect
-        val before = settle.savedBefore?.wire ?: PushLanguageFollower.LEGACY_PUSH_LANGUAGE
-        PushLanguageFollower.forPush(push, settings).onLanguage(userId, pushLanguage, primeWith = before)
-    }
     // Окно после входа (Stage 7 п.2–3): RN-подавление автоперехода из show-key.
     // remember (не rememberSaveable): после смерти процесса RN-эквивалент тоже
     // потерян (mode в useState) — пользователь повторяет вход.
@@ -257,7 +248,17 @@ fun App(
     // Вердикт на процесс (гейт живёт в SessionGraph — пересоздание Activity
     // не перечитывает конфиг и не мигает контентом).
     val killSwitchVerdict by killSwitch.verdict.collectAsState()
-    AppEnvironment(customAppLocale = languagePreference?.wire) {
+    val uiLocale = if (languageSettle == null) startupLanguageOverride else languagePreference?.wire
+    AppEnvironment(customAppLocale = uiLocale) {
+        // Системный выбор читается после установки локали UI, а не из прежней локали процесса.
+        val pushLanguage = effectiveAppLanguage(languagePreference, LocalAppLocale.current).wire
+        // Сверка ведётся на пользователя, поэтому вход другого аккаунта тоже её запускает.
+        LaunchedEffect(languageSettle, signedInUserId, pushLanguage) {
+            val settle = languageSettle ?: return@LaunchedEffect
+            val userId = signedInUserId ?: return@LaunchedEffect
+            val before = settle.savedBefore?.wire ?: PushLanguageFollower.LEGACY_PUSH_LANGUAGE
+            PushLanguageFollower.forPush(push, settings).onLanguage(userId, pushLanguage, primeWith = before)
+        }
         val darkTheme = resolveDarkTheme(themePreference, systemDark, themePreferenceRead, lastWindowDark)
         GreenThumbTheme(darkTheme = darkTheme) {
             SyncWindowColors(page = greenThumbExtendedColors().page, dark = darkTheme)

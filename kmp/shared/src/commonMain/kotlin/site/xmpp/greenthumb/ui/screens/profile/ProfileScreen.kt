@@ -59,6 +59,7 @@ import site.xmpp.greenthumb.core.platform.Haptics
 import site.xmpp.greenthumb.core.platform.OpenUrl
 import site.xmpp.greenthumb.core.platform.PushOutcome
 import site.xmpp.greenthumb.core.platform.PushTokens
+import site.xmpp.greenthumb.core.platform.canChooseSystemAppLanguage
 import site.xmpp.greenthumb.core.platform.platformPushIsLocalOnly
 import site.xmpp.greenthumb.core.platform.effectiveAppLanguage
 import site.xmpp.greenthumb.core.platform.platformNeedsVisibleBack
@@ -1010,10 +1011,21 @@ public fun ProfileScreen(
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = TextAlign.Center,
                 )
+                if (canChooseSystemAppLanguage) {
+                    OptionRow(
+                        label = stringResource(Res.string.profile_themeAuto),
+                        selected = languagePreference == null,
+                        onClick = {
+                            showLanguagePicker = false
+                            Haptics.light()
+                            scope.launch { settings.clearLanguage() }
+                        },
+                    )
+                }
                 // Только языки с переводом в сборке (AppLanguage.shipped = locales_config.xml).
                 AppLanguage.shipped.forEach { language ->
                     val label = language.nativeName
-                    val selected = shownLanguage == language
+                    val selected = if (canChooseSystemAppLanguage) languagePreference == language else shownLanguage == language
                     OptionRow(
                         label = label,
                         selected = selected,

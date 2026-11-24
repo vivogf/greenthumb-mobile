@@ -22,14 +22,14 @@ import java.util.Locale
  * (интермиттент 2/5, evidence r2-anomaly-en-tabs-analysis.txt; тот же класс
  * дефекта, против которого architecture.md §9 предупреждает «не полагаться
  * только на одноразовую мутацию Resources в Compose-проходе»). С M6b:
- *  - [AppLocale.remember]/[AppLocale.applyToConfiguration] вписывают выбранную
+ *  - [AppLocale.select]/[AppLocale.applyToConfiguration] вписывают выбранную
  *    локаль в конфигурацию КАЖДОЙ доставки (MainActivity.onCreate/
  *    onConfigurationChanged, до dispatch в Compose);
  *  - здесь — только синхронный `Locale.setDefault` (путь переключения языка
  *    в рантайме без доставки конфигурации: свежая композиция после смены
  *    значения читает глобальную локаль детерминированно);
  *  - из композиции Configuration меняется только вне наблюдения Compose:
- *    [AppLocale.remember] вписывает выбор в конфигурацию Application
+ *    [AppLocale.select] вписывает выбор в конфигурацию Application
  *    (VAL-WIDGET-010), Resources не обновляются.
  */
 public actual object LocalAppLocale {
@@ -41,13 +41,9 @@ public actual object LocalAppLocale {
     @Composable
     public actual infix fun provides(value: String?): ProvidedValue<*> {
         val chosen = value?.let(Locale::forLanguageTag)
-        // «Системный» (null) — системный язык приложения или первая системная локаль,
-        // а не глобальная: та может ещё нести прежний выбор приложения (ru → «системный»).
-        val new = chosen ?: AppLocale.systemLocales()[0]
-        // Детерминированный слой M6b: remember — фиксация выбора для будущих
-        // доставок конфигурации (и конфигурации Application); setDefault —
-        // немедленная видимость выбранного языка в свежих композициях.
-        AppLocale.remember(chosen)
+        // LocaleManager ещё может содержать прежний выбор до выполнения эффекта зеркала.
+        val new = chosen ?: AppLocale.deviceLocales()[0]
+        AppLocale.select(chosen)
         Locale.setDefault(new)
 
         return LocalAppLocale.provides(new.toString())
