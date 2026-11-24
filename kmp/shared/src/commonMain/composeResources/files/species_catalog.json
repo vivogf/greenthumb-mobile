@@ -19,8 +19,8 @@
         "es": "costilla de Adán",
         "pt-BR": "costela-de-adão",
         "de": "Fensterblatt",
-        "fr": "monstera",
-        "it": "monstera"
+        "fr": "faux philodendron",
+        "it": "costola di Adamo"
       },
       "aliases": {
         "ru": [
@@ -42,10 +42,11 @@
           "Köstliches Fensterblatt"
         ],
         "fr": [
+          "monstera",
           "plante gruyère"
         ],
         "it": [
-          "costola di Adamo"
+          "monstera"
         ]
       },
       "waterIntervalDays": 8,
@@ -245,7 +246,7 @@
         "es": "Deja el rizoma rastrero sobre el sustrato; si lo entierras, se pudre.",
         "pt-BR": "Deixe o rizoma rastejante sobre o substrato; se você enterrá-lo, ele apodrece.",
         "de": "Lass das kriechende Rhizom oben auf der Erde liegen; im Substrat vergraben fault es.",
-        "fr": "Laissez le rhizome rampant à la surface du terreau ; l’enfouir dans le substrat le fait pourrir.",
+        "fr": "Laissez le rhizome rampant à la surface du terreau ; l’enfouir dans le terreau le fait pourrir.",
         "it": "Lascia il rizoma strisciante sulla superficie del terriccio: se lo interri, marcisce."
       }
     },
@@ -646,11 +647,8 @@
       "names": {
         "ru": "Антуриум Андре",
         "en": "Flamingo flower",
-        "es": "anturio",
-        "pt-BR": "antúrio",
-        "de": "Große Flamingoblume",
-        "fr": "anthurium",
-        "it": "anturio"
+        "es": "flor de flamenco",
+        "de": "Große Flamingoblume"
       },
       "aliases": {
         "ru": [
@@ -662,14 +660,21 @@
           "Tailflower"
         ],
         "es": [
-          "flor de flamenco"
+          "anturio"
         ],
         "de": [
           "Flamingoblume",
           "Anthurie"
         ],
         "fr": [
+          "anthurium",
           "langue de feu"
+        ],
+        "pt-BR": [
+          "antúrio"
+        ],
+        "it": [
+          "anturio"
         ]
       },
       "waterIntervalDays": 7,
@@ -788,11 +793,8 @@
       "names": {
         "ru": "Аглаонема изменчивая",
         "en": "Chinese evergreen",
-        "es": "aglaonema",
         "pt-BR": "café-de-salão",
-        "de": "Kolbenfaden",
-        "fr": "aglaonème",
-        "it": "aglaonema"
+        "de": "Kolbenfaden"
       },
       "aliases": {
         "ru": [
@@ -807,6 +809,15 @@
         ],
         "de": [
           "Aglaonema"
+        ],
+        "es": [
+          "aglaonema"
+        ],
+        "it": [
+          "aglaonema"
+        ],
+        "fr": [
+          "aglaonème"
         ]
       },
       "waterIntervalDays": 8,
@@ -1130,8 +1141,8 @@
         "es": "Le encanta el sustrato siempre húmedo, como a una planta de pantano; en invierno puede perder las hojas y entrar en reposo.",
         "pt-BR": "Adora solo sempre úmido, como planta de brejo; no inverno pode perder as folhas e entrar em dormência.",
         "de": "Sie liebt dauerhaft feuchte Erde wie eine Sumpfpflanze; im Winter kann sie Blätter abwerfen und in Ruhe gehen.",
-        "fr": "Il adore un sol constamment humide, comme une plante de marais ; en hiver, il peut perdre ses feuilles et entrer en dormance.",
-        "it": "Ama il terreno costantemente umido, come una pianta di palude; in inverno può perdere le foglie ed entrare in riposo."
+        "fr": "Il adore un terreau constamment humide, comme une plante de marais ; en hiver, il peut perdre ses feuilles et entrer en dormance.",
+        "it": "Ama il terriccio costantemente umido, come una pianta di palude; in inverno può perdere le foglie ed entrare in riposo."
       }
     },
     {
@@ -2358,11 +2369,8 @@
       "names": {
         "ru": "Шеффлера древовидная",
         "en": "Dwarf umbrella tree",
-        "es": "chefflera",
-        "pt-BR": "cheflera",
         "de": "Strahlenaralie",
-        "fr": "arbre ombrelle",
-        "it": "schefflera"
+        "fr": "arbre ombrelle"
       },
       "aliases": {
         "ru": [
@@ -2374,6 +2382,7 @@
           "Dwarf schefflera"
         ],
         "es": [
+          "chefflera",
           "schefflera",
           "árbol paraguas"
         ],
@@ -2382,6 +2391,12 @@
         ],
         "fr": [
           "schefflera"
+        ],
+        "it": [
+          "schefflera"
+        ],
+        "pt-BR": [
+          "cheflera"
         ]
       },
       "waterIntervalDays": 8,
@@ -2539,11 +2554,7 @@
       "names": {
         "ru": "Пеперомия туполистная",
         "en": "Baby rubber plant",
-        "es": "peperomia",
-        "pt-BR": "peperômia",
-        "de": "Zwergpfeffer",
-        "fr": "pépéromia",
-        "it": "peperomia"
+        "de": "Zwergpfeffer"
       },
       "aliases": {
         "ru": [
@@ -2555,6 +2566,18 @@
         ],
         "de": [
           "Peperomie"
+        ],
+        "es": [
+          "peperomia"
+        ],
+        "pt-BR": [
+          "peperômia"
+        ],
+        "fr": [
+          "pépéromia"
+        ],
+        "it": [
+          "peperomia"
         ]
       },
       "waterIntervalDays": 10,
@@ -2712,7 +2735,6 @@
         "ru": "Пилея пеперомиевидная",
         "en": "Chinese money plant",
         "es": "planta del dinero china",
-        "pt-BR": "pilea",
         "de": "Ufopflanze",
         "fr": "plante à monnaie chinoise",
         "it": "pianta delle monete cinesi"
@@ -2732,6 +2754,9 @@
         "de": [
           "Glückstaler",
           "Pfannkuchenpflanze"
+        ],
+        "pt-BR": [
+          "pilea"
         ]
       },
       "waterIntervalDays": 8,
@@ -2758,7 +2783,7 @@
         "es": "planta de aluminio",
         "pt-BR": "planta-alumínio",
         "de": "Aluminiumpflanze",
-        "fr": "pilea"
+        "fr": "plante aluminium"
       },
       "aliases": {
         "ru": [
@@ -2767,6 +2792,9 @@
         "en": [
           "Watermelon pilea",
           "Aluminium plant"
+        ],
+        "fr": [
+          "pilea"
         ]
       },
       "waterIntervalDays": 6,
@@ -2913,7 +2941,7 @@
         "pt-BR": "lambari",
         "de": "Zebrakraut",
         "fr": "misère",
-        "it": "tradescantia"
+        "it": "erba miseria"
       },
       "aliases": {
         "ru": [
@@ -2933,6 +2961,9 @@
         ],
         "de": [
           "Dreimasterblume"
+        ],
+        "it": [
+          "tradescantia"
         ]
       },
       "waterIntervalDays": 6,
@@ -3118,11 +3149,8 @@
       "names": {
         "ru": "Колеус щитковый",
         "en": "Coleus",
-        "es": "cóleo",
-        "pt-BR": "coleus",
-        "de": "Buntnessel",
-        "fr": "coléus",
-        "it": "coleus"
+        "pt-BR": "coração-magoado",
+        "de": "Buntnessel"
       },
       "aliases": {
         "ru": [
@@ -3135,14 +3163,21 @@
           "Flame nettle"
         ],
         "es": [
+          "cóleo",
           "coleus"
         ],
         "pt-BR": [
-          "coração-magoado",
+          "coleus",
           "tapete-de-rainha"
         ],
         "de": [
           "Coleus"
+        ],
+        "fr": [
+          "coléus"
+        ],
+        "it": [
+          "coleus"
         ]
       },
       "waterIntervalDays": 4,
@@ -3156,7 +3191,7 @@
         "pt-BR": "Cresce rápido e gosta de solo úmido. Tire os botões florais para a planta não se esticar e continuar colorida.",
         "de": "Sie wächst schnell und mag feuchte Erde. Entferne Blütenknospen, damit die Pflanze nicht vergeilt und farbig bleibt.",
         "fr": "Il pousse vite et aime un terreau humide. Retirez les boutons floraux pour que la plante ne s’étiole pas et reste colorée.",
-        "it": "Cresce in fretta e ama il terreno umido. Rimuovi i boccioli così la pianta non si allunga e resta colorata."
+        "it": "Cresce in fretta e ama il terriccio umido. Rimuovi i boccioli così la pianta non si allunga e resta colorata."
       }
     },
     {
@@ -3197,7 +3232,7 @@
         "pt-BR": "Regue o substrato e mantenha as folhas secas; folhas molhadas pegam oídio com facilidade.",
         "de": "Gieß die Erde und halte die Blätter trocken; nasse Blätter bekommen leicht Mehltau.",
         "fr": "Arrosez le terreau et gardez les feuilles sèches : les feuilles mouillées attrapent facilement l’oïdium.",
-        "it": "Annaffia il terreno e tieni le foglie asciutte: le foglie bagnate prendono facilmente l’oidio."
+        "it": "Annaffia il terriccio e tieni le foglie asciutte: le foglie bagnate prendono facilmente l’oidio."
       }
     },
     {
@@ -4482,9 +4517,7 @@
       ],
       "names": {
         "ru": "Эхеверия изящная",
-        "en": "Mexican snowball",
-        "es": "echeveria",
-        "it": "echeveria"
+        "en": "Mexican snowball"
       },
       "aliases": {
         "ru": [
@@ -4493,6 +4526,12 @@
         ],
         "en": [
           "Mexican gem"
+        ],
+        "es": [
+          "echeveria"
+        ],
+        "it": [
+          "echeveria"
         ]
       },
       "waterIntervalDays": 10,
@@ -4685,11 +4724,9 @@
       "names": {
         "ru": "Каланхоэ Блосфельда",
         "en": "Flaming Katy",
-        "es": "kalanchoe",
-        "pt-BR": "calanchoê",
+        "pt-BR": "flor-da-fortuna",
         "de": "Flammendes Käthchen",
-        "fr": "kalanchoé de Blossfeld",
-        "it": "kalanchoe"
+        "fr": "kalanchoé de Blossfeld"
       },
       "aliases": {
         "ru": [
@@ -4701,10 +4738,14 @@
           "Christmas kalanchoe"
         ],
         "es": [
+          "kalanchoe",
           "calanchoe"
         ],
         "pt-BR": [
-          "flor-da-fortuna"
+          "calanchoê"
+        ],
+        "it": [
+          "kalanchoe"
         ]
       },
       "waterIntervalDays": 10,
@@ -5079,7 +5120,7 @@
         "ru": "Агава американская",
         "en": "Century plant",
         "es": "pita",
-        "pt-BR": "agave",
+        "pt-BR": "piteira",
         "de": "Amerikanische Agave",
         "fr": "agave d’Amérique",
         "it": "agave americana"
@@ -5097,7 +5138,7 @@
           "maguey"
         ],
         "pt-BR": [
-          "piteira"
+          "agave"
         ],
         "de": [
           "Hundertjährige Aloe"
@@ -6816,8 +6857,8 @@
         "es": "No tiene pseudobulbos, así que mantén el sustrato ligeramente húmedo. El sol directo la daña, así que dale luz suave.",
         "pt-BR": "Não tem pseudobulbos, então mantenha o substrato levemente úmido. Sol direto faz mal, por isso dê luz suave.",
         "de": "Sie hat keine Pseudobulben, halte das Substrat also leicht feucht. Direkte Sonne schadet ihr, gib ihr deshalb sanftes Licht.",
-        "fr": "Il n’a pas de pseudobulbes : gardez le substrat légèrement humide. Le soleil direct est nocif : offrez-lui une lumière douce.",
-        "it": "Non ha pseudobulbi, quindi tieni il mix leggermente umido. Il sole diretto è dannoso, quindi dalle una luce soffusa."
+        "fr": "Il n’a pas de pseudobulbes : gardez le terreau légèrement humide. Le soleil direct est nocif : offrez-lui une lumière douce.",
+        "it": "Non ha pseudobulbi, quindi tieni il terriccio leggermente umido. Il sole diretto è dannoso, quindi dalle una luce soffusa."
       }
     },
     {
@@ -7110,10 +7151,7 @@
       "names": {
         "ru": "Тилландсия ионанта",
         "en": "Sky plant",
-        "es": "Tillandsia",
-        "pt-BR": "tilândsia",
-        "fr": "fille de l’air",
-        "it": "tillandsia"
+        "fr": "fille de l’air"
       },
       "aliases": {
         "ru": [
@@ -7124,15 +7162,20 @@
           "Air plant"
         ],
         "es": [
+          "tillandsia",
           "clavel del aire",
           "planta de aire"
         ],
         "pt-BR": [
+          "tilândsia",
           "planta-aérea"
         ],
         "de": [
           "Tillandsie",
           "Luftpflanze"
+        ],
+        "it": [
+          "tillandsia"
         ]
       },
       "waterIntervalDays": 5,
@@ -7311,7 +7354,7 @@
         "es": "La parte superior del fruto puede enraizar: desenrosca la corona de hojas, déjala secar 2 días y plántala en sustrato ligero. Necesita luz y calor.",
         "pt-BR": "A coroa do fruto pode enraizar: torça a coroa de folhas, seque-a por 2 dias e plante em substrato leve. Precisa de luz e calor.",
         "de": "Den Fruchtschopf kannst du bewurzeln: Dreh die Blattkrone ab, lass sie 2 Tage trocknen und pflanz sie in lockere Erde. Sie braucht Licht und Wärme.",
-        "fr": "Le sommet du fruit se bouture : détachez la couronne de feuilles, laissez-la sécher 2 jours et plantez-la en terre légère. Il lui faut lumière et chaleur.",
+        "fr": "Le sommet du fruit se bouture : détachez la couronne de feuilles, laissez-la sécher 2 jours et plantez-la dans un terreau léger. Il lui faut lumière et chaleur.",
         "it": "Il ciuffo del frutto si può radicare: stacca la corona di foglie, lasciala asciugare 2 giorni e piantala in terriccio leggero. Vuole luce e caldo."
       }
     },
@@ -7375,10 +7418,7 @@
       "names": {
         "ru": "Стрептокарпус",
         "en": "Cape primrose",
-        "es": "Streptocarpus",
-        "pt-BR": "estreptocarpo",
-        "de": "Drehfrucht",
-        "fr": "streptocarpus"
+        "de": "Drehfrucht"
       },
       "aliases": {
         "ru": [
@@ -7389,6 +7429,15 @@
         ],
         "de": [
           "Streptocarpus"
+        ],
+        "es": [
+          "streptocarpus"
+        ],
+        "fr": [
+          "streptocarpus"
+        ],
+        "pt-BR": [
+          "estreptocarpo"
         ]
       },
       "waterIntervalDays": 7,
@@ -7649,11 +7698,9 @@
       "names": {
         "ru": "Примула",
         "en": "Primrose",
-        "es": "prímula",
-        "pt-BR": "prímula",
         "de": "Kissenprimel",
-        "fr": "primevère",
-        "it": "primula"
+        "fr": "primevère acaule",
+        "it": "primula comune"
       },
       "aliases": {
         "ru": [
@@ -7666,6 +7713,18 @@
         "de": [
           "Stängellose Primel",
           "Primel"
+        ],
+        "es": [
+          "prímula"
+        ],
+        "pt-BR": [
+          "prímula"
+        ],
+        "it": [
+          "primula"
+        ],
+        "fr": [
+          "primevère"
         ]
       },
       "waterIntervalDays": 4,
@@ -7805,7 +7864,7 @@
         "es": "Necesita sustrato ácido y agua blanda sin cal; no gires ni muevas la maceta cuando se formen los capullos, o se caerán.",
         "pt-BR": "Precisa de substrato ácido e água mole, sem calcário; não gire nem mova o vaso depois que os botões se formarem, senão eles caem.",
         "de": "Braucht saure Erde und weiches, kalkfreies Wasser; dreh oder bewege den Topf nicht, sobald sich Knospen bilden, sonst fallen sie ab.",
-        "fr": "Il lui faut un sol acide et une eau douce sans calcaire ; ne tournez ni ne déplacez le pot dès que les boutons se forment, sinon ils tombent.",
+        "fr": "Il lui faut un terreau acide et une eau douce sans calcaire ; ne tournez ni ne déplacez le pot dès que les boutons se forment, sinon ils tombent.",
         "it": "Vuole terriccio acido e acqua dolce senza calcare; non girare né spostare il vaso quando si formano i boccioli, o cadranno."
       }
     },
@@ -8177,7 +8236,7 @@
         "es": "alegría del hogar",
         "pt-BR": "maria-sem-vergonha",
         "de": "Fleißiges Lieschen",
-        "fr": "impatiens",
+        "fr": "impatiente de Waller",
         "it": "balsamina"
       },
       "aliases": {
@@ -8195,6 +8254,9 @@
         ],
         "pt-BR": [
           "beijinho",
+          "impatiens"
+        ],
+        "fr": [
           "impatiens"
         ]
       },
@@ -8974,7 +9036,7 @@
         "es": "Necesita sustrato ácido, agua blanda y calor por encima de 16 °C; el agua dura del grifo amarillea las hojas.",
         "pt-BR": "Precisa de substrato ácido, água mole e calor acima de 16 °C; água dura da torneira deixa as folhas amarelas.",
         "de": "Braucht saure Erde, weiches Wasser und Wärme über 16 °C; hartes Leitungswasser färbt die Blätter gelb.",
-        "fr": "Il lui faut un sol acide, de l’eau douce et plus de 16 °C ; l’eau du robinet calcaire fait jaunir les feuilles.",
+        "fr": "Il lui faut un terreau acide, de l’eau douce et plus de 16 °C ; l’eau du robinet calcaire fait jaunir les feuilles.",
         "it": "Vuole terriccio acido, acqua dolce e caldo sopra i 16 °C; l’acqua dura del rubinetto fa ingiallire le foglie."
       }
     },
@@ -9371,7 +9433,7 @@
         "es": "Prefiere sustrato ácido, aire húmedo y protección del sol fuerte; las primeras flores suelen aparecer hacia su tercer o cuarto año.",
         "pt-BR": "Prefere substrato ácido, ar úmido e proteção contra o sol forte; espere as primeiras flores por volta do terceiro ou quarto ano.",
         "de": "Mag saure Erde, feuchte Luft und Schutz vor greller Sonne; rechne mit den ersten Blüten etwa im dritten oder vierten Jahr.",
-        "fr": "Il préfère un sol acide, un air humide et une ombre face au soleil dur ; attendez les premières fleurs vers sa troisième ou quatrième année.",
+        "fr": "Il préfère un terreau acide, un air humide et une ombre face au soleil dur ; attendez les premières fleurs vers sa troisième ou quatrième année.",
         "it": "Preferisce terriccio acido, aria umida e riparo dal sole forte; aspettati i primi fiori verso il terzo o quarto anno."
       }
     },
@@ -9846,7 +9908,7 @@
         "pt-BR": "As folhas redondas não gostam de frio nem de correntes de ar; regue quando a camada superior do substrato secar.",
         "de": "Die runden Blätter mögen keine Kälte und keine Zugluft; gieß, sobald die obere Schicht des Substrats abgetrocknet ist.",
         "fr": "Les feuilles rondes n’aiment ni le froid ni les courants d’air ; arrosez quand la couche supérieure du terreau est sèche.",
-        "it": "Le foglie rotonde non amano freddo e correnti; annaffia quando lo strato superiore del mix si è asciugato."
+        "it": "Le foglie rotonde non amano freddo e correnti; annaffia quando lo strato superiore del terriccio si è asciugato."
       }
     },
     {
@@ -10339,11 +10401,7 @@
       "names": {
         "ru": "Циссус",
         "en": "Grape ivy",
-        "es": "cissus",
-        "pt-BR": "cissus",
-        "de": "Königswein",
-        "fr": "cissus",
-        "it": "cisso"
+        "de": "Königswein"
       },
       "aliases": {
         "ru": [
@@ -10354,10 +10412,20 @@
           "Venezuela treebine"
         ],
         "es": [
+          "cissus",
           "parra de interior"
         ],
         "de": [
           "Zimmerrebe"
+        ],
+        "pt-BR": [
+          "cissus"
+        ],
+        "fr": [
+          "cissus"
+        ],
+        "it": [
+          "cisso"
         ]
       },
       "waterIntervalDays": 6,
@@ -11233,11 +11301,10 @@
       "names": {
         "ru": "Шалфей",
         "en": "Sage",
-        "es": "salvia",
-        "pt-BR": "sálvia",
-        "de": "Salbei",
-        "fr": "sauge",
-        "it": "salvia"
+        "es": "salvia común",
+        "de": "Echter Salbei",
+        "fr": "sauge officinale",
+        "it": "salvia comune"
       },
       "aliases": {
         "ru": [
@@ -11248,8 +11315,20 @@
           "Garden sage"
         ],
         "de": [
-          "Echter Salbei",
+          "Salbei",
           "Gartensalbei"
+        ],
+        "es": [
+          "salvia"
+        ],
+        "it": [
+          "salvia"
+        ],
+        "pt-BR": [
+          "sálvia"
+        ],
+        "fr": [
+          "sauge"
         ]
       },
       "waterIntervalDays": 6,
@@ -11391,7 +11470,7 @@
         "es": "Necesita sol, sustrato arenoso y poca agua; recórtala ligeramente tras la floración sin cortar la madera vieja.",
         "pt-BR": "Precisa de sol, substrato arenoso e pouca água; pode levemente após a floração, sem cortar a madeira velha.",
         "de": "Braucht Sonne, kiesige Erde und wenig Wasser; schneide nach der Blüte leicht zurück, ohne ins alte Holz zu schneiden.",
-        "fr": "Il lui faut du soleil, un sol graveleux et peu d’eau ; taillez légèrement après la floraison sans couper dans le vieux bois.",
+        "fr": "Il lui faut du soleil, un terreau graveleux et peu d’eau ; taillez légèrement après la floraison sans couper dans le vieux bois.",
         "it": "Vuole sole, terriccio ghiaioso e poca acqua; dopo la fioritura spunta leggermente senza tagliare il legno vecchio."
       }
     },

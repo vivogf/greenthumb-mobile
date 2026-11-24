@@ -65,6 +65,33 @@ class FoldForSearchTest {
         assertTrue(foldForSearch("ベンジャミン").contains(foldForSearch("ジャミ")))
     }
 
+    @Test
+    fun apostrophesDoNotSplitWords() {
+        same("queue d’âne", "queue dane")
+        same("queue d'âne", "queue dane")
+        same("coda d’asino", "coda dasino")
+        same("coda d'asino", "coda dasino")
+        same("Burro's tail", "burros tail")
+        same("Burro’s tail", "burros tail")
+    }
+
+    @Test
+    fun catalogSearchFindsElidedNamesWithAndWithoutApostrophe() {
+        val repo = CatalogRepository(
+            listOf(
+                entry("sedum", mapOf("en" to "Burro's tail", "fr" to "queue d’âne", "it" to "coda d’asino")),
+                entry("aloe", mapOf("en" to "Aloe", "fr" to "aloès")),
+            ),
+        )
+        listOf(
+            "queue d’âne", "queue d'âne", "queue dane", "queue d ane",
+            "coda d’asino", "coda d'asino", "coda dasino",
+            "Burro's tail", "Burro’s tail", "burros tail",
+        ).forEach { query ->
+            assertEquals(listOf("sedum"), repo.search(query).map { it.id }, "search '$query'")
+        }
+    }
+
     private fun entry(id: String, names: Map<String, String>) = SpeciesEntry(
         id = id,
         scientificName = "Genus $id",
@@ -118,5 +145,25 @@ class FoldForSearchTest {
         assertEquals(listOf("d"), find("🌵"))
         assertEquals(listOf("a"), find("-"))
         assertEquals(4, find("  ").size)
+    }
+
+    @Test
+    fun dashboardFindsElidedNamesWithAndWithoutApostrophe() {
+        fun plant(id: String, name: String) = PlantDto(
+            id = id,
+            userId = "1",
+            name = name,
+            location = "",
+            photoUrl = "",
+            waterFrequencyDays = 7,
+            lastWateredDate = "2026-09-20",
+            createdAt = "2026-09-01T10:00:00.000Z",
+        )
+        val plants = listOf(plant("fr", "Queue d’âne"), plant("it", "Coda d'asino"), plant("en", "Burro's tail"))
+        val today = LocalDate.parse("2026-09-27")
+        fun find(query: String) = filterAndSortPlants(plants, query, DashboardFilter.All, today).map { it.id }
+        listOf("queue d’âne", "queue d'âne", "queue dane").forEach { assertEquals(listOf("fr"), find(it), it) }
+        listOf("coda d’asino", "coda d'asino", "coda dasino").forEach { assertEquals(listOf("it"), find(it), it) }
+        listOf("burro's", "burro’s", "burros tail").forEach { assertEquals(listOf("en"), find(it), it) }
     }
 }

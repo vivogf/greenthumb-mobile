@@ -20,7 +20,7 @@ public class CatalogRepository(public val entries: List<SpeciesEntry>) {
             add(entry.scientificName)
             addAll(entry.synonyms)
         }
-        Indexed(entry, raw.map(::foldForSearch).filter { it.isNotEmpty() }.distinct())
+        Indexed(entry, raw.flatMap(::searchKeys).filter { it.isNotEmpty() }.distinct())
     }
 
     private val byIdMap: Map<String, SpeciesEntry> = entries.associateBy { it.id }
@@ -84,16 +84,33 @@ public class CatalogRepository(public val entries: List<SpeciesEntry>) {
  * - combining accents of Latin, Cyrillic and Greek are dropped (é = e, ё = е), and so are Arabic harakat;
  *   other marks stay part of the word: Devanagari vowel signs and virama, the kana voicing marks (が ≠ か);
  * - targeted maps: ß → ss, dotless ı → i, katakana → hiragana, Arabic tatweel removed, ى → ي, ة → ه;
+ * - apostrophes (' ’ ‘ ʼ) are dropped without a space: «queue d’âne», «queue d'âne» and «queue dane» give one key;
  * - lower case; every run of other characters becomes one space.
  * Substring matching then also works for scripts without spaces (zh, ja).
  */
-public fun foldForSearch(text: String): String {
+public fun foldForSearch(text: String): String = fold(text, apostropheAsSpace = false)
+
+/**
+ * Ключи, по которым ищется название (каталог и дашборд): [foldForSearch] и вариант, где апостроф
+ * стал пробелом. Второй ключ сохраняет прежний поиск «queue d ane» с пробелом вместо апострофа.
+ */
+internal fun searchKeys(text: String): List<String> {
+    val joined = foldForSearch(text)
+    val spaced = fold(text, apostropheAsSpace = true)
+    return if (spaced == joined) listOf(joined) else listOf(joined, spaced)
+}
+
+private fun fold(text: String, apostropheAsSpace: Boolean): String {
     val decomposed = decomposeUnicode(text)
     val builder = StringBuilder(decomposed.length)
     var pendingSpace = false
     for (char in decomposed) {
         val code = char.code
         if (isDroppedMark(code) || code == ARABIC_TATWEEL) continue
+        if (code in APOSTROPHES) {
+            if (apostropheAsSpace) pendingSpace = true
+            continue
+        }
         val mark = char.category == CharCategory.NON_SPACING_MARK ||
             char.category == CharCategory.COMBINING_SPACING_MARK ||
             char.category == CharCategory.ENCLOSING_MARK
@@ -118,6 +135,9 @@ public fun foldForSearch(text: String): String {
 private fun isDroppedMark(code: Int): Boolean =
     code in 0x0300..0x036F || code in 0x1AB0..0x1AFF || code in 0x1DC0..0x1DFF || code in 0x20D0..0x20FF ||
         code in 0xFE20..0xFE2F || code in 0x064B..0x065F || code == 0x0670
+
+// ' ‘ ’ ʼ; полноширинный ＇ после NFKD уже обычный '.
+private val APOSTROPHES = setOf(0x0027, 0x2018, 0x2019, 0x02BC)
 
 private const val SHARP_S = 0x00DF
 private const val CAPITAL_SHARP_S = 0x1E9E

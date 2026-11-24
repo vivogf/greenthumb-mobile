@@ -87,4 +87,41 @@ class SpeciesCatalogWave1Test {
             assertEquals(id, repository.search(query).firstOrNull()?.id, "search '$query'")
         }
     }
+
+    @Test
+    fun search_finds_elided_names_with_either_apostrophe_or_none() {
+        mapOf(
+            "queue d’âne" to "sedum-morganianum",
+            "queue d'âne" to "sedum-morganianum",
+            "queue dane" to "sedum-morganianum",
+            "coda d’asino" to "sedum-morganianum",
+            "coda d'asino" to "sedum-morganianum",
+            "coda dasino" to "sedum-morganianum",
+            "fougere nid doiseau" to "asplenium-nidus",
+            "Burro's tail" to "sedum-morganianum",
+            "Burros tail" to "sedum-morganianum",
+            "Bishops cap" to "astrophytum-myriostigma",
+        ).forEach { (query, id) ->
+            assertEquals(id, repository.search(query).firstOrNull()?.id, "search '$query'")
+        }
+    }
+
+    @Test
+    fun no_wave1_name_is_a_bare_genus_shared_by_several_species() {
+        val genusCount = catalog.species.groupingBy { foldForSearch(it.scientificName.substringBefore(' ')) }.eachCount()
+        val shared = genusCount.filterValues { it > 1 }.keys
+        // Род, записанный по-местному: такое имя тоже не различает виды одного рода.
+        val localGenus = setOf(
+            "anturio", "aglaoneme", "chefflera", "cheflera", "coleo", "calanchoe", "tilandsia",
+            "estreptocarpo", "cisso", "peperomia", "primevere", "primula", "sauge", "salbei",
+        )
+        val bare = languages.flatMap { language ->
+            catalog.species.mapNotNull { entry ->
+                val name = entry.names.exactly(language) ?: return@mapNotNull null
+                val key = foldForSearch(name)
+                if (key in shared || key in localGenus) "${entry.id} names.$language = $name" else null
+            }
+        }
+        assertEquals(emptyList(), bare)
+    }
 }

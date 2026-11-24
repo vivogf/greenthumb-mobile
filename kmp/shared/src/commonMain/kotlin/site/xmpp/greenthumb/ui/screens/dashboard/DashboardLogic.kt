@@ -3,6 +3,7 @@ package site.xmpp.greenthumb.ui.screens.dashboard
 import androidx.compose.ui.unit.Dp
 import kotlinx.datetime.LocalDate
 import site.xmpp.greenthumb.catalog.foldForSearch
+import site.xmpp.greenthumb.catalog.searchKeys
 import site.xmpp.greenthumb.core.network.PlantDto
 import site.xmpp.greenthumb.data.WateringStatus
 import site.xmpp.greenthumb.data.daysUntilWatering
@@ -40,8 +41,8 @@ public fun filterAndSortPlants(
     val raw = searchQuery.trim().lowercase()
     if (query.isNotEmpty()) {
         result = result.filter { plant ->
-            foldForSearch(plant.name).contains(query) ||
-                foldForSearch(plant.location).contains(query)
+            searchKeys(plant.name).any { it.contains(query) } ||
+                searchKeys(plant.location).any { it.contains(query) }
         }
     } else if (raw.isNotEmpty()) {
         // Свёртка выбрасывает эмодзи и знаки препинания; такой запрос ищется как раньше, без свёртки.
