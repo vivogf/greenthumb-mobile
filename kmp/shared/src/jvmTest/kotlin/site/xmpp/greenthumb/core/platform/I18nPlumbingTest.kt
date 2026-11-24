@@ -124,7 +124,7 @@ class I18nPlumbingTest {
         assertEquals(SettledLanguage(null, null), settledAppLanguage(fresh, "de").first())
     }
 
-// «По умолчанию системы» в системных настройках языка приложения после зеркала — сброс выбора.
+    // «По умолчанию системы» в системных настройках языка приложения после зеркала — сброс выбора.
 
     @Test
     fun languageSettleDecisionTable() {
@@ -214,7 +214,7 @@ class I18nPlumbingTest {
         assertEquals(listOf("en"), push.resubscribed)
     }
 
-@Test
+    @Test
     fun secondAccountOnTheSameDeviceMovesItsSubscriptionOnce() = runBlocking {
         // A (подписка 0.8.2 на "ru") переезжает на en и сверяется; в пикере сохранён en.
         val settings = MemorySettings().apply { setLanguage(AppLanguage.En) }

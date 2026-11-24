@@ -99,7 +99,8 @@ class PushLanguageWireTest {
     }
 
     private class FakeSettings : AppPreferencesStore {
-        val map = mutableMapOf<String, String>()
+        // Пишет scope фолловера, читает поток теста (waitUntil).
+        val map = java.util.concurrent.ConcurrentHashMap<String, String>()
         private val languageState = MutableStateFlow<AppLanguage?>(null)
         private val themeState = MutableStateFlow<ThemePreference?>(null)
         private val layoutState = MutableStateFlow<LayoutMode?>(null)
