@@ -100,7 +100,7 @@ name: GreenThumb camera rotation (${STEP})
       true: ${STEP == 'result'}
     commands:
       - extendedWaitUntil:
-          visible: "Take another"
+          visible: "Add to my plants"
           timeout: 90000
       - assertNotVisible: "Identifying the species…"
       - assertNotVisible: "Retake"
