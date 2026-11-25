@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">GreenThumb: podlewanie</string>
+    <string name="widget_description">Rośliny, które trzeba dziś podlać</string>
+    <string name="widget_title">Podlej dziś</string>
+    <string name="widget_all_watered">Wszystkie rośliny podlane</string>
+    <string name="widget_no_plants">Dodaj pierwszą roślinę</string>
+    <string name="widget_signed_out">Otwórz aplikację</string>
+    <string name="widget_due_today">Dziś</string>
+    <string name="widget_overdue">Opóźnienie: %1$d dn.</string>
+    <string name="widget_more">+%1$d więcej</string>
+    <string name="widget_water">Podlano</string>
+    <string name="widget_water_description">Oznacz %1$s jako podlaną</string>
+</resources>

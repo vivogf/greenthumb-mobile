@@ -27,6 +27,10 @@ public object PlacePresets {
         AppLanguage.De to listOf("Wohnzimmer", "Küche", "Schlafzimmer", "Balkon", "Bad", "Büro"),
         AppLanguage.Fr to listOf("Salon", "Cuisine", "Chambre", "Balcon", "Salle de bain", "Bureau"),
         AppLanguage.It to listOf("Soggiorno", "Cucina", "Camera", "Balcone", "Bagno", "Ufficio"),
+        AppLanguage.Tr to listOf("Salon", "Mutfak", "Yatak odası", "Balkon", "Banyo", "Ofis"),
+        AppLanguage.Pl to listOf("Salon", "Kuchnia", "Sypialnia", "Balkon", "Łazienka", "Biuro"),
+        AppLanguage.Uk to listOf("Вітальня", "Кухня", "Спальня", "Балкон", "Ванна кімната", "Офіс"),
+        AppLanguage.Id to listOf("Ruang tamu", "Dapur", "Kamar tidur", "Balkon", "Kamar mandi", "Kantor"),
     )
 
     internal fun labelsFor(language: String): List<String> =

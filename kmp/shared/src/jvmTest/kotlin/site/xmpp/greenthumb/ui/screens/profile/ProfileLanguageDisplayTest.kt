@@ -127,7 +127,7 @@ class ProfileLanguageDisplayTest {
 
     @Test
     fun unshippedSystemLocaleShowsEnglish() = checkDefaultLanguage(
-        Locale.forLanguageTag("tr"),
+        Locale.forLanguageTag("sv"),
         rowLabel = "Language",
         expectedValue = "English",
         otherValue = "Русский",

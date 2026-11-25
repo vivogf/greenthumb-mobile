@@ -1,12 +1,12 @@
 # GreenThumb translation glossary
 
-One core term has one translation per language, everywhere in the app: UI strings (`composeResources/values-*/strings.xml`), widget strings (`androidApp/src/main/res/values-*/strings.xml`, `data/WidgetStrings.kt`), and the species catalog tips. Later waves add their columns to the same tables.
+One core term has one translation per language, everywhere in the app: UI strings (`composeResources/values-*/strings.xml`), widget strings (`androidApp/src/main/res/values-*/strings.xml`, `data/WidgetStrings.kt`), and the species catalog tips. Later waves use the same rows in their own language tables.
 
 Rules for every language:
 
 - The brand «GreenThumb» stays untranslated.
 - Buttons and chips use the shortest natural form.
-- The user is addressed informally where the language allows a friendly app tone: es «tú», pt-BR «você», de «du», fr «vous» (the French app norm), it «tu».
+- The user is addressed informally where the language allows a friendly app tone: es «tú», pt-BR «você», de «du», fr «vous» (the French app norm), it «tu», tr «sen», pl «ty», id «kamu». Ukrainian uses the polite plural «ви», the normal app tone for uk.
 - Apostrophes in fr and it: typographic `’` (U+2019). Compose resources show a backslash before `'` literally, and Android widget resources need no escape for `’`.
 
 ## Wave 1 (en, ru, es, pt-BR, de, fr, it)
@@ -48,7 +48,7 @@ Each cell gives the verb, the noun or the label form that the app uses. The «jo
 | diagnosis (photo check) | diagnosis | диагностика | diagnóstico | diagnóstico | Diagnose | diagnostic | diagnosi |
 | identify (by photo) | identify | распознать | identificar | identificar | bestimmen | identifier | identificare |
 
-## Where the terms are checked (VAL-I18N-035)
+## Where the terms are checked (VAL-I18N-035/036)
 
 | Key | Term row |
 |---|---|
@@ -57,7 +57,46 @@ Each cell gives the verb, the noun or the label form that the app uses. The «jo
 | `profile_recoveryKey`, `profile_recoveryKeyHint`, `login_yourRecoveryKey` | recovery key |
 | `profile_dataExport`, `data_exportTitle`, `profile_dataImport`, `data_importTitle` | export, import |
 
-`plantDetails_postponeTitle` («Is the soil still moist?») carries the soil word of the «soil moist» row (es tierra, pt-BR solo, de Erde, fr terre, it terriccio).
+`plantDetails_postponeTitle` («Is the soil still moist?») carries the soil word of the «soil moist» row in every wave (es tierra, pt-BR solo, de Erde, fr terre, it terriccio, tr toprak, pl ziemia, uk ґрунт, id tanah).
+
+## Wave 2 (tr, pl, uk, id)
+
+Each cell gives the verb, the noun or the label form that the app uses. The «journal label» row is the exact text of the journal row type (`journal_type*`).
+
+| Term | tr | pl | uk | id |
+|---|---|---|---|---|
+| plant | bitki | roślina | рослина | tanaman |
+| water (verb) | sula | podlewać | полити | siram |
+| watering (noun) | sulama | podlewanie | полив | penyiraman |
+| watered (journal label, `journal_typeWater`) | Sulandı | Podlano | Полив | Disiram |
+| fertilize (verb) | gübrele | nawozić | підживити | beri pupuk |
+| fertilizing (noun) | gübreleme | nawożenie | підживлення | pemupukan |
+| fertilized (journal label, `journal_typeFertilize`) | Gübrelendi | Nawożono | Підживлення | Dipupuk |
+| repot (verb) | saksıyı değiştir | przesadzać | пересадити | ganti pot |
+| repotting (noun) | saksı değiştirme | przesadzanie | пересаджування | ganti pot |
+| repotted (journal label, `journal_typeRepot`) | Saksısı değiştirildi | Przesadzono | Пересаджування | Ganti pot |
+| prune (verb) | budama yap | przycinać | обрізати | pangkas |
+| pruning (noun) | budama | przycinanie | обрізання | pemangkasan |
+| pruned (journal label, `journal_typePrune`) | Budandı | Przycięto | Обрізання | Dipangkas |
+| postpone (verb, button) | Ertele | Odłóż | Відкласти | Tunda |
+| postponed (journal label, `journal_typePostpone`) | Ertelendi | Odłożono | Відкладено | Ditunda |
+| soil moist | toprak nemli | ziemia wilgotna | ґрунт вологий | tanah masih lembap |
+| journal | günlük | dziennik | журнал | jurnal |
+| note | not | notatka | нотатка | catatan |
+| reminder | hatırlatma | przypomnienie | нагадування | pengingat |
+| recovery key | kurtarma anahtarı | klucz odzyskiwania | ключ відновлення | kunci pemulihan |
+| key (short, after first use) | anahtar | klucz | ключ | kunci |
+| export | dışa aktar / dışa aktarma | eksportować / eksport | експортувати / експорт | ekspor |
+| import | içe aktar / içe aktarma | importować / import | імпортувати / імпорт | impor |
+| season / winter mode | mevsimsel sulama / kış modu | podlewanie sezonowe / tryb zimowy | сезонний полив / зимовий режим | penyiraman musiman / mode musim dingin |
+| widget | widget | widget | віджет | widget |
+| species | tür | gatunek | вид | spesies |
+| care | bakım | pielęgnacja | догляд | perawatan |
+| due today | bugün | dziś | сьогодні | hari ini |
+| overdue | gecikmiş | opóźnienie | прострочено | terlambat |
+| sign in / sign out | giriş yap / çıkış yap | zalogować się / wylogować się | увійти / вийти | masuk / keluar |
+| diagnosis (photo check) | tanı | diagnoza | діагностика | diagnosis |
+| identify (by photo) | tanımla | rozpoznać | розпізнати | kenali |
 
 ## Catalog tip terms (wave 1)
 

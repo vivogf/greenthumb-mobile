@@ -20,12 +20,13 @@ import site.xmpp.greenthumb.ui.res.allPluralStringResources
  * VAL-I18N-023: каждый плюрал при 0, 1, 2, 5, 21 во всех поставляемых языках рендерится формой CLDR.
  *
  * Ожидаемая форма считается здесь своими правилами CLDR (не рантаймом CMP), текст берётся из
- * strings.xml папки языка: fr и pt — 0 и 1 → one; es, de, it, en — только 1 → one; ru — one/few/many.
+ * strings.xml папки языка: fr и pt — 0 и 1 → one; es, de, it, en, tr — только 1 → one;
+ * ru, pl, uk — one/few/many; id — всегда other.
  */
 @OptIn(ExperimentalTestApi::class, ExperimentalResourceApi::class)
 class PluralFormsTest {
 
-    private val counts = listOf(0, 1, 2, 5, 21)
+    private val counts = listOf(0, 1, 2, 5, 12, 21, 22, 100)
     private var originalLocale: Locale? = null
 
     @AfterTest
@@ -35,10 +36,24 @@ class PluralFormsTest {
 
     private fun cldrCategory(language: AppLanguage, n: Int): String = when (language) {
         AppLanguage.Fr, AppLanguage.PtBr -> if (n == 0 || n == 1) "one" else "other"
-        AppLanguage.Ru -> when {
+        AppLanguage.Ru, AppLanguage.Uk -> when {
             n % 10 == 1 && n % 100 != 11 -> "one"
             n % 10 in 2..4 && n % 100 !in 12..14 -> "few"
             else -> "many"
+        }
+        AppLanguage.Pl -> when {
+            n == 1 -> "one"
+            n % 10 in 2..4 && n % 100 !in 12..14 -> "few"
+            else -> "many"
+        }
+        AppLanguage.Ja, AppLanguage.Ko, AppLanguage.ZhHans, AppLanguage.Id -> "other"
+        AppLanguage.Ar -> when (n) {
+            0 -> "zero"
+            1 -> "one"
+            2 -> "two"
+            in 3..10 -> "few"
+            in 11..99 -> "many"
+            else -> "other"
         }
         else -> if (n == 1) "one" else "other"
     }
@@ -61,7 +76,10 @@ class PluralFormsTest {
         val resources = Res.allPluralStringResources
         assertEquals(pluralItems(AppLanguage.En).keys, resources.keys, "plural resources in values/strings.xml")
         assertEquals(
-            listOf(AppLanguage.En, AppLanguage.Ru, AppLanguage.Es, AppLanguage.PtBr, AppLanguage.De, AppLanguage.Fr, AppLanguage.It),
+            listOf(
+                AppLanguage.En, AppLanguage.Ru, AppLanguage.Es, AppLanguage.PtBr, AppLanguage.De, AppLanguage.Fr,
+                AppLanguage.It, AppLanguage.Tr, AppLanguage.Pl, AppLanguage.Uk, AppLanguage.Id,
+            ),
             AppLanguage.shipped,
         )
         AppLanguage.shipped.forEach { language ->

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<resources>
+    <string name="widget_name">GreenThumb: sulama</string>
+    <string name="widget_description">Bugün su isteyen bitkiler</string>
+    <string name="widget_title">Bugün sula</string>
+    <string name="widget_all_watered">Tüm bitkiler sulandı</string>
+    <string name="widget_no_plants">İlk bitkini ekle</string>
+    <string name="widget_signed_out">Uygulamayı aç</string>
+    <string name="widget_due_today">Bugün</string>
+    <string name="widget_overdue">%1$d gün gecikti</string>
+    <string name="widget_more">+%1$d tane daha</string>
+    <string name="widget_water">Sulandı</string>
+    <string name="widget_water_description">%1$s bitkisini sulanmış olarak işaretle</string>
+</resources>

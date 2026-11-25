@@ -1,0 +1,78 @@
+# Indonesian sign-in helper for VAL-I18N-009 device checks.
+# Run only through render-smoke.sh: it replaces ${GT_RECOVERY_KEY} in a 0600
+# copy and redacts Maestro output. No screenshots while the key is on screen.
+#   GT_FLOW=id-signin.yaml GT_KEY_FILE=<throwaway key file> GT_DEVICE=emulator-5554 \
+#     bash kmp/maestro/render-smoke.sh run
+# The first screen can be English (fresh install) or Indonesian (system per-app
+# locale already selected); both branches end in a signed-in garden.
+appId: com.greenthumbplantcare.debug
+name: GreenThumb Indonesian sign in
+---
+- launchApp:
+    clearState: false
+- repeat:
+    times: 15
+    while:
+      notVisible: "Welcome Back|Selamat Datang Kembali"
+    commands:
+      - runFlow:
+          when:
+            visible: "Your plants, organized"
+          commands:
+            - tapOn: Skip
+      - runFlow:
+          when:
+            visible: "Key not found"
+          commands:
+            - tapOn: "Enter recovery key"
+      - runFlow:
+          when:
+            visible: "I Have a Key"
+          commands:
+            - tapOn: "I Have a Key"
+      - runFlow:
+          when:
+            visible: "Tanamanmu, tertata rapi"
+          commands:
+            - tapOn: Lewati
+      - runFlow:
+          when:
+            visible: "Kunci tidak ditemukan"
+          commands:
+            - tapOn: "Masukkan kunci pemulihan"
+      - runFlow:
+          when:
+            visible: "Saya punya kunci"
+          commands:
+            - tapOn: "Saya punya kunci"
+- runFlow:
+    when:
+      visible: "Welcome Back"
+    commands:
+      - assertVisible: "Welcome Back"
+- runFlow:
+    when:
+      visible: "Selamat Datang Kembali"
+    commands:
+      - assertVisible: "Selamat Datang Kembali"
+# The key is entered blindly: no screenshots or hierarchy dumps on this screen.
+- tapOn: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+- inputText: ${GT_RECOVERY_KEY}
+- hideKeyboard
+- runFlow:
+    when:
+      visible: "Sign In"
+    commands:
+      - tapOn: "Sign In"
+      - extendedWaitUntil:
+          visible: "My Plants"
+          timeout: 30000
+- runFlow:
+    when:
+      visible: "Masuk"
+    commands:
+      - tapOn: "Masuk"
+      - extendedWaitUntil:
+          visible: "Tanamanku"
+          timeout: 30000
+- assertVisible: "My Plants|Tanamanku"
