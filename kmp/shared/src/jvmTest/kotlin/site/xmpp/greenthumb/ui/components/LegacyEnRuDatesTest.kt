@@ -22,9 +22,9 @@ class LegacyEnRuDatesTest {
         monthLengths.forEachIndexed { monthIndex, monthLength ->
             val month = monthIndex + 1
             (1..monthLength).forEach { day ->
-                val iso = "2026-%02d-%02d".format(month, day)
                 val paddedDay = day.toString().padStart(2, '0')
                 val paddedMonth = month.toString().padStart(2, '0')
+                val iso = "2026-$paddedMonth-$paddedDay"
 
                 assertEquals("$day ${ruMonths[monthIndex]}", journalDate(iso, "ru", today).dayMonth, "ru journal $iso")
                 assertEquals("${enMonths[monthIndex]} $day", journalDate(iso, "en", today).dayMonth, "en journal $iso")
