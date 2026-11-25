@@ -81,6 +81,10 @@ class SpeciesCatalogWave1Test {
             "bambu della fortuna" to "dracaena-sanderiana",
             "lingua di suocera" to "dracaena-trifasciata",
             "stella di Natale" to "euphorbia-pulcherrima",
+            "Zebra haworthia" to "haworthiopsis-attenuata",
+            "Zebra plant" to "aphelandra-squarrosa",
+            "Plush plant" to "echeveria-pulvinata",
+            "Chenille plant" to "acalypha-hispida",
             // Имя pt-BR не должно совпадать с алиасом другого вида: иначе первым найдётся чужой вид.
             "primavera" to "bougainvillea-glabra",
         ).forEach { (query, id) ->
@@ -108,14 +112,16 @@ class SpeciesCatalogWave1Test {
 
     /**
      * Показываемое имя (своё или английское запасное) различает виды: в каждом языке волны 1 его не носит
-     * другая запись ни как имя, ни как алиас этого языка или английский алиас (поиск индексирует и английский).
+     * другая запись ни как имя, ни как алиас этого языка. Поиск индексирует и английские имена и алиасы.
      */
     @Test
     fun no_wave1_display_name_is_used_by_two_entries() {
         val collisions = languages.flatMap { language ->
             val owners = mutableMapOf<String, MutableSet<String>>()
             catalog.species.forEach { entry ->
-                (listOf(entry.nameFor(language)) + entry.aliases.forLanguage(language) + entry.aliases.en).forEach { term ->
+                val terms = listOf(entry.nameFor(language), entry.names.en) +
+                    entry.aliases.forLanguage(language) + entry.aliases.en
+                terms.forEach { term ->
                     owners.getOrPut(foldForSearch(term)) { mutableSetOf() } += entry.id
                 }
             }

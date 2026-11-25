@@ -4297,15 +4297,12 @@
       ],
       "names": {
         "ru": "Хавортия полосатая",
-        "en": "Zebra plant"
+        "en": "Zebra haworthia"
       },
       "aliases": {
         "ru": [
           "Хавортия",
           "Хавортия зебровидная"
-        ],
-        "en": [
-          "Zebra haworthia"
         ],
         "es": [
           "haworthia"
@@ -4584,15 +4581,12 @@
       "synonyms": [],
       "names": {
         "ru": "Эхеверия подушковидная",
-        "en": "Chenille plant"
+        "en": "Plush plant"
       },
       "aliases": {
         "ru": [
           "Эхеверия пушистая",
           "Эхеверия бархатная"
-        ],
-        "en": [
-          "Plush plant"
         ]
       },
       "waterIntervalDays": 14,
