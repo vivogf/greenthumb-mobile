@@ -2,6 +2,7 @@ package site.xmpp.greenthumb.ui.screens.plantdetail
 
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.number
+import site.xmpp.greenthumb.core.storage.AppLanguage
 import site.xmpp.greenthumb.ui.components.DAY_MONTH_SKELETON
 import site.xmpp.greenthumb.ui.components.dateLocaleTag
 import site.xmpp.greenthumb.ui.components.normalizePickerDate
@@ -10,9 +11,18 @@ import site.xmpp.greenthumb.ui.components.platformFormatDate
 /** Date column of a journal row: «12 окт.» / "Oct 12", and [year] only when it is not the current year. */
 internal data class JournalDate(val dayMonth: String, val year: String?)
 
-// Все языки — платформенный форматтер по скелету MMMd; год 2024 високосный, 29 февраля существует.
+// Польский и украинский журнал держит полный месяц: короткие CLDR-формы («lis», «лист.»)
+// неразличимы с номинативом, а VAL-I18N-026 требует видимый родительный падеж
+// («15 listopada», «15 листопада»). Остальные языки — компактный платформенный MMMd.
+internal fun journalDayMonthSkeleton(languageTag: String): String =
+    when (AppLanguage.fromWire(languageTag)) {
+        AppLanguage.Pl, AppLanguage.Uk -> "MMMMd"
+        else -> DAY_MONTH_SKELETON
+    }
+
+// Все языки — платформенный форматтер по скелету дня/месяца; год 2024 високосный, 29 февраля существует.
 private fun dayMonth(day: Int, month: Int, languageTag: String): String =
-    platformFormatDate(LocalDate(2024, month, day), dateLocaleTag(languageTag), DAY_MONTH_SKELETON)
+    platformFormatDate(LocalDate(2024, month, day), dateLocaleTag(languageTag), journalDayMonthSkeleton(languageTag))
 
 internal fun journalDate(isoDate: String, languageTag: String, today: LocalDate): JournalDate {
     val normalized = normalizePickerDate(isoDate) ?: return JournalDate(isoDate, null)

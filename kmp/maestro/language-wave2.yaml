@@ -1,4 +1,4 @@
-# Wave 2a language picker, live switch and key screens (tr, pl, uk, id on top of wave 1).
+# Wave 2 language picker, live switch and key screens (tr, pl, uk, id, ja, ko, zh-Hans, hi on top of wave 1).
 # Use a signed-in staging account with plants. Switches from the current language (FROM_*)
 # to the target (TO_*) through Profile → Language without a restart, then captures Profile,
 # the dashboard in list/card/grid mode, plant detail, Add Plant and Progress.
@@ -11,7 +11,7 @@
 #     -e TO_CARD="Widok kart" -e TO_GRID="Widok siatki" -e TO_LIST="Widok listy" \
 #     -e "TO_PROGRESS=Postępy i osiągnięcia" -e PLANT=Monstera kmp/maestro/language-wave2.yaml
 appId: com.greenthumbplantcare.debug
-name: GreenThumb wave 2a language switch
+name: GreenThumb wave 2 language switch
 ---
 - launchApp:
     stopApp: false
@@ -20,6 +20,12 @@ name: GreenThumb wave 2a language switch
       visible: "OK"
     commands:
       - tapOn: "OK"
+# A failed earlier run can leave the picker open; close it before using the bottom tabs.
+- runFlow:
+    when:
+      visible: ${FROM_CHOOSE}
+    commands:
+      - back
 - tapOn: ${FROM_PROFILE}
 # Profile keeps its scroll position between visits, so the row can be above or below.
 - runFlow:
@@ -56,7 +62,37 @@ name: GreenThumb wave 2a language switch
 - assertVisible: "Polski"
 - assertVisible: "Українська"
 - assertVisible: "Bahasa Indonesia"
+# The last four rows are below the fold on a phone. Scroll the picker itself,
+# assert them there, then find the target in either direction.
+- scrollUntilVisible:
+    element:
+      text: "हिन्दी"
+    direction: DOWN
+    centerElement: true
+- assertVisible: "日本語"
+- assertVisible: "한국어"
+- assertVisible: "简体中文"
+- assertVisible: "हिन्दी"
 - takeScreenshot: picker-before
+- runFlow:
+    when:
+      notVisible: ${TO_NATIVE}
+    commands:
+      - scrollUntilVisible:
+          element:
+            text: ${TO_NATIVE}
+          direction: DOWN
+          centerElement: true
+          optional: true
+- runFlow:
+    when:
+      notVisible: ${TO_NATIVE}
+    commands:
+      - scrollUntilVisible:
+          element:
+            text: ${TO_NATIVE}
+          direction: UP
+          centerElement: true
 - tapOn: ${TO_NATIVE}
 - extendedWaitUntil:
     visible: ${TO_LANGUAGE}
@@ -65,6 +101,25 @@ name: GreenThumb wave 2a language switch
 - assertVisible: ${TO_PROFILE}
 - takeScreenshot: profile-language-row
 - tapOn: ${TO_LANGUAGE}
+- runFlow:
+    when:
+      notVisible: ${TO_NATIVE}
+    commands:
+      - scrollUntilVisible:
+          element:
+            text: ${TO_NATIVE}
+          direction: DOWN
+          centerElement: true
+          optional: true
+- runFlow:
+    when:
+      notVisible: ${TO_NATIVE}
+    commands:
+      - scrollUntilVisible:
+          element:
+            text: ${TO_NATIVE}
+          direction: UP
+          centerElement: true
 - assertVisible:
     checked: true
     containsDescendants:

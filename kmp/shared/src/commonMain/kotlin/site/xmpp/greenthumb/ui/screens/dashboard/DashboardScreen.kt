@@ -1197,6 +1197,22 @@ private fun BulkActionButton(
 }
 
 /**
+ * Счётчик и success-фраза массового полива. В CJK-письменностях числительное
+ * со счётным словом пишется слитно («3株…»); в корейском арабская цифра со
+ * счётным словом тоже не получает ASCII-пробел («3개…»). В письменностях со
+ * словоразделительными пробелами стык остаётся RN-формой `"N <фраза>"`.
+ * internal — для регрессионного jvmTest.
+ */
+internal fun bulkWateredCountText(count: Int, wateredPhrase: String): String =
+    if (usesAsianCounterScript(wateredPhrase)) "$count$wateredPhrase" else "$count $wateredPhrase"
+
+private fun usesAsianCounterScript(text: String): Boolean = text.any { ch ->
+    ch in '\u4E00'..'\u9FFF' || // Han
+        ch in '\u3040'..'\u30FF' || // хирагана + катакана
+        ch in '\uAC00'..'\uD7AF' // корейские слоги
+}
+
+/**
  * Баннер массового полива: pending «Поливаем N растений/растения/растение…» /
  * success «N полито» (RN dashboard.wateringAllPending / plantsWatered).
  *
@@ -1256,9 +1272,12 @@ internal fun BulkWaterBanner(
             // Плюрализм существительного по числу политых (VAL-DASH-006):
             // ru 1/21 → «растение», 2/22 → «растения», 5/25 → «растений»;
             // en во всех количествах — «plants watered», как было.
-            "$successCount " + pluralStringResource(
-                Res.plurals.dashboard_plantsWatered,
+            bulkWateredCountText(
                 successCount,
+                pluralStringResource(
+                    Res.plurals.dashboard_plantsWatered,
+                    successCount,
+                ),
             )
         } else {
             ""

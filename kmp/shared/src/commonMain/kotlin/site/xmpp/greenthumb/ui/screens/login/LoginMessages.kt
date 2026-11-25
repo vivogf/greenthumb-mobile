@@ -27,32 +27,59 @@ import site.xmpp.greenthumb.ui.res.login_saveKeyWarningText
  */
 
 /**
- * Important-сообщение create-режима: [importantText] + пробел + [saveIt] +
- * [noRestore]. Начальный пробел [noRestore] (ru-ресурс) отрезается: склейка
- * ставит ровно один пробел, если фрагмент не начинается с тире-разделителя.
+ * Important-сообщение create-режима: [importantText] + [saveIt] + [noRestore].
+ * В письменностях с пробелами между словами стыки получают ровно один пробел;
+ * в китайско-японской строке пробелы не ставятся. Начальный пробел [noRestore]
+ * (ru-ресурс) отрезается всегда, потому что Compose Resources не гарантируют
+ * его сохранение.
  */
 internal fun buildImportantMessage(
     importantText: String,
     saveIt: String,
     noRestore: String,
-): String = "$importantText ${saveIt.trimStart()}${fragmentLead(noRestore)}"
+): String = joinWarningFragments(listOf(importantText, saveIt, noRestore))
 
 /**
  * Сообщение предупреждения show-key: [warningText] + [onlyWay] + [access] +
- * [lost] + точка (RN login.tsx:322-330 — точка после bold-фрагмента).
+ * [lost] + конечная пунктуация письменности (RN login.tsx:322-330 — точка
+ * после bold-фрагмента; для CJK и деванагари — их собственный конец фразы).
  */
 internal fun buildSaveKeyWarningMessage(
     warningText: String,
     onlyWay: String,
     access: String,
     lost: String,
-): String = "$warningText ${onlyWay.trimStart()} ${access.trimStart()} ${lost.trimStart()}."
-
-/** Пробел перед фрагментом, если он не начинается с тире-разделителя. */
-private fun fragmentLead(fragment: String): String {
-    val trimmed = fragment.trimStart()
-    return if (trimmed.startsWith("—")) " $trimmed" else trimmed
+): String {
+    val joined = joinWarningFragments(listOf(warningText, onlyWay, access, lost))
+    return if (endsWithSentenceMark(joined)) joined else joined + sentenceEnd(joined)
 }
+
+/** Стык фрагментов по правилам письменности: CJK без пробелов, остальные через один пробел. */
+private fun joinWarningFragments(fragments: List<String>): String {
+    val parts = fragments.map { it.trim() }.filter { it.isNotEmpty() }
+    val joined = parts.joinToString("")
+    val separator = if (usesCjkScript(joined)) "" else " "
+    return parts.joinToString(separator)
+}
+
+/** Han, хирагана и катакана не используют пробелы между словами; корейский хангыль использует. */
+private fun usesCjkScript(text: String): Boolean = text.any { ch ->
+    ch in '\u4E00'..'\u9FFF' || // CJK Unified Ideographs
+        ch in '\u3040'..'\u30FF' || // хирагана + катакана
+        ch in '\u3400'..'\u4DBF' // CJK Extension A
+}
+
+private fun usesDevanagari(text: String): Boolean = text.any { it in '\u0900'..'\u097F' }
+
+private fun sentenceEnd(text: String): String = when {
+    usesCjkScript(text) -> "。"
+    usesDevanagari(text) -> "।"
+    else -> "."
+}
+
+private fun endsWithSentenceMark(text: String): Boolean =
+    text.lastOrNull() in setOf('.', '。', '！', '？', '!', '?', '…', '।')
+
 
 // ---------------------------------------------------------------------------
 // Composable-обёртки: ресурсы текущей локали → чистая склейка

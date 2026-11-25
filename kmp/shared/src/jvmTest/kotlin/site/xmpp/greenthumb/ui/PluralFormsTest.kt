@@ -22,7 +22,7 @@ import site.xmpp.greenthumb.ui.res.plantDetails_daysAgo
  *
  * Ожидаемая форма считается здесь своими правилами CLDR (не рантаймом CMP), текст берётся из
  * strings.xml папки языка: fr и pt — 0 и 1 → one; es, de, it, en, tr — только 1 → one;
- * ru, pl, uk — one/few/many; id — всегда other.
+ * hi — 0 и 1 → one; ru, pl, uk — one/few/many; id, ja, ko, zh-Hans — всегда other.
  */
 @OptIn(ExperimentalTestApi::class, ExperimentalResourceApi::class)
 class PluralFormsTest {
@@ -48,6 +48,7 @@ class PluralFormsTest {
             else -> "many"
         }
         AppLanguage.Ja, AppLanguage.Ko, AppLanguage.ZhHans, AppLanguage.Id -> "other"
+        AppLanguage.Hi -> if (n == 0 || n == 1) "one" else "other"
         AppLanguage.Ar -> when (n) {
             0 -> "zero"
             1 -> "one"
@@ -80,6 +81,7 @@ class PluralFormsTest {
             listOf(
                 AppLanguage.En, AppLanguage.Ru, AppLanguage.Es, AppLanguage.PtBr, AppLanguage.De, AppLanguage.Fr,
                 AppLanguage.It, AppLanguage.Tr, AppLanguage.Pl, AppLanguage.Uk, AppLanguage.Id,
+                AppLanguage.Ja, AppLanguage.Ko, AppLanguage.ZhHans, AppLanguage.Hi,
             ),
             AppLanguage.shipped,
         )

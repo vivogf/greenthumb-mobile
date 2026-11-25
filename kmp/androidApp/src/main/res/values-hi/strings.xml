@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">GreenThumb: पानी देना</string>
+    <string name="widget_description">जिन पौधों को आज पानी चाहिए</string>
+    <string name="widget_title">आज पानी दें</string>
+    <string name="widget_all_watered">सभी पौधों को पानी मिल गया</string>
+    <string name="widget_no_plants">अपना पहला पौधा जोड़ें</string>
+    <string name="widget_signed_out">ऐप खोलें</string>
+    <string name="widget_due_today">आज</string>
+    <string name="widget_overdue">%1$d दिन विलंबित</string>
+    <string name="widget_more">+%1$d और</string>
+    <string name="widget_water">पानी दिया</string>
+    <string name="widget_water_description">%1$s को पानी दिया गया चिह्नित करें</string>
+</resources>

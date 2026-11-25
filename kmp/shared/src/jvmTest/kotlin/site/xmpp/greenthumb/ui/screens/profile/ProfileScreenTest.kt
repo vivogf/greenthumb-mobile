@@ -1162,12 +1162,12 @@ class ProfileScreenTest {
         }
     }
 
-    /** When the list fits (a 384×800 dp phone at font scale 1.0) it does not scroll: the dialog looks as before. */
+    /** When the list fits (a tall 384×1200 dp phone at font scale 1.0) it does not scroll. */
     @Test
     fun languagePicker_fits_doesNotScroll() {
         val graph = newHarness()
         graph.settings.presetEnglishSignedOut()
-        runSkikoComposeUiTest(size = Size(384f, 800f)) {
+        runSkikoComposeUiTest(size = Size(384f, 1200f)) {
             setContent { App(graph.session, graph.connectivity, graph.opener, graph.settings, graph.push) }
             openProfileTabBySemantics()
 

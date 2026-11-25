@@ -148,4 +148,28 @@ class BulkWaterBannerPluralTest {
     } finally {
         restoreLocale()
     }
+
+    @Test
+    fun cjk_and_korean_success_banner_join_the_count_without_an_ascii_space() = try {
+        rememberLocale()
+        val cases = listOf(
+            "ja" to "3株に水やりしました",
+            "zh-Hans" to "3株植物已浇水",
+            "ko" to "3개의 식물에 물을 줬어요",
+        )
+        cases.forEach { (locale, expected) ->
+            runDesktopComposeUiTest {
+                setContent {
+                    AppEnvironment(customAppLocale = locale) {
+                        GreenThumbTheme(darkTheme = false) {
+                            BulkWaterBanner(pendingCount = null, successCount = 3)
+                        }
+                    }
+                }
+                onNodeWithText(expected).assertExists()
+            }
+        }
+    } finally {
+        restoreLocale()
+    }
 }

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<resources>
+    <string name="widget_name">GreenThumb：水やり</string>
+    <string name="widget_description">今日水やりが必要な植物</string>
+    <string name="widget_title">今日の水やり</string>
+    <string name="widget_all_watered">すべての植物に水やり済み</string>
+    <string name="widget_no_plants">最初の植物を追加</string>
+    <string name="widget_signed_out">アプリを開く</string>
+    <string name="widget_due_today">今日</string>
+    <string name="widget_overdue">%1$d日遅れ</string>
+    <string name="widget_more">ほか%1$d株</string>
+    <string name="widget_water">水やり済み</string>
+    <string name="widget_water_description">%1$sを水やり済みにする</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<resources>
+    <string name="widget_name">GreenThumb：浇水</string>
+    <string name="widget_description">今天需要浇水的植物</string>
+    <string name="widget_title">今天浇水</string>
+    <string name="widget_all_watered">所有植物都已浇水</string>
+    <string name="widget_no_plants">添加你的第一株植物</string>
+    <string name="widget_signed_out">打开应用</string>
+    <string name="widget_due_today">今天</string>
+    <string name="widget_overdue">逾期%1$d天</string>
+    <string name="widget_more">还有%1$d株</string>
+    <string name="widget_water">已浇水</string>
+    <string name="widget_water_description">将%1$s标记为已浇水</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<resources>
+    <string name="widget_name">GreenThumb: 물 주기</string>
+    <string name="widget_description">오늘 물이 필요한 식물</string>
+    <string name="widget_title">오늘 물 주기</string>
+    <string name="widget_all_watered">모든 식물에 물을 줬어요</string>
+    <string name="widget_no_plants">첫 식물을 추가하세요</string>
+    <string name="widget_signed_out">앱 열기</string>
+    <string name="widget_due_today">오늘</string>
+    <string name="widget_overdue">%1$d일 지연</string>
+    <string name="widget_more">+%1$d개 더</string>
+    <string name="widget_water">물 줌</string>
+    <string name="widget_water_description">%1$s 식물을 물 줌으로 표시</string>
+</resources>

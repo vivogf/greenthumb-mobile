@@ -6,7 +6,7 @@ Rules for every language:
 
 - The brand «GreenThumb» stays untranslated.
 - Buttons and chips use the shortest natural form.
-- The user is addressed informally where the language allows a friendly app tone: es «tú», pt-BR «você», de «du», fr «vous» (the French app norm), it «tu», tr «sen», pl «ty», id «kamu». Ukrainian uses the polite plural «ви», the normal app tone for uk.
+- The user is addressed informally where the language allows a friendly app tone: es «tú», pt-BR «você», de «du», fr «vous» (the French app norm), it «tu», tr «sen», pl «ty», id «kamu». Ukrainian uses the polite plural «ви», the normal app tone for uk. Japanese and Korean use concise polite app wording; Chinese uses direct concise wording; Hindi uses polite «आप» wording.
 - Apostrophes in fr and it: typographic `’` (U+2019). Compose resources show a backslash before `'` literally, and Android widget resources need no escape for `’`.
 
 ## Wave 1 (en, ru, es, pt-BR, de, fr, it)
@@ -57,46 +57,46 @@ Each cell gives the verb, the noun or the label form that the app uses. The «jo
 | `profile_recoveryKey`, `profile_recoveryKeyHint`, `login_yourRecoveryKey` | recovery key |
 | `profile_dataExport`, `data_exportTitle`, `profile_dataImport`, `data_importTitle` | export, import |
 
-`plantDetails_postponeTitle` («Is the soil still moist?») carries the soil word of the «soil moist» row in every wave (es tierra, pt-BR solo, de Erde, fr terre, it terriccio, tr toprak, pl ziemia, uk ґрунт, id tanah).
+`plantDetails_postponeTitle` («Is the soil still moist?») carries the soil word of the «soil moist» row in every wave (es tierra, pt-BR solo, de Erde, fr terre, it terriccio, tr toprak, pl ziemia, uk ґрунт, id tanah, ja 土, ko 흙, zh-Hans 土壤, hi मिट्टी).
 
-## Wave 2 (tr, pl, uk, id)
+## Wave 2 (tr, pl, uk, id, ja, ko, zh-Hans, hi)
 
 Each cell gives the verb, the noun or the label form that the app uses. The «journal label» row is the exact text of the journal row type (`journal_type*`).
 
-| Term | tr | pl | uk | id |
-|---|---|---|---|---|
-| plant | bitki | roślina | рослина | tanaman |
-| water (verb) | sula | podlewać | полити | siram |
-| watering (noun) | sulama | podlewanie | полив | penyiraman |
-| watered (journal label, `journal_typeWater`) | Sulandı | Podlano | Полив | Disiram |
-| fertilize (verb) | gübrele | nawozić | підживити | beri pupuk |
-| fertilizing (noun) | gübreleme | nawożenie | підживлення | pemupukan |
-| fertilized (journal label, `journal_typeFertilize`) | Gübrelendi | Nawożono | Підживлення | Dipupuk |
-| repot (verb) | saksıyı değiştir | przesadzać | пересадити | ganti pot |
-| repotting (noun) | saksı değiştirme | przesadzanie | пересаджування | ganti pot |
-| repotted (journal label, `journal_typeRepot`) | Saksısı değiştirildi | Przesadzono | Пересаджування | Ganti pot |
-| prune (verb) | budama yap | przycinać | обрізати | pangkas |
-| pruning (noun) | budama | przycinanie | обрізання | pemangkasan |
-| pruned (journal label, `journal_typePrune`) | Budandı | Przycięto | Обрізання | Dipangkas |
-| postpone (verb, button) | Ertele | Odłóż | Відкласти | Tunda |
-| postponed (journal label, `journal_typePostpone`) | Ertelendi | Odłożono | Відкладено | Ditunda |
-| soil moist | toprak nemli | ziemia wilgotna | ґрунт вологий | tanah masih lembap |
-| journal | günlük | dziennik | журнал | jurnal |
-| note | not | notatka | нотатка | catatan |
-| reminder | hatırlatma | przypomnienie | нагадування | pengingat |
-| recovery key | kurtarma anahtarı | klucz odzyskiwania | ключ відновлення | kunci pemulihan |
-| key (short, after first use) | anahtar | klucz | ключ | kunci |
-| export | dışa aktar / dışa aktarma | eksportować / eksport | експортувати / експорт | ekspor |
-| import | içe aktar / içe aktarma | importować / import | імпортувати / імпорт | impor |
-| season / winter mode | mevsimsel sulama / kış modu | podlewanie sezonowe / tryb zimowy | сезонний полив / зимовий режим | penyiraman musiman / mode musim dingin |
-| widget | widget | widget | віджет | widget |
-| species | tür | gatunek | вид | spesies |
-| care | bakım | pielęgnacja | догляд | perawatan |
-| due today | bugün | dziś | сьогодні | hari ini |
-| overdue | gecikmiş | opóźnienie | прострочено | terlambat |
-| sign in / sign out | giriş yap / çıkış yap | zalogować się / wylogować się | увійти / вийти | masuk / keluar |
-| diagnosis (photo check) | tanı | diagnoza | діагностика | diagnosis |
-| identify (by photo) | tanımla | rozpoznać | розпізнати | kenali |
+| Term | tr | pl | uk | id | ja | ko | zh-Hans | hi |
+|---|---|---|---|---|---|---|---|---|
+| plant | bitki | roślina | рослина | tanaman | 植物 | 식물 | 植物 | पौधा |
+| water (verb) | sula | podlewać | полити | siram | 水やりする | 물 주기 | 浇水 | पानी देना |
+| watering (noun) | sulama | podlewanie | полив | penyiraman | 水やり | 물 주기 | 浇水 | पानी देना |
+| watered (journal label, `journal_typeWater`) | Sulandı | Podlano | Полив | Disiram | 水やり | 물 줌 | 已浇水 | पानी दिया |
+| fertilize (verb) | gübrele | nawozić | підживити | beri pupuk | 肥料を与える | 비료 주기 | 施肥 | खाद देना |
+| fertilizing (noun) | gübreleme | nawożenie | підживлення | pemupukan | 肥料 | 비료 주기 | 施肥 | खाद देना |
+| fertilized (journal label, `journal_typeFertilize`) | Gübrelendi | Nawożono | Підживлення | Dipupuk | 肥料 | 비료 줌 | 已施肥 | खाद दी |
+| repot (verb) | saksıyı değiştir | przesadzać | пересадити | ganti pot | 植え替える | 분갈이하기 | 换盆 | गमला बदलना |
+| repotting (noun) | saksı değiştirme | przesadzanie | пересаджування | ganti pot | 植え替え | 분갈이 | 换盆 | गमला बदलना |
+| repotted (journal label, `journal_typeRepot`) | Saksısı değiştirildi | Przesadzono | Пересаджування | Ganti pot | 植え替え | 분갈이 | 已换盆 | गमला बदला |
+| prune (verb) | budama yap | przycinać | обрізати | pangkas | 剪定する | 가지치기 | 修剪 | छँटाई करना |
+| pruning (noun) | budama | przycinanie | обрізання | pemangkasan | 剪定 | 가지치기 | 修剪 | छँटाई |
+| pruned (journal label, `journal_typePrune`) | Budandı | Przycięto | Обрізання | Dipangkas | 剪定 | 가지치기 | 已修剪 | छँटाई की |
+| postpone (verb, button) | Ertele | Odłóż | Відкласти | Tunda | 延期 | 미루기 | 推迟 | टालें |
+| postponed (journal label, `journal_typePostpone`) | Ertelendi | Odłożono | Відкладено | Ditunda | 延期 | 미룸 | 已推迟 | टाला गया |
+| soil moist | toprak nemli | ziemia wilgotna | ґрунт вологий | tanah masih lembap | 土が湿っている | 흙이 촉촉함 | 土壤湿润 | मिट्टी नम है |
+| journal | günlük | dziennik | журнал | jurnal | 記録 | 기록 | 记录 | इतिहास |
+| note | not | notatka | нотатка | catatan | メモ | 메모 | 备注 | टिप्पणी |
+| reminder | hatırlatma | przypomnienie | нагадування | pengingat | リマインダー | 알림 | 提醒 | अनुस्मारक |
+| recovery key | kurtarma anahtarı | klucz odzyskiwania | ключ відновлення | kunci pemulihan | 回復キー | 복구 키 | 恢复密钥 | पुनर्प्राप्ति कुंजी |
+| key (short, after first use) | anahtar | klucz | ключ | kunci | キー | 키 | 密钥 | कुंजी |
+| export | dışa aktar / dışa aktarma | eksportować / eksport | експортувати / експорт | ekspor | エクスポート | 내보내기 | 导出 | निर्यात |
+| import | içe aktar / içe aktarma | importować / import | імпортувати / імпорт | impor | インポート | 가져오기 | 导入 | आयात |
+| season / winter mode | mevsimsel sulama / kış modu | podlewanie sezonowe / tryb zimowy | сезонний полив / зимовий режим | penyiraman musiman / mode musim dingin | 季節の水やり / 冬モード | 계절별 물 주기 / 겨울 모드 | 季节性浇水 / 冬季模式 | मौसमी पानी / शीतकालीन मोड |
+| widget | widget | widget | віджет | widget | ウィジェット | 위젯 | 小组件 | विजेट |
+| species | tür | gatunek | вид | spesies | 種 | 종 | 物种 | प्रजाति |
+| care | bakım | pielęgnacja | догляд | perawatan | お手入れ | 관리 | 养护 | देखभाल |
+| due today | bugün | dziś | сьогодні | hari ini | 今日 | 오늘 | 今天 | आज |
+| overdue | gecikmiş | opóźnienie | прострочено | terlambat | 遅れ | 지연 | 逾期 | विलंबित |
+| sign in / sign out | giriş yap / çıkış yap | zalogować się / wylogować się | увійти / вийти | masuk / keluar | ログイン / ログアウト | 로그인 / 로그아웃 | 登录 / 退出登录 | प्रवेश / बाहर निकलें |
+| diagnosis (photo check) | tanı | diagnoza | діагностика | diagnosis | 診断 | 진단 | 诊断 | निदान |
+| identify (by photo) | tanımla | rozpoznać | розпізнати | kenali | 特定 | 식별 | 识别 | पहचान |
 
 ## Catalog tip terms (wave 1)
 
