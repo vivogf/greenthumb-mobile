@@ -48,6 +48,8 @@ internal expect fun platformFormatDate(date: LocalDate, localeTag: String, skele
 
 internal const val NUMERIC_DATE_SKELETON = "yMMdd"
 internal const val DAY_MONTH_SKELETON = "MMMd"
+// Полная дата для диалогов: платформа сама ставит год в порядке локали («May 1, 2025», «2025年5月1日»).
+internal const val FULL_DATE_SKELETON = "yMMMd"
 fun pickerToday(
     zone: TimeZone = TimeZone.currentSystemDefault(),
     clock: Clock = Clock.System,

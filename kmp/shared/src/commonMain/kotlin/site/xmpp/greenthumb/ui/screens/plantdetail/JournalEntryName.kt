@@ -16,13 +16,15 @@ internal const val JOURNAL_NOTE_PREVIEW_MAX = 60
 
 /**
  * How the journal names one entry: the row shows [typeLabel] and [date] in its columns, and the delete dialog
- * builds its line from the same parts ([dialogName]), so the two cannot drift apart. [notePreview] is set for
- * a note with text. Запись переноса с числом дней называется по [postponeDays] и [soilMoist] вместо
+ * uses [dialogDate] for the same calendar day. The row keeps day/month and year split into two lines; the dialog
+ * uses one platform-formatted date, because year order and punctuation are locale-specific. [notePreview] is set
+ * for a note with text. Запись переноса с числом дней называется по [postponeDays] и [soilMoist] вместо
  * [typeLabel] («Отложили на 2 дня · почва влажная»).
  */
 internal data class JournalEntryName(
     val typeLabel: StringResource,
     val date: JournalDate,
+    val dialogDate: String,
     val notePreview: String?,
     val postponeDays: Int? = null,
     val soilMoist: Boolean = false,
@@ -32,6 +34,7 @@ internal fun journalEntryName(entry: CareEventDto, locale: String, today: LocalD
     JournalEntryName(
         typeLabel = journalTypeLabel(entry.type),
         date = journalDate(entry.occurredOn, locale, today),
+        dialogDate = journalDialogDate(entry.occurredOn, locale, today),
         notePreview = entry.note
             ?.takeIf { entry.type == CareEventType.NOTE }
             ?.let(::journalNotePreview)
@@ -48,16 +51,13 @@ internal fun JournalEntryName.typeText(): String {
     return if (soilMoist) "$postponed · ${stringResource(Res.string.journal_postponeSoilMoist)}" else postponed
 }
 
-/** The row's date column on one line: «12 окт.», or «28 дек. 2025» when the row shows the year under it. */
-internal fun JournalDate.oneLine(): String = year?.let { "$dayMonth $it" } ?: dayMonth
-
-/** The care line «Подкормили · 1 авг.»: type label and date exactly as the row shows them. */
-internal fun careEntryLine(typeLabel: String, date: JournalDate): String = "$typeLabel · ${date.oneLine()}"
+/** The care line «Подкормили · 1 авг.» in the delete dialog: type label and the dialog's locale-aware date. */
+internal fun careEntryLine(typeLabel: String, dialogDate: String): String = "$typeLabel · $dialogDate"
 
 /** The entry's line in the delete dialog: a note's preview, otherwise the care line. */
 @Composable
 internal fun JournalEntryName.dialogName(): String =
-    notePreview ?: careEntryLine(typeText(), date)
+    notePreview ?: careEntryLine(typeText(), dialogDate)
 
 /**
  * A note on one line: every run of whitespace (line breaks included) becomes one space, the ends are trimmed.

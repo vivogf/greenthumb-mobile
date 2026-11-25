@@ -4,6 +4,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.number
 import site.xmpp.greenthumb.core.storage.AppLanguage
 import site.xmpp.greenthumb.ui.components.DAY_MONTH_SKELETON
+import site.xmpp.greenthumb.ui.components.FULL_DATE_SKELETON
 import site.xmpp.greenthumb.ui.components.dateLocaleTag
 import site.xmpp.greenthumb.ui.components.normalizePickerDate
 import site.xmpp.greenthumb.ui.components.platformFormatDate
@@ -29,6 +30,18 @@ internal fun journalDate(isoDate: String, languageTag: String, today: LocalDate)
     val date = LocalDate.parse(normalized)
     val year = date.year.takeIf { it != today.year }?.toString()
     return JournalDate(dayMonth(date.day, date.month.number, languageTag), year)
+}
+
+/**
+ * Дата записи для диалога удаления. В текущем году — как в колонке журнала, без года;
+ * в прошлом — полная дата платформенным `yMMMd`. Строку журнала нельзя собирать как
+ * `$dayMonth $year`: порядок года и пунктуация локальные («May 1, 2025», «2025年5月1日»).
+ */
+internal fun journalDialogDate(isoDate: String, languageTag: String, today: LocalDate): String {
+    val normalized = normalizePickerDate(isoDate) ?: return isoDate
+    val date = LocalDate.parse(normalized)
+    if (date.year == today.year) return dayMonth(date.day, date.month.number, languageTag)
+    return platformFormatDate(date, dateLocaleTag(languageTag), FULL_DATE_SKELETON)
 }
 
 /** Every day of every month: the widest one sets the shared date column width. */

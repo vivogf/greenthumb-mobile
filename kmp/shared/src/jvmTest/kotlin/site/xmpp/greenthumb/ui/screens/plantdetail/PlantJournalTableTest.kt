@@ -846,7 +846,9 @@ class PlantJournalTableTest {
 
     /**
      * 0.8.3: the delete dialog names the care entry with the row's own type label and date, between the title and
-     * the 0.8.2 explanation, and the name is a text node screen readers get. Cancel sends nothing.
+     * the 0.8.2 explanation, and the name is a text node screen readers get. A previous-year date uses the
+     * platform's full local date in the dialog, while the row keeps day/month and year in its two-line column.
+     * Cancel sends nothing.
      */
     @Test
     fun deleteDialog_namesCareEntries_likeTheirRows_andKeepsTheExplanation() {
@@ -865,7 +867,7 @@ class PlantJournalTableTest {
                     "e-repot" to if (ru) "Пересадили · 3 мая" else "Repotted · May 3",
                     "e-prune" to if (ru) "Обрезали · 15 мар." else "Pruned · Mar 15",
                     "e-water" to if (ru) "Полили · 20 сент." else "Watered · Sep 20",
-                    "e-old" to if (ru) "Полили · 28 дек." else "Watered · Dec 28",
+                    "e-old" to if (ru) "Полили · 28 дек. 2025\u202Fг." else "Watered · Dec 28, 2025",
                 )
                 val careMessage =
                     if (ru) "Запись удалится из журнала. Если на карточке ухода стоит эта дата, вернётся предыдущая."
@@ -878,7 +880,13 @@ class PlantJournalTableTest {
                     onNode(hasTestTag("journal_delete_$id"), useUnmergedTree = true).performClick()
                     waitUntil(timeoutMillis = TIMEOUT) { nodes(hasTestTag("alert_subject")).isNotEmpty() }
                     val name = dialogName()
-                    assertEquals(row, name, "$where $id: the dialog names the entry exactly as its row does")
+                    if (id == "e-old") {
+                        // Год в диалоге — полной платформенной датой («Dec 28, 2025» / «28 дек. 2025 г.»),
+                        // не ручным `$dayMonth $year` из двух строк колонки журнала.
+                        assertEquals(start, name, "$where $id: the previous-year dialog date is locale-formatted")
+                    } else {
+                        assertEquals(row, name, "$where $id: the dialog names the entry exactly as its row does")
+                    }
                     assertTrue(name.startsWith(start), "$where $id: '$name' starts with '$start'")
                     onNodeWithText(if (ru) "Удалить запись?" else "Delete this entry?").assertExists()
                     onNodeWithText(if (id == "e-water" || id == "e-old") waterMessage else careMessage).assertExists()
