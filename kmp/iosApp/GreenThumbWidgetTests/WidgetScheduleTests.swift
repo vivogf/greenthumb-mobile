@@ -114,7 +114,9 @@ final class WidgetScheduleTests: XCTestCase {
         XCTAssertEqual(WidgetSchedule.plan(snapshot: nil, now: now, timeZone: calendar.timeZone, deviceLanguage: "ru-RU"),
                        WidgetPlan(entries: [.init(date: now, content: .openApp(language: "ru"))], reloadAfter: nil))
         XCTAssertEqual(WidgetSchedule.content(snapshot: nil, at: now, timeZone: calendar.timeZone, deviceLanguage: "de"),
-                       .openApp(language: "en"))
+                       .openApp(language: "de"))
+        XCTAssertEqual(WidgetSchedule.content(snapshot: nil, at: now, timeZone: calendar.timeZone, deviceLanguage: "zh-Hans-CN"),
+                       .openApp(language: "zh-hans"))
         // An unreadable file decodes to nil and takes the same path.
         XCTAssertNil(WidgetSnapshot.decode(Data("not json".utf8)))
         XCTAssertEqual(WidgetSchedule.content(snapshot: WidgetSnapshot.decode(Data("not json".utf8)), at: now,
