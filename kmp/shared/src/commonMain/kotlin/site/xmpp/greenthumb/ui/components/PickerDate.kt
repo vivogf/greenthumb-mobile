@@ -5,7 +5,6 @@ import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
-import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import site.xmpp.greenthumb.core.storage.AppLanguage
 
@@ -13,10 +12,8 @@ import site.xmpp.greenthumb.core.storage.AppLanguage
  * Подпись и граница [GtDatePickerField].
  *
  * Формат — по языку UI, не по локали JVM и не хардкодом
- * `ru-RU` из `components/DatePickerInput.tsx`. Язык без региона: `en` →
- * `MM/dd/yyyy` (как `toLocaleDateString('en-US', {day,month:2-digit, year:numeric})`),
- * `ru` → `dd.MM.yyyy`; остальные языки — платформенный форматтер по скелету `yMMdd`.
- * Пустой или неизвестный тег — en, чтобы отсутствие языка не вернуло баг.
+ * `ru-RU` из `components/DatePickerInput.tsx`. Все языки — платформенный форматтер
+ * по скелету `yMMdd`; пустой или неизвестный тег — en, чтобы отсутствие языка не вернуло баг.
  *
  * Миллисекунды пикера — UTC-полночь календарного дня (контракт Material3),
  * не локальный момент. Сравнивать их через локальную зону нельзя: в UTC−8
@@ -34,14 +31,7 @@ fun normalizePickerDate(value: String?): String? {
 fun formatPickerDate(isoDate: String, languageTag: String): String {
     val normalized = normalizePickerDate(isoDate) ?: return isoDate
     val date = LocalDate.parse(normalized)
-    val day = date.day.toString().padStart(2, '0')
-    val month = date.month.number.toString().padStart(2, '0')
-    val year = date.year.toString()
-    return when (val tag = dateLocaleTag(languageTag)) {
-        AppLanguage.Ru.wire -> "$day.$month.$year"
-        AppLanguage.En.wire -> "$month/$day/$year"
-        else -> platformFormatDate(date, tag, NUMERIC_DATE_SKELETON)
-    }
+    return platformFormatDate(date, dateLocaleTag(languageTag), NUMERIC_DATE_SKELETON)
 }
 
 /**
