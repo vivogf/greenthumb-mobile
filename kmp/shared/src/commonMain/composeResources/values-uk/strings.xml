@@ -243,7 +243,12 @@
     <string name="plantDetails_notesSaved">Нотатки про рослину успішно збережено</string>
     <string name="plantDetails_today">Сьогодні</string>
     <string name="plantDetails_yesterday">Учора</string>
-    <string name="plantDetails_daysAgo">%1$d днів тому</string>
+    <plurals name="plantDetails_daysAgo">
+        <item quantity="one">%1$d день тому</item>
+        <item quantity="few">%1$d дні тому</item>
+        <item quantity="many">%1$d днів тому</item>
+        <item quantity="other">%1$d дня тому</item>
+    </plurals>
     <string name="plantDetails_careNotSet">Не налаштовано</string>
     <string name="plantDetails_careSetDate">Установити дату</string>
     <string name="plantDetails_careLastDoneTitle">Коли це востаннє виконували?</string>

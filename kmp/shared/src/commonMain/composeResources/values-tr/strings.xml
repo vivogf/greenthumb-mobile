@@ -275,7 +275,10 @@
     <string name="plantDetails_notesSaved">Bitki notları başarıyla kaydedildi</string>
     <string name="plantDetails_today">Bugün</string>
     <string name="plantDetails_yesterday">Dün</string>
-    <string name="plantDetails_daysAgo">%1$d gün önce</string>
+    <plurals name="plantDetails_daysAgo">
+        <item quantity="one">%1$d gün önce</item>
+        <item quantity="other">%1$d gün önce</item>
+    </plurals>
     <string name="plantDetails_careNotSet">Ayarlanmadı</string>
     <string name="plantDetails_careSetDate">Tarihi ayarla</string>
     <string name="plantDetails_careLastDoneTitle">En son ne zaman yapıldı?</string>
@@ -577,7 +580,7 @@
     <string name="smartcam_flashOff">Flaş kapalı</string>
     <string name="smartcam_shutterPlant">Bitkinin fotoğrafını çek</string>
     <string name="smartcam_shutterDisease">Hastalıklı bölgenin fotoğrafını çek</string>
-    <string name="smartcam_sendPlant">Türü tanı</string>
+    <string name="smartcam_sendPlant">Türü tanımla</string>
     <string name="smartcam_sendDisease">Bitkiyi kontrol et</string>
     <string name="smartcam_sendNotePlant">Türü bulmak için fotoğraf yalnızca bu düğmeye dokunduğunda Pl@ntNet'e gönderilir. O zamana kadar telefonda kalır.</string>
     <string name="smartcam_sendNoteDisease">Fotoğraf ve notun yalnızca bu düğmeye dokunduğunda yapay zekâ kontrolüne (OpenAI) gönderilir. O zamana kadar telefonda kalır.</string>

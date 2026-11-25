@@ -267,7 +267,9 @@
     <string name="plantDetails_notesSaved">Catatan tanaman berhasil disimpan</string>
     <string name="plantDetails_today">Hari ini</string>
     <string name="plantDetails_yesterday">Kemarin</string>
-    <string name="plantDetails_daysAgo">%1$d hari lalu</string>
+    <plurals name="plantDetails_daysAgo">
+        <item quantity="other">%1$d hari lalu</item>
+    </plurals>
     <string name="plantDetails_careNotSet">Belum dikonfigurasi</string>
     <string name="plantDetails_careSetDate">Atur tanggal</string>
     <string name="plantDetails_careLastDoneTitle">Kapan terakhir dilakukan?</string>

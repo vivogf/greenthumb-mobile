@@ -1384,7 +1384,7 @@ class PlantDetailScreenTest {
             val leftovers = onAllNodes(hasText("Осталось", substring = true), useUnmergedTree = true).fetchSemanticsNodes()
             assertTrue(leftovers.all { it.boundsInRoot.top > lastBounds.bottom }, "no «Осталось» in the watering card")
             assertTrue(
-                onAllNodes(hasText("Последний полив: 3 дн. назад", substring = true), useUnmergedTree = true)
+                onAllNodes(hasText("Последний полив: 3 дня назад", substring = true), useUnmergedTree = true)
                     .fetchSemanticsNodes().isNotEmpty(),
             )
         }

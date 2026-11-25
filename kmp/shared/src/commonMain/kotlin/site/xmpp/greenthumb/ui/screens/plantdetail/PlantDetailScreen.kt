@@ -649,7 +649,7 @@ public fun PlantDetailScreen(
             val wateredLabel = when (val label = wateredAgoLabel(plant.lastWateredDate, today)) {
                 WateredAgoLabel.Today -> todayText
                 WateredAgoLabel.Yesterday -> yesterdayText
-                is WateredAgoLabel.DaysAgo -> stringResource(Res.string.plantDetails_daysAgo, label.days)
+                is WateredAgoLabel.DaysAgo -> pluralStringResource(Res.plurals.plantDetails_daysAgo, label.days, label.days)
             }
 
             val headerScrim = headerNeedsScrim(

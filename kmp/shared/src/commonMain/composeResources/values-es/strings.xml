@@ -275,7 +275,10 @@
     <string name="plantDetails_notesSaved">Notas de la planta guardadas correctamente</string>
     <string name="plantDetails_today">Hoy</string>
     <string name="plantDetails_yesterday">Ayer</string>
-    <string name="plantDetails_daysAgo">Hace %1$d días</string>
+    <plurals name="plantDetails_daysAgo">
+        <item quantity="one">Hace %1$d día</item>
+        <item quantity="other">Hace %1$d días</item>
+    </plurals>
     <string name="plantDetails_careNotSet">Sin configurar</string>
     <string name="plantDetails_careSetDate">Indica la fecha</string>
     <string name="plantDetails_careLastDoneTitle">¿Cuándo se hizo por última vez?</string>

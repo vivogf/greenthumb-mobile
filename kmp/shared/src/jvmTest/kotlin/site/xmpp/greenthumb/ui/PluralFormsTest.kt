@@ -15,6 +15,7 @@ import site.xmpp.greenthumb.core.platform.AppEnvironment
 import site.xmpp.greenthumb.core.storage.AppLanguage
 import site.xmpp.greenthumb.ui.res.Res
 import site.xmpp.greenthumb.ui.res.allPluralStringResources
+import site.xmpp.greenthumb.ui.res.plantDetails_daysAgo
 
 /**
  * VAL-I18N-023: каждый плюрал при 0, 1, 2, 5, 21 во всех поставляемых языках рендерится формой CLDR.
@@ -104,5 +105,32 @@ class PluralFormsTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun ukrainian_days_ago_uses_the_correct_word_form_for_integer_counts() {
+        if (originalLocale == null) originalLocale = Locale.getDefault()
+        val rendered = mutableMapOf<Int, String>()
+        val countsToCheck = listOf(1, 2, 3, 4, 5, 21, 22)
+        runDesktopComposeUiTest {
+            setContent {
+                AppEnvironment(customAppLocale = AppLanguage.Uk.wire) {
+                    countsToCheck.forEach { n ->
+                        rendered[n] = pluralStringResource(Res.plurals.plantDetails_daysAgo, n, n)
+                    }
+                }
+            }
+            waitForIdle()
+        }
+        val expected = mapOf(
+            1 to "1 день тому",
+            2 to "2 дні тому",
+            3 to "3 дні тому",
+            4 to "4 дні тому",
+            5 to "5 днів тому",
+            21 to "21 день тому",
+            22 to "22 дні тому",
+        )
+        countsToCheck.forEach { n -> assertEquals(expected.getValue(n), rendered[n], "uk daysAgo n=$n") }
     }
 }

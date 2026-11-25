@@ -291,7 +291,12 @@
     <string name="plantDetails_notesSaved">Заметки сохранены</string>
     <string name="plantDetails_today">Сегодня</string>
     <string name="plantDetails_yesterday">Вчера</string>
-    <string name="plantDetails_daysAgo">%1$d дн. назад</string>
+    <plurals name="plantDetails_daysAgo">
+        <item quantity="one">%1$d день назад</item>
+        <item quantity="few">%1$d дня назад</item>
+        <item quantity="many">%1$d дней назад</item>
+        <item quantity="other">%1$d дня назад</item>
+    </plurals>
     <string name="plantDetails_careNotSet">Не настроено</string>
     <string name="plantDetails_careSetDate">Укажите дату</string>
     <string name="plantDetails_careLastDoneTitle">Когда это делали последний раз?</string>

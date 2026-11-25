@@ -554,6 +554,15 @@ KMP_REWRITTEN_TEXT_KEYS = frozenset({
 RN_STRINGS_AS_KMP_PLURALS = frozenset({
     "dashboard.plantsWatered",
     "dashboard.wateringAllPending",
+    "plantDetails.daysAgo",
+})
+
+# У «days ago» одна RN-строка не может выразить ни английский singular, ни
+# полноценные slavic-формы. KMP намеренно переписывает quantity-тексты
+# (как и массовый полив выше дополняет RN), поэтому наличие RN-базы и форм CLDR
+# проверяется, а совпадение текста с RN — нет.
+KMP_REWRITTEN_PLURAL_KEYS = frozenset({
+    "plantDetails.daysAgo",
 })
 
 # Полный набор quantity KMP-плюрала поверх RN-строки (см. выше).
@@ -967,6 +976,7 @@ def main():
         for n in extra_p:
             problems.append(f"{lang}: лишний <plurals name=\"{n}\">")
         rewritten = {to_res_name(k) for k in KMP_REWRITTEN_TEXT_KEYS}
+        rewritten_plurals = {to_res_name(k) for k in KMP_REWRITTEN_PLURAL_KEYS}
         for n, txt in exp_strings.items():
             if n in rewritten:
                 continue
@@ -981,6 +991,11 @@ def main():
             for q, txt in quantities.items():
                 if q not in got_q:
                     problems.append(f"{lang}: {n} — нет quantity \"{q}\"")
+                elif n in rewritten_plurals:
+                    if placeholders(got_q[q]) != placeholders(txt):
+                        problems.append(
+                            f"{lang}: {n}[{q}] — плейсхолдеры {placeholders(got_q[q])} ≠ RN {placeholders(txt)}"
+                        )
                 elif got_q[q] != txt:
                     problems.append(
                         f"{lang}: {n}[{q}] не совпадает:\n  RN:  {txt!r}\n  XML: {got_q[q]!r}"
