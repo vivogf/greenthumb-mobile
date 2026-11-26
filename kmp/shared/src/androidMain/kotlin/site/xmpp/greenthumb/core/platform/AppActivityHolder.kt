@@ -20,6 +20,6 @@ object AppActivityHolder {
             current.value = value
         }
 
-    /** Every Activity that becomes current: a request that waits across a recreation follows it. */
+    /** Каждая Activity, ставшая текущей: запрос, который ждёт через пересоздание, следует за ней. */
     val activities: StateFlow<ComponentActivity?> get() = current
 }

@@ -52,11 +52,12 @@ internal sealed interface ImportPhase {
 }
 
 /**
- * The file check, the run and the summary of one import screen. It is kept in the ViewModel store of the
- * navigation entry, so an Activity recreation (tablet rotation) composes a new screen over the same
- * state: the file is opened once and every import request is sent once. The run ends with [end]: the
- * entry left the back stack, or its screen left the composition for any reason other than a recreation.
- * A new process has no holder and no document.
+ * Проверка файла, запуск и итог одного экрана импорта. Они хранятся в ViewModel-store
+ * записи навигации, поэтому пересоздание Activity (поворот планшета) собирает новый
+ * экран поверх того же состояния: файл открывается один раз и каждый запрос импорта
+ * уходит один раз. Запуск кончается в [end]: запись ушла из back stack или её экран
+ * покинул композицию по любой причине, кроме пересоздания. В новом процессе нет ни
+ * держателя, ни документа.
  */
 @OptIn(ExperimentalAtomicApi::class)
 internal class DataImportHolder : ViewModel() {
@@ -68,14 +69,15 @@ internal class DataImportHolder : ViewModel() {
     private var opened: ImportFile? = null
 
     /**
-     * The last screen's "plants changed" callback; used only when the run ends with no screen to tell.
-     * It may then be called on a [Dispatchers.Default] thread (the completion of the cancelled scope).
-     * That is safe for the one callback the app passes: it only launches a coroutine in the graph scope.
+     * Колбэк «растения изменились» последнего экрана; нужен только когда запуск кончается
+     * без экрана, которому можно об этом сказать. Тогда он может быть вызван на потоке
+     * [Dispatchers.Default] (завершение отменённого scope). Это безопасно для единственного
+     * колбэка приложения: он лишь запускает корутину в scope графа.
      */
     @Volatile
     var onDataChanged: (() -> Unit)? = null
 
-    /** Whether this entry already asked for its document; a recreated screen must not ask again. */
+    /** Записывала ли эта запись уже запрос на свой документ; пересозданный экран не должен спрашивать снова. */
     var documentTaken: Boolean = false
     var document: ImportDocument? = null
 
@@ -83,16 +85,16 @@ internal class DataImportHolder : ViewModel() {
         private set
     var askAbort: Boolean by mutableStateOf(false)
 
-    /** The run wrote to the server and nobody has reloaded the plants for it yet; taken exactly once. */
+    /** Запуск записал на сервер, а растения после этого ещё никто не перечитал; забирается ровно один раз. */
     private val change = AtomicBoolean(false)
 
-    /** Tells the screen to call [takeChange]. */
+    /** Говорит экрану вызвать [takeChange]. */
     var unreportedChange: Boolean by mutableStateOf(false)
         private set
     var ended: Boolean by mutableStateOf(false)
         private set
 
-    /** Opens and checks the file once; a recreated screen calls it again and nothing happens. */
+    /** Открывает и проверяет файл один раз; пересозданный экран зовёт это снова, и ничего не происходит. */
     fun checkOnce(files: ImportFiles, document: ImportDocument) {
         if (check != null || ended) return
         check = scope.launch {
@@ -142,7 +144,7 @@ internal class DataImportHolder : ViewModel() {
                 ImportEnd.Failed
             }
             askAbort = false
-            // Before the summary: the screen that shows the summary also reloads the plants.
+            // До итога: экран, который показывает итог, заодно перечитывает растения.
             reportChange()
             phase = ImportPhase.Done(ledger.summary(end))
         }
@@ -153,7 +155,7 @@ internal class DataImportHolder : ViewModel() {
         unreportedChange = true
     }
 
-    /** True once per finished run: the caller reloads the plants. */
+    /** True один раз на завершённый запуск: вызывающий перечитывает растения. */
     fun takeChange(): Boolean = change.compareAndSet(expectedValue = true, newValue = false).also { unreportedChange = false }
 
     fun stop() {
@@ -161,7 +163,7 @@ internal class DataImportHolder : ViewModel() {
         run?.cancel()
     }
 
-    /** Cancels the check and the run for good; a screen composed over an ended holder closes itself. */
+    /** Окончательно отменяет проверку и запуск; экран поверх завершённого держателя закрывается сам. */
     fun end() {
         if (ended) return
         ended = true
@@ -183,7 +185,7 @@ internal class DataImportHolder : ViewModel() {
 
 private val importHolderFactory = viewModelFactory { initializer { DataImportHolder() } }
 
-/** The import holder of the entry [owner]; the rules are those of [rememberDataExportHolder]. */
+/** Держатель импорта записи [owner]; правила те же, что у [rememberDataExportHolder]. */
 @Composable
 internal fun rememberDataImportHolder(owner: ViewModelStoreOwner?, stillOnTop: () -> Boolean): DataImportHolder {
     val holder = remember(owner) {
@@ -193,18 +195,18 @@ internal fun rememberDataImportHolder(owner: ViewModelStoreOwner?, stillOnTop: (
     return holder
 }
 
-/** The system file dialog of «Импорт данных»: its answer must reach the screen composed after a rotation. */
+/** Системный файловый диалог «Импорт данных»: его ответ должен дойти до экрана, собранного после поворота. */
 internal class ImportPickHolder : ViewModel() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var picking: Job? = null
 
-    /** The chosen document until the screen takes it. */
+    /** Выбранный документ, пока экран его не забрал. */
     var picked: ImportDocument? by mutableStateOf(null)
 
-    /** The dialog is open and has not answered yet. */
+    /** Диалог открыт и ещё не ответил. */
     val open: Boolean get() = picking?.isActive == true
 
-    /** Opens the dialog; a tap while it is open opens no second one. A closed dialog leaves [picked] null. */
+    /** Открывает диалог; нажатие, пока он открыт, не открывает второй. Закрытый диалог оставляет [picked] null. */
     fun pick(files: ImportFiles) {
         if (open) return
         picking = scope.launch {
@@ -218,7 +220,7 @@ internal class ImportPickHolder : ViewModel() {
         }
     }
 
-    /** Forgets the open dialog and an answer nobody took; the next tap opens a new dialog. */
+    /** Забывает открытый диалог и ответ, который никто не забрал; следующее нажатие открывает новый диалог. */
     fun drop() {
         picking?.cancel()
         picked = null
@@ -236,10 +238,11 @@ internal class ImportPickHolder : ViewModel() {
 private val pickHolderFactory = viewModelFactory { initializer { ImportPickHolder() } }
 
 /**
- * The action that opens the system file dialog for an import. The dialog belongs to the entry [owner]
- * (the screen with the «Импорт данных» row), so a rotation while it is open does not lose the choice:
- * [onPicked] runs once on the screen that is composed when the document arrives. A screen that leaves
- * the composition for any other reason drops the open dialog.
+ * Действие, которое открывает системный файловый диалог импорта. Диалог принадлежит
+ * записи [owner] (экрану со строкой «Импорт данных»), поэтому поворот при открытом
+ * диалоге не теряет выбор: [onPicked] срабатывает один раз на экране, собранном к
+ * приходу документа. Экран, покинувший композицию по любой другой причине, сбрасывает
+ * открытый диалог.
  */
 @Composable
 public fun rememberImportPicker(

@@ -10,19 +10,21 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.ViewModel
 
 /**
- * Tells, at the moment content leaves the composition, whether the host is only being recreated for a
- * configuration change (Android: `Activity.isChangingConfigurations`, tablet rotation) and will compose
- * the same content again. False everywhere else: the content left for good (sign-out, another screen),
- * and work kept for it must stop. A host that never recreates keeps the default.
+ * Говорит в момент ухода контента из композиции, что хост лишь пересоздаётся из-за
+ * изменения конфигурации (Android: `Activity.isChangingConfigurations`, поворот
+ * планшета) и соберёт тот же контент снова. В остальных случаях false: контент ушёл
+ * навсегда (выход из аккаунта, другой экран), и работа, оставленная для него, должна
+ * остановиться. Хост, который никогда не пересоздаётся, сохраняет значение по умолчанию.
  */
 public val LocalHostRecreating: ProvidableCompositionLocal<() -> Boolean> = staticCompositionLocalOf { { false } }
 
 /**
- * The runs that were kept for a host recreation and that no screen has taken back yet. It lives in the
- * ViewModel store of the host (the Activity, see [LocalRecreationKeep]), so the recreated host sees what the old one kept. A screen
- * composed again takes its run back with [claim]; when the recreated host shows something else instead
- * of the signed-in graph (the session ended or the app was blocked in between), [endAll] stops the rest.
- * Main thread only.
+ * Запуски, оставленные для пересоздания хоста и ещё не забранные ни одним экраном.
+ * Живёт в ViewModel-store хоста (Activity, см. [LocalRecreationKeep]), поэтому новый
+ * хост видит то, что оставил старый. Повторно собранный экран забирает свой запуск
+ * через [claim]; когда пересозданный хост показывает не граф вошедшего пользователя,
+ * а что-то другое (сессия кончилась или приложение за это время заблокировали),
+ * [endAll] останавливает остальное. Только главный поток.
  */
 public class RecreationKeep : ViewModel() {
     private val ends = LinkedHashMap<Any, () -> Unit>()
@@ -47,12 +49,13 @@ public class RecreationKeep : ViewModel() {
 }
 
 /**
- * The keep of the host; null where the host is never recreated, and kept runs then end only with their owner.
- * A host that provides [LocalHostRecreating] provides this from a store that outlives its recreation.
+ * Хранилище хоста; null там, где хост никогда не пересоздаётся, и тогда оставленные
+ * запуски кончаются только вместе с владельцем. Хост, который даёт [LocalHostRecreating],
+ * предоставляет это из store, переживающего пересоздание.
  */
 public val LocalRecreationKeep: ProvidableCompositionLocal<RecreationKeep?> = staticCompositionLocalOf { null }
 
-/** Put where the host shows a decided screen without the signed-in graph: nobody will take the kept runs back. */
+/** Ставится там, где хост показывает решённый экран без графа вошедшего пользователя: оставленные запуски уже никто не заберёт. */
 @Composable
 public fun EndKeptRuns() {
     val keep = LocalRecreationKeep.current
@@ -60,12 +63,13 @@ public fun EndKeptRuns() {
 }
 
 /**
- * The life of a [run] that may outlive its screen. It goes on only when the screen leaves the
- * composition for a host recreation ([LocalHostRecreating]) with [ownedByEntry] and the entry still on
- * top ([stillOnTop]); it is then handed to [LocalRecreationKeep] until a screen is composed over it
- * again. In every other case [end] runs: another screen covers it, or the whole signed-in graph is
- * removed (sign-out, lost session) while the entry stays in the back stack of a navigation controller
- * nobody shows.
+ * Жизнь [run], который может пережить свой экран. Он продолжается только когда экран
+ * уходит из композиции из-за пересоздания хоста ([LocalHostRecreating]), принадлежит
+ * записи ([ownedByEntry]) и запись всё ещё наверху ([stillOnTop]); тогда он передаётся
+ * в [LocalRecreationKeep], пока над ним снова не соберут экран. В любом другом случае
+ * вызывается [end]: другой экран закрыл этот, либо весь граф вошедшего пользователя
+ * удалён (выход, потеря сессии), хотя запись остаётся в back stack контроллера
+ * навигации, который никто не показывает.
  */
 @Composable
 internal fun KeepAcrossRecreation(run: Any, ownedByEntry: Boolean, stillOnTop: () -> Boolean, end: () -> Unit) {

@@ -52,7 +52,7 @@ class MainActivity : ComponentActivity() {
         // живёт на Activity, Application-контекста недостаточно. Пишется до
         // setContent — pickImage вызывается уже из первого кадра экранов.
         AppActivityHolder.activity = this
-        // The last in-app Light/Dark choice, before the first frame (the manifest theme is dark).
+        // Последний выбор Light/Dark в приложении, до первого кадра (тема манифеста тёмная).
         WindowColors.applySaved(this)
         // Граф сессии и opener per-user баз — на процесс (Application, фикс M6
         // VAL-SHELL-003): пересоздание Activity конфигурацией (поворот, масштаб
@@ -83,8 +83,9 @@ class MainActivity : ComponentActivity() {
         ) { extractPlantId(intent) }
         val recreationKeep = ViewModelProvider(this)[RecreationKeep::class.java]
         setContent {
-            // Rotation disposes the content with this flag set: an export, import or camera run is kept for the next Activity.
-            // What is kept waits in the Activity ViewModel store; App() ends it when no screen takes it back.
+            // Поворот убирает контент с этим флагом: запуск экспорта, импорта или камеры
+            // оставляется для следующей Activity. Оставленное ждёт в ViewModel-store
+            // Activity; App() завершает его, если ни один экран его не забрал.
             CompositionLocalProvider(
                 LocalHostRecreating provides { isChangingConfigurations },
                 LocalRecreationKeep provides recreationKeep,
@@ -154,7 +155,7 @@ class MainActivity : ComponentActivity() {
         if (::connectivity.isInitialized) {
             connectivity.close()
         }
-        // A recreated Activity may already be registered; only the current one is cleared.
+        // Пересозданная Activity могла уже зарегистрироваться; очищается только текущая.
         if (AppActivityHolder.activity === this) AppActivityHolder.activity = null
         super.onDestroy()
     }

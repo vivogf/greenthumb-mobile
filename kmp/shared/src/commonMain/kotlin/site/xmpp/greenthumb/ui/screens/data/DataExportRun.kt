@@ -38,17 +38,18 @@ internal sealed interface ExportPhase {
 internal enum class SaveNote { None, Saved, Failed, ShareFailed }
 
 /**
- * The run of one export screen. It is kept in the ViewModel store of the navigation entry, so an Activity
- * recreation (tablet rotation) composes a new screen over the same run: no request is sent twice, and
- * the archive and the answer of an open «Сохранить в файл» dialog reach the new screen. The run ends
- * with [end]: the entry left the back stack, or its screen left the composition for any reason other
- * than a recreation. A new process has no holder, so it has no run.
+ * Запуск одного экрана экспорта. Он хранится в ViewModel-store записи навигации,
+ * поэтому пересоздание Activity (поворот планшета) собирает новый экран поверх того
+ * же запуска: запрос не уходит второй раз, а архив и ответ открытого диалога
+ * «Сохранить в файл» доходят до нового экрана. Запуск кончается в [end]: запись
+ * ушла из back stack или её экран покинул композицию по любой причине, кроме
+ * пересоздания. В новом процессе держателя нет, значит и запуска нет.
  */
 internal class DataExportHolder : ViewModel() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var run: Job? = null
 
-    /** Whether this entry took the permission to export; null until the entry is shown for the first time. */
+    /** Взяла ли эта запись разрешение на экспорт; null, пока запись ещё не была показана. */
     var started: Boolean? = null
 
     var phase: ExportPhase by mutableStateOf(ExportPhase.Running(ExportProgress.Plants))
@@ -61,7 +62,7 @@ internal class DataExportHolder : ViewModel() {
     var ended: Boolean by mutableStateOf(false)
         private set
 
-    /** Starts the first run of this holder; a recreated screen calls it again and nothing happens. */
+    /** Начинает первый запуск этого держателя; пересозданный экран зовёт его снова, и ничего не происходит. */
     fun startOnce(exporter: DataExporter, files: DataFiles, fileName: String) {
         if (run == null) start(exporter, files, fileName)
     }
@@ -140,7 +141,7 @@ internal class DataExportHolder : ViewModel() {
         }
     }
 
-    /** Cancels the run for good; a screen composed over an ended holder closes itself. */
+    /** Окончательно отменяет запуск; экран, собранный поверх завершённого держателя, закрывается сам. */
     fun end() {
         ended = true
         askAbort = false
@@ -155,8 +156,8 @@ internal class DataExportHolder : ViewModel() {
 private val exportHolderFactory = viewModelFactory { initializer { DataExportHolder() } }
 
 /**
- * The export holder of the entry [owner]; without an owner it lives as long as the composition.
- * When the run goes on and when it ends: [KeepAcrossRecreation].
+ * Держатель экспорта записи [owner]; без owner он живёт столько же, сколько композиция.
+ * Когда запуск продолжается и когда он кончается: [KeepAcrossRecreation].
  */
 @Composable
 internal fun rememberDataExportHolder(owner: ViewModelStoreOwner?, stillOnTop: () -> Boolean): DataExportHolder {

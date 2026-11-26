@@ -19,8 +19,9 @@ import site.xmpp.greenthumb.core.platform.CameraShutter
 import site.xmpp.greenthumb.core.platform.KeepAcrossRecreation
 
 /**
- * What one camera screen is built from, compared by value. A recreated Activity passes new objects for the same
- * requests, so the objects themselves cannot tell whether the kept camera still fits the screen.
+ * Из чего собран один экран камеры; сравнивается по значению. Пересозданная Activity
+ * передаёт новые объекты для тех же запросов, поэтому сами объекты не могут сказать,
+ * подходит ли оставленная камера этому экрану.
  */
 internal data class SmartCameraSeams(
     val plantId: String?,
@@ -32,17 +33,18 @@ internal data class SmartCameraSeams(
 )
 
 /**
- * The camera state of one camera screen: the controller with its shot, note and result, and the scope its
- * requests run in. It is kept in the ViewModel store of the navigation entry, so an Activity recreation (tablet
- * rotation) composes a new screen over the same state: the shot stays on screen, a request that is on its way is
- * not sent again, and its answer reaches the new screen. [end] closes the controller, which deletes the shot
- * file and stops the request; the next screen over this holder starts with a new camera. A new process has no
- * holder, so it starts on the viewfinder.
+ * Состояние камеры одного экрана: контроллер со снимком, заметкой и результатом, а также
+ * scope, в котором идут его запросы. Оно хранится в ViewModel-store записи навигации,
+ * поэтому пересоздание Activity (поворот планшета) собирает новый экран поверх того же
+ * состояния: снимок остаётся на экране, запрос в пути не отправляется повторно, а его
+ * ответ доходит до нового экрана. [end] закрывает контроллер, удаляет файл снимка и
+ * останавливает запрос; следующий экран поверх этого держателя начинает с новой камеры.
+ * В новом процессе держателя нет, поэтому старт — видоискатель.
  */
 internal class SmartCameraHolder : ViewModel() {
     val shutter = CameraShutter()
 
-    /** Read by the controller when a request answers; the screen on top keeps it current. */
+    /** Читается контроллером, когда отвечает запрос; верхний экран держит значение актуальным. */
     var catalog: CatalogRepository? = null
     var onModeChange: (SmartCameraMode) -> Unit = {}
 
@@ -51,26 +53,27 @@ internal class SmartCameraHolder : ViewModel() {
     private var seams: SmartCameraSeams? = null
     private var scope: CoroutineScope? = null
 
-    /** The last frame shape the camera reported, and whether the window was wider than tall then. */
+    /** Последняя форма кадра, о которой сообщила камера, и было ли окно тогда шире высоты. */
     private var frame: Pair<Boolean, Float>? by mutableStateOf(null)
 
-    /** The camera is ready in a window that is [wide] or not and delivers an upright frame of [aspect] (width to height). */
+    /** Камера готова в окне широкого или обычного типа ([wide]) и даёт вертикально ориентированный кадр с отношением [aspect] (ширина к высоте). */
     fun frameReported(wide: Boolean, aspect: Float) {
         if (aspect > 0f && aspect.isFinite()) frame = wide to aspect
     }
 
     /**
-     * The frame shape for a window that is [wide] or not, while the camera has not said it yet: after a rotation,
-     * after «Переснять». The sensor does not turn with the window, so a window of the other shape shows the last
-     * frame turned by a quarter. Null before the first report; the screen then takes the shape of its window.
-     * It outlives [end]: the next camera of this screen is the same device.
+     * Форма кадра для широкого или обычного окна ([wide]), пока камера её ещё не сообщила:
+     * после поворота, после «Переснять». Сенсор не поворачивается вместе с окном, поэтому
+     * окно другой формы показывает последний кадр, повёрнутый на четверть. Null до первого
+     * сообщения; тогда экран берёт форму своего окна. Значение переживает [end]: следующая
+     * камера этого экрана — то же устройство.
      */
     fun frameAspect(wide: Boolean): Float? = frame?.let { (reportedWide, aspect) -> if (reportedWide == wide) aspect else 1f / aspect }
 
     /**
-     * The controller for [seams]: the kept one, or a new one from [create] after the kept one is closed.
-     * [dispatcher] is the UI dispatcher of the composition; the controller is not thread-safe, so its requests
-     * continue on the thread that draws it.
+     * Контроллер для [seams]: оставленный или новый из [create], если оставленный уже закрыт.
+     * [dispatcher] — UI-диспетчер композиции; контроллер не потокобезопасен, поэтому его
+     * запросы продолжаются на потоке, который его рисует.
      */
     fun controller(
         seams: SmartCameraSeams,
@@ -85,7 +88,7 @@ internal class SmartCameraHolder : ViewModel() {
         return create(made).also { controller = it }
     }
 
-    /** The scope of the current controller's requests. */
+    /** Scope запросов текущего контроллера. */
     fun requestScope(): CoroutineScope = checkNotNull(scope) { "no camera controller" }
 
     fun end() {
@@ -104,8 +107,8 @@ internal class SmartCameraHolder : ViewModel() {
 private val cameraHolderFactory = viewModelFactory { initializer { SmartCameraHolder() } }
 
 /**
- * The camera holder of the entry [owner]; without an owner it lives as long as the composition.
- * When the camera state stays and when it ends: [KeepAcrossRecreation].
+ * Держатель камеры записи [owner]; без owner он живёт столько же, сколько композиция.
+ * Когда состояние камеры сохраняется и когда кончается: [KeepAcrossRecreation].
  */
 @Composable
 internal fun rememberSmartCameraHolder(owner: ViewModelStoreOwner?, stillOnTop: () -> Boolean): SmartCameraHolder {
