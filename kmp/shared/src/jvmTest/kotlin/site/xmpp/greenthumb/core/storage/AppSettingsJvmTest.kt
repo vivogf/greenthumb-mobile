@@ -314,6 +314,24 @@ class AppSettingsJvmTest {
     }
 
     @Test
+    fun non_shipped_saved_language_reads_as_absent() = runBlocking {
+        val storage = newStorage()
+        storage.setLanguage(AppLanguage.Ar)
+
+        assertNull(storage.getLanguage())
+        assertNull(storage.language.first())
+
+        storage.applyLegacyHandoffValues(
+            language = AppLanguage.Ar,
+            theme = null,
+            layoutMode = null,
+            introSeen = null,
+        )
+        assertNull(storage.getLanguage())
+        assertNull(storage.language.first())
+    }
+
+    @Test
     fun clear_cached_user_keeps_other_settings() = runBlocking {
         val storage = newStorage()
         storage.setLanguage(AppLanguage.Ru)

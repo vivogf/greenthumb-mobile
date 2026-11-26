@@ -23,8 +23,11 @@ import site.xmpp.greenthumb.core.network.FcmPushSubscriptions
 import site.xmpp.greenthumb.core.network.GreenThumbApi
 import site.xmpp.greenthumb.core.network.NoSessionRecoveryProvider
 import site.xmpp.greenthumb.core.storage.AppLanguage
+import site.xmpp.greenthumb.catalog.catalogLanguage
 import site.xmpp.greenthumb.season.MemorySettings
+import site.xmpp.greenthumb.ui.components.dateLocaleTag
 import site.xmpp.greenthumb.ui.components.formatPickerDate
+import site.xmpp.greenthumb.ui.components.uiLanguage
 import site.xmpp.greenthumb.ui.screens.diagnosis.DiagnosisLogic
 import site.xmpp.greenthumb.ui.screens.plantdetail.PlacePresets
 import site.xmpp.greenthumb.ui.screens.species.IdentifyLogic
@@ -62,17 +65,24 @@ class I18nPlumbingTest {
     }
 
     @Test
-    fun effectiveLanguageFollowsTheSystemForEachOfSixteenCodes() {
+    fun effectiveLanguageFollowsTheSystemOnlyForShippedCodes() {
         val system = mapOf(
             "en" to AppLanguage.En, "ru" to AppLanguage.Ru, "es" to AppLanguage.Es, "pt-BR" to AppLanguage.PtBr,
-            "pt_BR" to AppLanguage.PtBr, "de" to AppLanguage.De, "fr" to AppLanguage.Fr, "it" to AppLanguage.It,
+            "pt_BR" to AppLanguage.PtBr, "pt" to AppLanguage.PtBr, "de" to AppLanguage.De, "fr" to AppLanguage.Fr, "it" to AppLanguage.It,
             "tr" to AppLanguage.Tr, "pl" to AppLanguage.Pl, "uk" to AppLanguage.Uk, "in" to AppLanguage.Id,
             "id" to AppLanguage.Id, "id-ID" to AppLanguage.Id, "ja" to AppLanguage.Ja, "ko" to AppLanguage.Ko, "zh-CN" to AppLanguage.ZhHans,
-            "zh_Hans_CN" to AppLanguage.ZhHans, "hi" to AppLanguage.Hi, "ar" to AppLanguage.Ar,
+            "zh_Hans_CN" to AppLanguage.ZhHans, "hi" to AppLanguage.Hi,
+            "ar" to AppLanguage.En, "ar-EG" to AppLanguage.En, "ar_SA" to AppLanguage.En,
             "sv" to AppLanguage.En, "nl" to AppLanguage.En, "" to AppLanguage.En,
         )
         system.forEach { (tag, expected) -> assertEquals(expected, effectiveAppLanguage(null, tag), tag) }
         assertEquals(AppLanguage.Ru, effectiveAppLanguage(AppLanguage.Ru, "de"))
+    }
+
+    @Test
+    fun unshippedSavedLanguageDoesNotWin() {
+        assertEquals(AppLanguage.De, effectiveAppLanguage(AppLanguage.Ar, "de"))
+        assertEquals(AppLanguage.En, effectiveAppLanguage(AppLanguage.Ar, "ar"))
     }
 
     // Поставляемые языки: пикер и locales_config.xml — один список.
@@ -341,18 +351,30 @@ class I18nPlumbingTest {
         assertEquals("de", offSettings.pushLanguageSent[U])
     }
 
-    // VAL-I18N-010: язык запросов — код языка UI для каждого из 16.
+    @Test
+    fun followerNeverWritesOrSendsAnUnshippedLanguage() = runBlocking {
+        val settings = MemorySettings()
+        val push = RecordingPush(enabled = true)
+        PushLanguageFollower(push, settings, this).onLanguage(U, "ar", primeWith = "ru").join()
+        assertEquals(listOf("en"), push.resubscribed)
+        assertEquals("en", settings.pushLanguageSent[U])
+    }
+
+    // VAL-I18N-010: язык запросов — код языка UI для каждого поставляемого языка.
 
     @Test
-    fun requestsCarryTheEffectiveLanguageForEachOfSixteen() = runBlocking {
+    fun requestsCarryTheEffectiveLanguageForEachShippedLanguage() = runBlocking {
         val bodies = mutableListOf<Pair<String, String>>()
         val engine = MockEngine { request ->
             bodies += request.url.encodedPath to ((request.body as? TextContent)?.text ?: "")
             respond("{}", HttpStatusCode.OK, headersOf("Content-Type", "application/json"))
         }
         val api = GreenThumbApi(ApiClient(engine, NoSessionRecoveryProvider))
-        val cases = AppLanguage.entries.map { Triple(it, null, it.wire) } +
-            listOf(Triple(null, "sv", "en"), Triple(null, "in", "id"), Triple(null, "in-ID", "id"))
+        val cases = AppLanguage.shipped.map { Triple(it, null, it.wire) } +
+            listOf(
+                Triple(null, "sv", "en"), Triple(null, "in", "id"), Triple(null, "in-ID", "id"),
+                Triple(null, "ar", "en"), Triple(null, "ar-EG", "en"), Triple(null, "ar_SA", "en"),
+            )
         for ((saved, system, expected) in cases) {
             bodies.clear()
             val language = effectiveAppLanguage(saved as AppLanguage?, system ?: "en").wire
@@ -369,6 +391,20 @@ class I18nPlumbingTest {
     }
 
     @Test
+    fun identifyDiagnosisAndContentLanguageHelpersUseOnlyShippedLanguages() {
+        listOf("ar", "ar-EG", "ar_SA", "sv").forEach { tag ->
+            assertEquals("en", IdentifyLogic.wireLanguage(tag), "identify $tag")
+            assertEquals("en", DiagnosisLogic.wireLanguage(tag), "diagnosis $tag")
+            assertEquals("en", catalogLanguage(tag), "catalog $tag")
+            assertEquals("en", dateLocaleTag(tag), "dates $tag")
+            assertEquals("en", uiLanguage(tag), "calendar $tag")
+        }
+        assertEquals("ja", IdentifyLogic.wireLanguage("ja"))
+        assertEquals("pt-BR", IdentifyLogic.wireLanguage("pt"))
+        assertEquals("id", IdentifyLogic.wireLanguage("in"))
+    }
+
+    @Test
     fun noHardCodedRussianPushFallback() {
         listOf(
             "src/commonMain/kotlin/site/xmpp/greenthumb/App.kt",
@@ -380,9 +416,11 @@ class I18nPlumbingTest {
     // Направление и даты.
 
     @Test
-    fun layoutDirectionIsRtlOnlyForArabic() {
-        assertEquals(LayoutDirection.Rtl, layoutDirectionOf("ar"))
-        assertEquals(LayoutDirection.Rtl, layoutDirectionOf("ar-EG"))
+    fun layoutDirectionIsLtrWhileArabicIsNotShipped() {
+        assertFalse(AppLanguage.Ar in AppLanguage.shipped, "арабский скрыт в 0.9")
+        assertTrue(AppLanguage.Ar.isRtl, "скрытый RTL-код сам не удалён")
+        assertEquals(LayoutDirection.Ltr, layoutDirectionOf("ar"))
+        assertEquals(LayoutDirection.Ltr, layoutDirectionOf("ar-EG"))
         AppLanguage.entries.filter { it != AppLanguage.Ar }.forEach {
             assertEquals(LayoutDirection.Ltr, layoutDirectionOf(it.wire), it.wire)
         }
@@ -397,9 +435,7 @@ class I18nPlumbingTest {
         assertEquals("25/09/2026", formatPickerDate("2026-09-25", "fr"))
         assertEquals("2026/09/25", formatPickerDate("2026-09-25", "ja"))
         assertEquals("09/25/2026", formatPickerDate("2026-09-25", "sv"), "чужой язык — en")
-        val arabic = formatPickerDate("2026-09-25", "ar")
-        assertTrue("2026" in arabic && "25" in arabic, arabic)
-        assertTrue(arabic.none { it in '\u0660'..'\u0669' || it in '\u06F0'..'\u06F9' }, "латинские цифры: $arabic")
+        assertEquals("09/25/2026", formatPickerDate("2026-09-25", "ar"), "скрытый арабский — en")
         AppLanguage.entries.forEach { language ->
             val shown = formatPickerDate(LocalDate(2026, 1, 9).toString(), language.wire)
             assertTrue("2026" in shown, "${language.wire}: $shown")

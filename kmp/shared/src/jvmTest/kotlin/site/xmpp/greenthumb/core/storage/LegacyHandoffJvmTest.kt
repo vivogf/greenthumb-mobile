@@ -170,6 +170,13 @@ class LegacyHandoffJvmTest {
     }
 
     @Test
+    fun unshipped_arabic_language_reads_as_absent() {
+        val json = """{"v":1,"recovery_key":"key-42","language":"ar"}"""
+
+        assertNull(HandoffPayload.parse(json)?.language)
+    }
+
+    @Test
     fun intro_seen_non_boolean_reads_as_false() {
         val json = """{"v":1,"recovery_key":"key-42","intro_seen":"1"}"""
 
