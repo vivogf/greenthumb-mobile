@@ -41,8 +41,9 @@ public actual object LocalAppLocale {
     @Composable
     public actual infix fun provides(value: String?): ProvidedValue<*> {
         val chosen = value?.let(Locale::forLanguageTag)
-        // LocaleManager ещё может содержать прежний выбор до выполнения эффекта зеркала.
-        val new = chosen ?: AppLocale.deviceLocales()[0]
+        // Без выбора приложение следует первой поставляемой локали устройства; если такой
+        // нет (например система ar, пока арабский скрыт), локаль приложения — English.
+        val new = chosen ?: AppLocale.shippedDeviceLocales()[0]
         AppLocale.select(chosen)
         Locale.setDefault(new)
 

@@ -55,7 +55,8 @@ import java.util.Locale
  * настройки «язык приложения» видят тот же выбор. Обратное направление (выбор в
  * системных настройках побеждает на старте) — settledAppLanguage в commonMain.
  *
- * Настройка «системная» очищает зеркало и возвращает в конфигурацию локали устройства.
+ * Настройка «системная» очищает зеркало и возвращает в конфигурацию поставляемые
+ * локали устройства; без поддержанной локали приложение остаётся английским.
  *
  * Поле — простое (как SessionManager: доступ только с main-потоком UI).
  * Публичность — граница модулей (:androidApp не видит internal :shared):
@@ -105,6 +106,23 @@ public object AppLocale {
     internal fun deviceLocales(): LocaleList = Resources.getSystem().configuration.locales
 
     /**
+     * Локали устройства без непоставляемых языков, в канонических кодах [AppLanguage].
+     * Если поддержанного языка в списке нет, приложение работает как английское:
+     * скрытый арабский не становится локалью приложения даже при арабской системе.
+     */
+    internal fun shippedDeviceLocales(): LocaleList = shippedLocalesOrEnglish(deviceLocales())
+
+    private fun shippedLocalesOrEnglish(locales: LocaleList): LocaleList {
+        val shipped = mutableListOf<Locale>()
+        for (index in 0 until locales.size()) {
+            val language = AppLanguage.shippedFromWire(locales[index].toLanguageTag()) ?: continue
+            val locale = Locale.forLanguageTag(language.wire)
+            if (locale !in shipped) shipped += locale
+        }
+        return if (shipped.isEmpty()) LocaleList(Locale.ENGLISH) else LocaleList(*shipped.toTypedArray())
+    }
+
+    /**
      * Вписать выбор в конфигурацию ресурсов Application, по которой платформа
      * сбрасывает LocaleList при каждом запуске активности процесса.
      */
@@ -119,8 +137,9 @@ public object AppLocale {
      * вызов с уже вписанной локалью — no-op.
      */
     public fun applyToConfiguration(configuration: Configuration): Boolean {
-        val locales = (selected ?: systemAppLocale()?.let { LocaleList(it) })
+        val raw = (selected ?: systemAppLocale()?.let { LocaleList(it) })
             ?.takeUnless { it.isEmpty } ?: deviceLocales()
+        val locales = shippedLocalesOrEnglish(raw)
         val before = configuration.locales
         configuration.setLocales(locales)
         LocaleList.setDefault(locales)
