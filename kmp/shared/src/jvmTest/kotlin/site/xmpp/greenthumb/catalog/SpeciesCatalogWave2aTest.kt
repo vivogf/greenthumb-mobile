@@ -1,0 +1,188 @@
+package site.xmpp.greenthumb.catalog
+
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
+
+/**
+ * Перевод каталога волны 2a (tr, pl, uk): подсказка есть у каждой записи и сохраняет все числа
+ * английского оригинала; имени на языке может не быть — тогда показывается английское.
+ */
+class SpeciesCatalogWave2aTest {
+
+    private val catalog = decodeSpeciesCatalog(
+        File("src/commonMain/composeResources/files/species_catalog.json").readText(),
+    )
+    private val repository = CatalogRepository(catalog.species)
+    private val languages = listOf("tr", "pl", "uk")
+    private val number = Regex("""\d+(?:[.,]\d+)?""")
+
+    private fun numbers(text: String): List<String> =
+        number.findAll(text).map { it.value.replace(',', '.') }.sorted().toList()
+
+    @Test
+    fun every_entry_has_a_translated_tip_in_wave2a_languages() {
+        languages.forEach { language ->
+            catalog.species.forEach { entry ->
+                val tip = entry.tip.exactly(language)
+                assertTrue(!tip.isNullOrBlank(), "${entry.id}: no tip.$language")
+                assertNotEquals(entry.tip.en, tip, "${entry.id}: tip.$language is the English text")
+            }
+        }
+    }
+
+    @Test
+    fun translated_tips_keep_every_number_of_the_english_tip() {
+        languages.forEach { language ->
+            catalog.species.forEach { entry ->
+                assertEquals(
+                    numbers(entry.tip.en),
+                    numbers(entry.tip.forLanguage(language)),
+                    "${entry.id}: numbers in tip.$language",
+                )
+            }
+        }
+    }
+
+    @Test
+    fun entry_without_a_local_name_shows_the_english_name() {
+        val gloriosum = repository.byId("philodendron-gloriosum")!!
+        languages.forEach { language ->
+            assertEquals(null, gloriosum.names.exactly(language), "philodendron-gloriosum names.$language")
+            assertEquals(gloriosum.names.en, gloriosum.nameFor(language))
+        }
+        val fragrans = repository.byId("dracaena-fragrans")!!
+        assertEquals(null, fragrans.names.exactly("tr"))
+        assertEquals(fragrans.names.en, fragrans.nameFor("tr"))
+        assertEquals("dracena wonna", fragrans.nameFor("pl"))
+        assertEquals("жіноче щастя", repository.byId("spathiphyllum-wallisii")!!.nameFor("uk"))
+    }
+
+    @Test
+    fun search_finds_species_by_wave2a_names_and_aliases() {
+        mapOf(
+            "deve tabanı" to "monstera-deliciosa",
+            "deve tabani" to "monstera-deliciosa",
+            "barış çiçeği" to "spathiphyllum-wallisii",
+            "salon sarmaşığı" to "epipremnum-aureum",
+            "paşa kılıcı" to "dracaena-trifasciata",
+            "kaynana dili" to "dracaena-trifasciata",
+            "para ağacı" to "pachira-aquatica",
+            "monstera dziurawa" to "monstera-deliciosa",
+            "jezyk tesciowej" to "dracaena-trifasciata",
+            "skrzydłokwiat" to "spathiphyllum-wallisii",
+            "gwiazda betlejemska" to "euphorbia-pulcherrima",
+            "drzewko szczęścia" to "crassula-ovata",
+            "жіноче щастя" to "spathiphyllum-wallisii",
+            "спатифілум" to "spathiphyllum-wallisii",
+            "тещин язик" to "dracaena-trifasciata",
+            "доларове дерево" to "zamioculcas-zamiifolia",
+            "грошове дерево" to "crassula-ovata",
+            "пуансетія" to "euphorbia-pulcherrima",
+        ).forEach { (query, id) ->
+            assertEquals(id, repository.search(query).firstOrNull()?.id, "search '$query'")
+        }
+    }
+
+    /**
+     * Показываемое имя (своё или английское запасное) различает виды: в каждом языке волны 2a его не носит
+     * другая запись ни как имя, ни как алиас этого языка. Поиск индексирует и английские имена и алиасы.
+     */
+    @Test
+    fun no_wave2a_display_name_is_used_by_two_entries() {
+        val collisions = languages.flatMap { language ->
+            val owners = mutableMapOf<String, MutableSet<String>>()
+            catalog.species.forEach { entry ->
+                val terms = listOf(entry.nameFor(language), entry.names.en) +
+                    entry.aliases.forLanguage(language) + entry.aliases.en
+                terms.forEach { term ->
+                    owners.getOrPut(foldForSearch(term)) { mutableSetOf() } += entry.id
+                }
+            }
+            catalog.species.mapNotNull { entry ->
+                val name = entry.nameFor(language)
+                val others = owners.getValue(foldForSearch(name)) - entry.id
+                if (others.isEmpty()) null else "$language: ${entry.id} «$name» also $others"
+            }
+        }
+        assertEquals(emptyList(), collisions)
+    }
+
+    /** Алиас тоже не может принадлежать двум записям одного языка: иначе поиск по нему неоднозначен. */
+    @Test
+    fun no_wave2a_alias_is_shared_by_two_entries() {
+        val shared = languages.flatMap { language ->
+            catalog.species
+                .flatMap { entry ->
+                    (listOfNotNull(entry.names.exactly(language)) + entry.aliases.forLanguage(language))
+                        .map { foldForSearch(it) }.distinct().map { it to entry.id }
+                }
+                .groupBy({ it.first }, { it.second })
+                .filterValues { it.size > 1 }
+                .map { (term, ids) -> "$language: «$term» $ids" }
+        }
+        assertEquals(emptyList(), shared)
+    }
+
+    /**
+     * Имя на языке не может быть родом, общим для нескольких видов каталога, в любом написании
+     * (кириллица сначала переводится в латиницу): «драцена» — это Dracaena, «fikus» — Ficus.
+     */
+    @Test
+    fun no_wave2a_name_is_a_spelling_of_a_shared_genus() {
+        val shared = sharedGenusSkeletons()
+        val bare = languages.flatMap { language ->
+            catalog.species.mapNotNull { entry ->
+                val name = entry.names.exactly(language) ?: return@mapNotNull null
+                if (genusSkeleton(name) in shared) "${entry.id} names.$language = $name" else null
+            }
+        }
+        assertEquals(emptyList(), bare)
+    }
+
+    @Test
+    fun genus_spelling_match_catches_wave2a_spellings() {
+        val shared = sharedGenusSkeletons()
+        listOf("драцена", "фікус", "філодендрон", "антуріум", "dracena", "fikus", "filodendron", "kalanşo", "peperomia")
+            .forEach { word -> assertTrue(genusSkeleton(word) in shared, "«$word» is not matched to a shared catalog genus") }
+        listOf("жіноче щастя", "декабрист", "заміокулькас", "pachira wodna", "potos").forEach { word ->
+            assertTrue(genusSkeleton(word) !in shared, "«$word» is matched by mistake")
+        }
+    }
+
+    private fun sharedGenusSkeletons(): Set<String> =
+        catalog.species
+            .flatMap { entry -> (listOf(entry.scientificName) + entry.synonyms).map { genusSkeleton(it.substringBefore(' ')) }.distinct() }
+            .groupingBy { it }
+            .eachCount()
+            .filterValues { it > 1 }
+            .keys
+
+    private val cyrillic = mapOf(
+        'а' to "a", 'б' to "b", 'в' to "v", 'г' to "g", 'ґ' to "g", 'д' to "d", 'е' to "e", 'є' to "e",
+        'ж' to "zh", 'з' to "z", 'и' to "i", 'і' to "i", 'ї' to "i", 'й' to "i", 'к' to "k", 'л' to "l",
+        'м' to "m", 'н' to "n", 'о' to "o", 'п' to "p", 'р' to "r", 'с' to "s", 'т' to "t", 'у' to "u",
+        'ф' to "f", 'х' to "ch", 'ц' to "c", 'ч' to "ch", 'ш' to "sh", 'щ' to "shch", 'ь' to "",
+        'ю' to "iu", 'я' to "ia",
+    )
+
+    /**
+     * Скелет слова для сравнения с родом (как в волне 1): латинские сочетания сведены к местным написаниям,
+     * удвоенные буквы схлопнуты, окончание снято. Турецкие «ş», «ç» читаются как латинское «ch» (kalanşo — Kalanchoe),
+     * «ı» → «i»; польское «w» → «v».
+     * Имя из нескольких слов родом не считается.
+     */
+    private fun genusSkeleton(word: String): String {
+        val latin = word.lowercase().map { cyrillic[it] ?: it.toString() }.joinToString("")
+            .replace("ş", "ch").replace("ç", "ch").replace("ı", "i")
+        val folded = foldForSearch(latin)
+        if (' ' in folded) return folded
+        var s = folded.replace("w", "v")
+            .replace("sch", "c").replace("ch", "c").replace("k", "c").replace("ph", "f").replace("th", "t")
+            .replace("rh", "r").replace("y", "i").replace("ae", "e").replace("oe", "e")
+        s = s.replace(Regex("""(.)\1+"""), "$1")
+        return s.replace(Regex("""(ium|um|us|ia|io|on|a|o|e|i)$"""), "")
+    }
+}

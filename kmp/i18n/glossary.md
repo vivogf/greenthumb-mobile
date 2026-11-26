@@ -115,3 +115,22 @@ Species catalog tips (`composeResources/files/species_catalog.json`, `tip.<lang>
 | toxic to pets | toxic to pets | tóxica para mascotas | tóxica para animais de estimação | giftig für Haustiere | toxique pour les animaux de compagnie | tossica per gli animali domestici |
 | soft water | soft water | agua blanda | água mole | weiches Wasser | eau douce | acqua dolce |
 | temperature | 15 C | 15 °C | 15 °C | 15 °C | 15 °C | 15 °C |
+
+## Catalog tip terms (wave 2a)
+
+Species catalog tips for tr, pl and uk use these words. Common names are lower case and appear only where the language has an established name; otherwise the app shows the English name, then the Latin one. Ukrainian uses the typographic apostrophe `’` (U+2019) in tips, names and aliases.
+
+| Term | en | tr | pl | uk |
+|---|---|---|---|---|
+| potting mix | mix / soil | saksı toprağı | podłoże | субстрат |
+| soil (not a prepared mix) | soil | toprak | ziemia | ґрунт |
+| pot | pot | saksı | doniczka | горщик |
+| drainage hole | drainage hole | drenaj deliği | otwór drenażowy | дренажний отвір |
+| bright indirect light | bright indirect light | parlak, dolaylı ışık | jasne, rozproszone światło | яскраве розсіяне світло |
+| direct sun | direct sun | doğrudan güneş | bezpośrednie słońce | пряме сонце |
+| air humidity | humidity | hava nemi | wilgotność powietrza | вологість повітря |
+| cactus mix | cactus mix | kaktüs toprağı | podłoże dla kaktusów | субстрат для кактусів |
+| moss pole | moss pole | yosun direği | palik z mchem | опора з моху |
+| toxic to pets | toxic to pets | evcil hayvanlar için zehirli | trująca dla zwierząt domowych | токсична для домашніх тварин |
+| soft water | soft water | yumuşak su | miękka woda | м’яка вода |
+| root rot | root rot | kök çürümesi | zgnilizna korzeni | коренева гниль |
