@@ -38,7 +38,7 @@ public object PlacePresets {
     )
 
     internal fun labelsFor(language: String): List<String> =
-        byLanguage[AppLanguage.fromWire(language) ?: AppLanguage.En] ?: en
+        byLanguage[AppLanguage.shippedFromWire(language) ?: AppLanguage.En] ?: en
 
     /** Index of the preset whose label in any language equals [location] (trimmed, case-insensitive). */
     internal fun match(location: String): Int? {

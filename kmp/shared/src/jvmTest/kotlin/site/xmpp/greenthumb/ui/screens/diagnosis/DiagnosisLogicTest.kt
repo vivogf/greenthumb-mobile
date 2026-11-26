@@ -85,8 +85,9 @@ class DiagnosisLogicTest {
 
     @Test
     fun wire_language_is_the_bcp47_code_of_the_ui_language() {
-        // VAL-I18N-010: код любого из 16 языков уходит как есть, регион/скрипт нормализуются, чужой — en.
-        AppLanguage.entries.forEach { assertEquals(it.wire, DiagnosisLogic.wireLanguage(it.wire)) }
+        // VAL-I18N-010: код поставляемого языка уходит как есть, регион/скрипт нормализуются, чужой — en.
+        AppLanguage.shipped.forEach { assertEquals(it.wire, DiagnosisLogic.wireLanguage(it.wire)) }
+        assertEquals("en", DiagnosisLogic.wireLanguage("ar"))
         assertEquals("ru", DiagnosisLogic.wireLanguage("ru-RU"))
         assertEquals("en", DiagnosisLogic.wireLanguage("en-US"))
         assertEquals("de", DiagnosisLogic.wireLanguage("de"))

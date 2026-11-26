@@ -98,8 +98,9 @@ class IdentifyLogicTest {
 
     @Test
     fun wire_language_follows_ui_locale() {
-        // VAL-I18N-010: код любого из 16 языков уходит как есть, регион/скрипт нормализуются, чужой — en.
-        AppLanguage.entries.forEach { assertEquals(it.wire, IdentifyLogic.wireLanguage(it.wire)) }
+        // VAL-I18N-010: код поставляемого языка уходит как есть, регион/скрипт нормализуются, чужой — en.
+        AppLanguage.shipped.forEach { assertEquals(it.wire, IdentifyLogic.wireLanguage(it.wire)) }
+        assertEquals("en", IdentifyLogic.wireLanguage("ar"))
         assertEquals("ru", IdentifyLogic.wireLanguage("ru-RU"))
         assertEquals("en", IdentifyLogic.wireLanguage("en-US"))
         assertEquals("de", IdentifyLogic.wireLanguage("de"))
