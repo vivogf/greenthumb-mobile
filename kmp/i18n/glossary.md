@@ -155,3 +155,23 @@ Species catalog tips for id, ja and ko use these words. Indonesian common names 
 | soft water | soft water | air lunak | 軟水 | 연수 |
 | root rot | root rot | busuk akar | 根腐れ | 뿌리가 썩다 |
 | temperature | 15 C | 15 °C | 15℃ | 15°C |
+
+## Catalog tip terms (wave 2c)
+
+Species catalog tips for zh-Hans and hi use these words. Chinese names are the standard names used in Chinese plant books and shops (no spaces; search finds them by any part). Hindi names appear only where the name is established in everyday Hindi; otherwise the app shows the English name, then the Latin one. Hindi vowel signs are part of the word for search. Light labels in tips are the app labels: 弱光 / 中等光照 / 明亮散射光 / 阳光直射 and कम रोशनी / मध्यम रोशनी / तेज़ अप्रत्यक्ष रोशनी / सीधी धूप.
+
+| Term | en | zh-Hans | hi |
+|---|---|---|---|
+| potting mix | mix | 栽培基质 | गमले का मिश्रण (later: मिश्रण) |
+| soil (not a prepared mix) | soil | 土壤 | मिट्टी |
+| pot | pot | 花盆 | गमला |
+| drainage hole | drainage | 排水孔 | जल-निकासी छेद |
+| bright indirect light | bright indirect light | 明亮散射光 | तेज़ अप्रत्यक्ष रोशनी |
+| diffused light | diffused light | 散射光 | विसरित रोशनी |
+| direct sun | direct sun | 阳光直射 | सीधी धूप |
+| air humidity | humidity | 空气湿度 / 空气湿润 | हवा में नमी |
+| moss pole | moss pole | 苔藓柱 | काई वाला सहारा |
+| toxic | toxic | 有毒 | विषैला |
+| soft water | soft water | 软水 | मृदु पानी |
+| rot | rot | 腐烂 / 烂根 | सड़न / सड़ जाना |
+| temperature | 15 C | 15摄氏度 | 15 डिग्री सेल्सियस |
