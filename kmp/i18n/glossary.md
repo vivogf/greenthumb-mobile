@@ -135,3 +135,23 @@ Species catalog tips for tr, pl and uk use these words. Common names are lower c
 | soft water | soft water | yumuşak su | miękka woda | м’яка вода |
 | root rot | root rot | kök çürümesi | zgnilizna korzeni | коренева гниль |
 | temperature | 15 C | 15 °C | 15 °C | 15 °C |
+
+## Catalog tip terms (wave 2b)
+
+Species catalog tips for id, ja and ko use these words. Indonesian common names are lower case. Japanese and Korean names are written the way shops and plant labels write them (katakana, kanji or hangul) and appear only where the name is established; otherwise the app shows the English name, then the Latin one. Catalog search folds katakana to hiragana, so a query in either kana finds a name written in the other.
+
+| Term | en | id | ja | ko |
+|---|---|---|---|---|
+| potting mix | mix | media tanam | 用土 | 배양토 |
+| soil (not a prepared mix) | soil | tanah | 土 | 흙 |
+| pot | pot | pot | 鉢 | 화분 |
+| drainage hole | drainage hole | lubang drainase | 鉢底の穴 | 배수 구멍 |
+| bright indirect light | bright indirect light | cahaya terang tidak langsung | 明るい間接光 | 밝은 간접광 |
+| diffused light | diffused light | cahaya tersebar | 拡散した光 | 산란광 |
+| direct sun | direct sun | matahari langsung | 直射日光 | 직사광선 |
+| air humidity | humidity | kelembapan udara | 空気の湿度 | 습도 |
+| moss pole | moss pole | tiang lumut | モスポール | 이끼 지주 |
+| toxic | toxic | beracun | 有毒 / 毒がある | 독성이 있다 |
+| soft water | soft water | air lunak | 軟水 | 연수 |
+| root rot | root rot | busuk akar | 根腐れ | 뿌리가 썩다 |
+| temperature | 15 C | 15 °C | 15℃ | 15°C |
