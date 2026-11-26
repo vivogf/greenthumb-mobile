@@ -156,9 +156,24 @@ class SpeciesCatalogWave2cTest {
     fun hindi_search_keeps_vowel_signs() {
         assertEquals(foldForSearch("पुदीना").length, "पुदीना".length)
         assertTrue(repository.search("पदन").none { it.id == "mentha-spicata" })
-        assertTrue(repository.search("नमक").none { it.id == "epipremnum-aureum" })
-        assertEquals("epipremnum-aureum", repository.search("प्लांट मनी".substringAfter(' ')).firstOrNull()?.id)
+        assertTrue(repository.search("मना").none { it.id == "epipremnum-aureum" })
+        assertEquals("epipremnum-aureum", repository.search("मनी").firstOrNull()?.id)
         assertEquals("ocimum-basilicum", repository.search("तुलसी").firstOrNull()?.id)
+    }
+
+    /** Нукту часто не набирают: запрос без неё находит то же, что с ней (составная и разложенная формы тоже). */
+    @Test
+    fun hindi_search_ignores_nukta() {
+        assertEquals(foldForSearch("कॉफ़ी"), foldForSearch("कॉफी"))
+        assertEquals(foldForSearch("गु\u095Cहल"), foldForSearch("गुडहल"))
+        mapOf(
+            "कॉफी" to "coffea-arabica",
+            "गुडहल" to "hibiscus-rosa-sinensis",
+            "बोस्टन फर्न" to "nephrolepis-exaltata",
+            "रोजमेरी" to "salvia-rosmarinus",
+            "जेडजेड प्लांट" to "zamioculcas-zamiifolia",
+        ).forEach { (query, id) -> assertEquals(id, repository.search(query).firstOrNull()?.id, query) }
+        assertEquals("epiphyllum-oxypetalum", repository.search("ब्रह्म कमल").firstOrNull()?.id)
     }
 
     /**

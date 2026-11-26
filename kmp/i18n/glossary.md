@@ -158,7 +158,7 @@ Species catalog tips for id, ja and ko use these words. Indonesian common names 
 
 ## Catalog tip terms (wave 2c)
 
-Species catalog tips for zh-Hans and hi use these words. Chinese names are the standard names used in Chinese plant books and shops (no spaces; search finds them by any part). Hindi names appear only where the name is established in everyday Hindi; otherwise the app shows the English name, then the Latin one. Hindi vowel signs are part of the word for search. Light labels in tips are the app labels: 弱光 / 中等光照 / 明亮散射光 / 阳光直射 and कम रोशनी / मध्यम रोशनी / तेज़ अप्रत्यक्ष रोशनी / सीधी धूप.
+Species catalog tips for zh-Hans and hi use these words. Chinese names are the standard names used in Chinese plant books and shops (no spaces; search finds them by any part). Hindi names appear only where the name is established in everyday Hindi; otherwise the app shows the English name, then the Latin one. Hindi vowel signs are part of the word for search; the nukta is not (कॉफी finds कॉफ़ी). A popular name that botanically belongs to another plant is only an alias: ब्रह्म कमल is Saussurea obvallata, so Epiphyllum oxypetalum keeps the English name and has ब्रह्म कमल as a Hindi alias. Light labels in tips are the app labels: 弱光 / 中等光照 / 明亮散射光 / 阳光直射 and कम रोशनी / मध्यम रोशनी / तेज़ अप्रत्यक्ष रोशनी / सीधी धूप.
 
 | Term | en | zh-Hans | hi |
 |---|---|---|---|

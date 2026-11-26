@@ -8444,8 +8444,7 @@
         "id": "wijaya kusuma",
         "ja": "月下美人",
         "ko": "월하미인",
-        "zh-Hans": "昙花",
-        "hi": "ब्रह्म कमल"
+        "zh-Hans": "昙花"
       },
       "aliases": {
         "ru": [
@@ -8463,6 +8462,9 @@
         ],
         "de": [
           "Blattkaktus"
+        ],
+        "hi": [
+          "ब्रह्म कमल"
         ]
       },
       "waterIntervalDays": 10,

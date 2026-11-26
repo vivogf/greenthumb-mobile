@@ -142,9 +142,12 @@ private fun fold(text: String, apostropheAsSpace: Boolean): String {
     return builder.toString()
 }
 
+// Нукта (деванагари, бенгали, гурмукхи) часто не набирают: «कॉफी» должно найти «कॉफ़ी». Матры и вирама
+// остаются в ключе, они меняют слово.
 private fun isDroppedMark(code: Int): Boolean =
     code in 0x0300..0x036F || code in 0x1AB0..0x1AFF || code in 0x1DC0..0x1DFF || code in 0x20D0..0x20FF ||
-        code in 0xFE20..0xFE2F || code in 0x064B..0x065F || code == 0x0670
+        code in 0xFE20..0xFE2F || code in 0x064B..0x065F || code == 0x0670 ||
+        code == 0x093C || code == 0x09BC || code == 0x0A3C
 
 // ' ‘ ’ ʼ; полноширинный ＇ после NFKD уже обычный '.
 private val APOSTROPHES = setOf(0x0027, 0x2018, 0x2019, 0x02BC)
