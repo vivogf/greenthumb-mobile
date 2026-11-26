@@ -40,6 +40,7 @@ import site.xmpp.greenthumb.core.storage.SessionManager
 import site.xmpp.greenthumb.ui.components.DestructiveButton
 import site.xmpp.greenthumb.ui.components.GtAlertDialog
 import site.xmpp.greenthumb.ui.components.GtAlertButton
+import site.xmpp.greenthumb.ui.components.GtChevronDirection
 import site.xmpp.greenthumb.ui.components.GtChevronMark
 import site.xmpp.greenthumb.ui.components.GtWarningMark
 import site.xmpp.greenthumb.ui.components.SecondaryButton
@@ -120,7 +121,11 @@ public fun DeleteAccountScreen(
                 .semantics { contentDescription = backLabel },
             contentAlignment = Alignment.Center,
         ) {
-            GtChevronMark(tint = scheme.onSurface, modifier = Modifier.size(Spacing.lg))
+            GtChevronMark(
+                tint = scheme.onSurface,
+                modifier = Modifier.size(Spacing.lg),
+                direction = GtChevronDirection.Left,
+            )
         }
         Spacer(modifier = Modifier.height(Spacing.xl))
 
