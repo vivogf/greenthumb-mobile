@@ -3291,7 +3291,7 @@
         "it": "pianta delle monete cinesi",
         "tr": "çin para çiçeği",
         "pl": "pieniążek",
-        "uk": "пілея пеперомієвидна"
+        "uk": "пілея пеперомієподібна"
       },
       "aliases": {
         "ru": [
@@ -3347,7 +3347,7 @@
         "pt-BR": "planta-alumínio",
         "de": "Aluminiumpflanze",
         "fr": "plante aluminium",
-        "uk": "пілея Кадьєра"
+        "uk": "пілея Кадьє"
       },
       "aliases": {
         "ru": [
@@ -5386,7 +5386,7 @@
       "names": {
         "ru": "Крассула мшистая",
         "en": "Watch chain crassula",
-        "uk": "товстянка плауновидна"
+        "uk": "товстянка плауноподібна"
       },
       "aliases": {
         "ru": [
@@ -5893,7 +5893,7 @@
         "it": "pianta del rosario",
         "tr": "tespih çiçeği",
         "pl": "starzec Rowleya",
-        "uk": "хрестовник Роулі"
+        "uk": "жовтозілля Роулі"
       },
       "aliases": {
         "ru": [
@@ -5959,7 +5959,6 @@
           "Fish hooks senecio"
         ],
         "uk": [
-          "хрестовник радиканс",
           "сенеціо радиканс"
         ]
       },
@@ -5990,7 +5989,7 @@
       "names": {
         "ru": "Сенецио ползучий",
         "en": "Blue chalksticks",
-        "uk": "хрестовник повзучий"
+        "uk": "жовтозілля повзуче"
       },
       "aliases": {
         "ru": [
@@ -6077,7 +6076,7 @@
         "ru": "Эониум древовидный",
         "en": "Tree aeonium",
         "pl": "eonium drzewiaste",
-        "uk": "аеоніум деревовидний"
+        "uk": "аеоніум деревоподібний"
       },
       "aliases": {
         "ru": [
@@ -8313,7 +8312,7 @@
         "fr": "guzmania",
         "it": "guzmania",
         "tr": "guzmanya",
-        "uk": "гусманія язичкова"
+        "uk": "гузманія язичкова"
       },
       "aliases": {
         "ru": [
@@ -8327,6 +8326,7 @@
           "Guzmanie"
         ],
         "uk": [
+          "гузманія",
           "гусманія"
         ]
       },
@@ -9312,7 +9312,7 @@
         "it": "gardenia",
         "tr": "gardenya",
         "pl": "gardenia jaśminowata",
-        "uk": "гарденія жасминовидна"
+        "uk": "гарденія жасминоподібна"
       },
       "aliases": {
         "ru": [
@@ -9326,9 +9326,6 @@
         ],
         "pt-BR": [
           "jasmim-do-cabo"
-        ],
-        "uk": [
-          "гарденія жасминоподібна"
         ]
       },
       "waterIntervalDays": 4,

@@ -49,11 +49,14 @@ class SpeciesCatalogWave2aTest {
     @Test
     fun wave2a_tips_write_temperatures_as_number_space_degree_c() {
         val glued = Regex("""\d°C""")
+        val noDegreeSign = Regex("""\d\s?[CС](?![\p{L}])""")
         languages.forEach { language ->
             catalog.species.forEach { entry ->
                 val tip = entry.tip.forLanguage(language)
                 assertTrue(!glued.containsMatchIn(tip), "${entry.id}: tip.$language glues the number to °C")
                 assertTrue(!tip.contains("derece"), "${entry.id}: tip.$language spells the degree as a word")
+                assertTrue(!noDegreeSign.containsMatchIn(tip), "${entry.id}: tip.$language writes C without °")
+                assertTrue(!tip.contains("°С"), "${entry.id}: tip.$language uses a Cyrillic С after °")
             }
         }
     }
