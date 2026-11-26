@@ -35,6 +35,7 @@ import site.xmpp.greenthumb.core.platform.lastWindowDark
 import site.xmpp.greenthumb.core.platform.LocalAppLocale
 import site.xmpp.greenthumb.core.platform.observeAppLanguage
 import site.xmpp.greenthumb.core.platform.systemAppLanguageOverride
+import site.xmpp.greenthumb.core.storage.AppLanguage
 import site.xmpp.greenthumb.core.storage.AppPreferencesStore
 import site.xmpp.greenthumb.core.storage.CurrentRecoveryKey
 import site.xmpp.greenthumb.core.storage.SessionManager
@@ -243,7 +244,13 @@ fun App(
     // Вердикт на процесс (гейт живёт в SessionGraph — пересоздание Activity
     // не перечитывает конфиг и не мигает контентом).
     val killSwitchVerdict by killSwitch.verdict.collectAsState()
-    val uiLocale = if (languageSettle == null) startupLanguageOverride else languagePreference?.wire
+    // Системный выбор языка приложения тоже проходит shipped-фильтр: через adb его можно
+    // поставить в скрытый ar, но пользовательская локаль обязана остаться поставляемой.
+    val uiLocale = if (languageSettle == null) {
+        startupLanguageOverride?.let { AppLanguage.shippedFromWire(it)?.wire }
+    } else {
+        languagePreference?.wire
+    }
     AppEnvironment(customAppLocale = uiLocale) {
         // Системный выбор читается после установки локали UI, а не из прежней локали процесса.
         val pushLanguage = effectiveAppLanguage(languagePreference, LocalAppLocale.current).wire

@@ -16,7 +16,7 @@ internal data class JournalDate(val dayMonth: String, val year: String?)
 // неразличимы с номинативом, а VAL-I18N-026 требует видимый родительный падеж
 // («15 listopada», «15 листопада»). Остальные языки — компактный платформенный MMMd.
 internal fun journalDayMonthSkeleton(languageTag: String): String =
-    when (AppLanguage.fromWire(languageTag)) {
+    when (AppLanguage.shippedFromWire(languageTag)) {
         AppLanguage.Pl, AppLanguage.Uk -> "MMMMd"
         else -> DAY_MONTH_SKELETON
     }

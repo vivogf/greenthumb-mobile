@@ -31,7 +31,8 @@ internal fun settingsPaneChoice(appLanguage: String?, deviceLanguage: String?, l
     // Without the app's key iOS shows the device language. That is a Settings choice only when the
     // app had written a key before (the pane removed it); on a fresh install it is just the device.
     val shown = appLanguage ?: deviceLanguage?.takeIf { lastWritten != null } ?: return null
-    val tag = uiLanguage(shown).takeIf { AppLanguage.fromWire(it) != null } ?: return null
+    val language = AppLanguage.shippedFromWire(shown) ?: return null
+    val tag = uiLanguage(language.wire)
     return tag.takeIf { lastWritten == null || it != uiLanguage(lastWritten) }
 }
 
@@ -84,7 +85,7 @@ internal fun adoptSettingsPaneLanguage(
             withTimeout(SAVE_TIMEOUT_MS) {
                 val saved = settings.getLanguage()?.wire
                 val adopt = languageToAdopt(saved, appLanguage, deviceLanguage, lastWritten)
-                AppLanguage.fromWire(adopt)?.let { settings.setLanguage(it) }
+                AppLanguage.shippedFromWire(adopt)?.let { settings.setLanguage(it) }
             }
         }
     }

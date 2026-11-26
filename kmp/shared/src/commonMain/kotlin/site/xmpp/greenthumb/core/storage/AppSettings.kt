@@ -69,7 +69,7 @@ private val appLanguageMirrorBaselineKey = stringPreferencesKey("app_language_mi
  *   файл и каталог исключены из iCloud-бэкапа (NSURLIsExcludedFromBackupKey).
  */
 public expect class AppSettings(appContext: Any) : AppPreferencesStore {
-    /** Язык интерфейса или null (не задан). */
+    /** Поставляемый язык интерфейса или null (не задан либо сохранено скрытое/неизвестное значение). */
     override suspend fun getLanguage(): AppLanguage?
 
     override suspend fun setLanguage(language: AppLanguage)
@@ -237,6 +237,13 @@ public enum class AppLanguage(public val wire: String, public val nativeName: St
             if (primary == "in") return Id
             return entries.firstOrNull { it.wire.lowercase().substringBefore('-') == primary }
         }
+
+        /**
+         * Терпимый разбор только языков, переведённых в этой сборке. Скрытый код (ar)
+         * остаётся в [entries] и [fromWire], но пользовательские пути обязаны идти через этот фильтр.
+         */
+        public fun shippedFromWire(value: String?): AppLanguage? =
+            fromWire(value)?.takeIf { it in shipped }
     }
 }
 
@@ -310,7 +317,7 @@ public abstract class PreferencesAppSettingsCore : AppPreferencesStore {
     // ------------------------------------------------------------------
 
     public override suspend fun getLanguage(): AppLanguage? =
-        AppLanguage.fromWire(readString(AppSettingsKeys.LANGUAGE))
+        AppLanguage.shippedFromWire(readString(AppSettingsKeys.LANGUAGE))
 
     public override suspend fun setLanguage(language: AppLanguage) {
         writeLanguageChoice(language, mirrorBaseline = null)
@@ -340,7 +347,7 @@ public abstract class PreferencesAppSettingsCore : AppPreferencesStore {
         val mirrorKey = stringPreferencesKey(AppSettingsKeys.MIRRORED_APP_LANGUAGE)
         dataStore.edit { prefs ->
             // Новый выбор мог заменить запрос, пока LocaleManager пересоздавал Activity.
-            if (AppLanguage.fromWire(prefs[languageKey])?.wire == tag) {
+            if (AppLanguage.shippedFromWire(prefs[languageKey])?.wire == tag) {
                 if (tag == null) prefs.remove(mirrorKey) else prefs[mirrorKey] = tag
                 prefs.remove(appLanguageMirrorBaselineKey)
             }
@@ -428,7 +435,7 @@ public abstract class PreferencesAppSettingsCore : AppPreferencesStore {
     // ------------------------------------------------------------------
 
     public override val language: Flow<AppLanguage?> by lazy {
-        dataStore.data.map { AppLanguage.fromWire(it[stringPreferencesKey(AppSettingsKeys.LANGUAGE)]) }
+        dataStore.data.map { AppLanguage.shippedFromWire(it[stringPreferencesKey(AppSettingsKeys.LANGUAGE)]) }
             .distinctUntilChanged()
     }
 
@@ -467,7 +474,8 @@ public abstract class PreferencesAppSettingsCore : AppPreferencesStore {
         introSeen: Boolean?,
     ) {
         dataStore.edit { prefs ->
-            language?.let { prefs[stringPreferencesKey(AppSettingsKeys.LANGUAGE)] = it.wire }
+            language?.takeIf { it in AppLanguage.shipped }
+                ?.let { prefs[stringPreferencesKey(AppSettingsKeys.LANGUAGE)] = it.wire }
             theme?.let { prefs[stringPreferencesKey(AppSettingsKeys.THEME)] = it.wire }
             layoutMode?.let { prefs[stringPreferencesKey(AppSettingsKeys.LAYOUT_MODE)] = it.wire }
             // Уже увиденное интро не даунгрейдится (false в handoff не стирает).

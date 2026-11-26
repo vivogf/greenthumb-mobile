@@ -47,9 +47,13 @@ public fun AppEnvironment(
     }
 }
 
-/** Rtl для языка справа налево (ar), иначе Ltr; тег — как у [LocalAppLocale] (`ar`, `pt_BR`, `zh__#Hans`). */
+/**
+ * Rtl для поставляемого языка справа налево, иначе Ltr; тег — как у [LocalAppLocale]
+ * (`ar`, `pt_BR`, `zh__#Hans`). Арабский код ещё скрыт, поэтому `ar` здесь тоже Ltr:
+ * пользовательские входы не должны включать RTL до поставки перевода.
+ */
 public fun layoutDirectionOf(localeTag: String): LayoutDirection =
-    if (AppLanguage.fromWire(localeTag)?.isRtl == true) LayoutDirection.Rtl else LayoutDirection.Ltr
+    if (AppLanguage.shippedFromWire(localeTag)?.isRtl == true) LayoutDirection.Rtl else LayoutDirection.Ltr
 
 /**
  * Локализованное поддерево (Stage 6 п.5, VAL-I18N-006): единственный key() на

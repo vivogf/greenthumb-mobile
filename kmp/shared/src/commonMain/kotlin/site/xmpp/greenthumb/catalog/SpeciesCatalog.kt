@@ -23,7 +23,7 @@ public const val SPECIES_CATALOG_RESOURCE: String = "files/species_catalog.json"
 
 /** Wire code of the catalog key for a UI language tag (`ru-RU` → `ru`, `pt_BR` → `pt-BR`); unknown → `en`. */
 public fun catalogLanguage(languageTag: String): String =
-    (AppLanguage.fromWire(languageTag) ?: AppLanguage.En).wire
+    (AppLanguage.shippedFromWire(languageTag) ?: AppLanguage.En).wire
 
 /**
  * A catalog text keyed by language (AppLanguage wire codes: `en`, `ru`, `pt-BR`, `zh-Hans`, …).

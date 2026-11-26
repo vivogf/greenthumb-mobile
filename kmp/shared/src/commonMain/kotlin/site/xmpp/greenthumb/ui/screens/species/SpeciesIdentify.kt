@@ -77,9 +77,9 @@ public object IdentifyLogic {
     public fun stateForError(error: Throwable): IdentifyState =
         if (error is ApiError.Client && error.status == 429) IdentifyState.QuotaExceeded else IdentifyState.Unavailable
 
-    /** Wire language of the request: the BCP-47 code of the UI language (one of 16), otherwise `en`. */
+    /** Wire language of the request: the BCP-47 code of a shipped UI language, otherwise `en`. */
     public fun wireLanguage(locale: String): String =
-        AppLanguage.fromWire(locale)?.wire ?: AppLanguage.En.wire
+        AppLanguage.shippedFromWire(locale)?.wire ?: AppLanguage.En.wire
 }
 
 /**

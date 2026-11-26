@@ -64,7 +64,7 @@ public fun languageSettleAction(saved: AppLanguage?, systemOverride: String?, mi
     if (systemOverride.isNullOrBlank()) {
         return if (mirroredBefore != null && saved != null) LanguageSettle.SystemReset else LanguageSettle.Keep
     }
-    val system = AppLanguage.fromWire(systemOverride)?.takeIf { it in AppLanguage.shipped } ?: return LanguageSettle.Keep
+    val system = AppLanguage.shippedFromWire(systemOverride) ?: return LanguageSettle.Keep
     return if (system != saved) LanguageSettle.Adopt(system) else LanguageSettle.Keep
 }
 
@@ -166,20 +166,22 @@ public class PushLanguageFollower(
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             mutex.withLock {
                 try {
+                    // Вход обычно уже прошёл shipped-фильтр; follower — последний рубеж перед сервером.
+                    val target = AppLanguage.shippedFromWire(language)?.wire ?: AppLanguage.En.wire
                     val memory = lastSynced.takeIf { lastSyncedUser == userId }
                     val stored = if (memory == null) settings?.getPushLanguageSent(userId) else null
                     val otherUserSynced = (lastSyncedUser != null && lastSyncedUser != userId) ||
                         settings?.pushLanguageSyncedUsers()?.any { it != userId } == true
                     val previous = memory ?: stored ?: primeWith.takeUnless { otherUserSynced }
                     val synced = when {
-                        previous == language -> true
-                        push.subscriptionStatus() -> push.resubscribe(language) is PushOutcome.Subscribed
+                        previous == target -> true
+                        push.subscriptionStatus() -> push.resubscribe(target) is PushOutcome.Subscribed
                         else -> true // выключенные пуши не включаются сами; включение подпишет действующим языком
                     }
                     if (synced) {
                         lastSyncedUser = userId
-                        lastSynced = language
-                        if (stored != language) settings?.setPushLanguageSent(userId, language)
+                        lastSynced = target
+                        if (stored != target) settings?.setPushLanguageSent(userId, target)
                     }
                 } catch (cancellation: CancellationException) {
                     throw cancellation

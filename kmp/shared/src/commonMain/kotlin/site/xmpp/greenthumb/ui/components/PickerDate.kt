@@ -20,7 +20,7 @@ import site.xmpp.greenthumb.core.storage.AppLanguage
  * «сегодня» стало бы вчера.
  */
 fun uiLanguage(languageTag: String): String =
-    languageTag.trim().lowercase().substringBefore('-').substringBefore('_').ifEmpty { "en" }
+    (AppLanguage.shippedFromWire(languageTag) ?: AppLanguage.En).wire.substringBefore('-')
 
 /** `YYYY-MM-DD` или null. Время после `T` отбрасывается, как `normalizeDate` в RN. */
 fun normalizePickerDate(value: String?): String? {
@@ -39,7 +39,7 @@ fun formatPickerDate(isoDate: String, languageTag: String): String {
  * для арабского — латинские цифры (`ar-u-nu-latn`, architecture §9).
  */
 fun dateLocaleTag(languageTag: String): String {
-    val language = AppLanguage.fromWire(languageTag) ?: AppLanguage.En
+    val language = AppLanguage.shippedFromWire(languageTag) ?: AppLanguage.En
     return if (language == AppLanguage.Ar) "ar-u-nu-latn" else language.wire
 }
 
