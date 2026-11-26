@@ -25,6 +25,7 @@ class FoldForSearchTest {
         same("é", "e")
         same("Ölbaum", "olbaum")
         same("ＡＢＣ１２", "abc12")
+        same("Łzawiec skrzydłokwiat", "lzawiec skrzydlokwiat")
     }
 
     @Test

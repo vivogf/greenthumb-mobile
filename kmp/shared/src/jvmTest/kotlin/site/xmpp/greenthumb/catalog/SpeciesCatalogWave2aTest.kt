@@ -47,6 +47,18 @@ class SpeciesCatalogWave2aTest {
     }
 
     @Test
+    fun wave2a_tips_write_temperatures_as_number_space_degree_c() {
+        val glued = Regex("""\d°C""")
+        languages.forEach { language ->
+            catalog.species.forEach { entry ->
+                val tip = entry.tip.forLanguage(language)
+                assertTrue(!glued.containsMatchIn(tip), "${entry.id}: tip.$language glues the number to °C")
+                assertTrue(!tip.contains("derece"), "${entry.id}: tip.$language spells the degree as a word")
+            }
+        }
+    }
+
+    @Test
     fun entry_without_a_local_name_shows_the_english_name() {
         val gloriosum = repository.byId("philodendron-gloriosum")!!
         languages.forEach { language ->
@@ -73,6 +85,8 @@ class SpeciesCatalogWave2aTest {
             "monstera dziurawa" to "monstera-deliciosa",
             "jezyk tesciowej" to "dracaena-trifasciata",
             "skrzydłokwiat" to "spathiphyllum-wallisii",
+            "skrzydlokwiat" to "spathiphyllum-wallisii",
+            "szalwia lekarska" to "salvia-officinalis",
             "gwiazda betlejemska" to "euphorbia-pulcherrima",
             "drzewko szczęścia" to "crassula-ovata",
             "жіноче щастя" to "spathiphyllum-wallisii",
@@ -126,6 +140,62 @@ class SpeciesCatalogWave2aTest {
         assertEquals(emptyList(), shared)
     }
 
+    /**
+     * Поиск индексирует имена и алиасы всех языков каталога, поэтому имя или алиас tr/pl/uk не должен совпадать
+     * ни с одним термином другой записи на любом языке: иначе при равном ранге первой окажется чужая запись.
+     */
+    @Test
+    fun wave2a_terms_belong_to_one_entry_across_all_languages() {
+        val owners = mutableMapOf<String, MutableSet<String>>()
+        catalog.species.forEach { entry ->
+            val terms = entry.names.byLanguage.values + entry.aliases.byLanguage.values.flatten() +
+                entry.scientificName + entry.synonyms
+            terms.forEach { owners.getOrPut(foldForSearch(it)) { mutableSetOf() } += entry.id }
+        }
+        val shared = languages.flatMap { language ->
+            catalog.species.flatMap { entry ->
+                (listOfNotNull(entry.names.exactly(language)) + entry.aliases.forLanguage(language)).mapNotNull { term ->
+                    val others = owners.getValue(foldForSearch(term)) - entry.id
+                    if (others.isEmpty()) null else "$language: ${entry.id} «$term» also $others"
+                }
+            }
+        }
+        assertEquals(emptyList(), shared)
+    }
+
+    /** Общие имена пишутся со строчной буквы; заглавная допустима только в имени собственном внутри имени. */
+    @Test
+    fun wave2a_names_and_aliases_start_lower_case_and_have_no_stray_spaces() {
+        // Турецкие прилагательные от названий стран пишутся с заглавной: «Çin gülü», «Japon şemsiyesi».
+        val properStart = setOf("Çin", "Japon")
+        val bad = languages.flatMap { language ->
+            catalog.species.flatMap { entry ->
+                (listOfNotNull(entry.names.exactly(language)) + entry.aliases.forLanguage(language)).mapNotNull { term ->
+                    val first = term.substringBefore(' ')
+                    when {
+                        term != term.trim() || "  " in term -> "$language: ${entry.id} «$term» spaces"
+                        first.first().isUpperCase() && first !in properStart -> "$language: ${entry.id} «$term» upper case"
+                        else -> null
+                    }
+                }
+            }
+        }
+        assertEquals(emptyList(), bad)
+    }
+
+    /** Украинский текст: апостроф только ’ (U+2019), в подсказках нет латинских слов (кроме единиц и °C). */
+    @Test
+    fun ukrainian_texts_use_the_typographic_apostrophe_and_no_latin_words() {
+        val latinWord = Regex("""[A-Za-z]{2,}""")
+        val units = setOf("cm", "mm", "ml")
+        val bad = catalog.species.flatMap { entry ->
+            val tip = entry.tip.exactly("uk").orEmpty()
+            val terms = listOfNotNull(entry.names.exactly("uk")) + entry.aliases.forLanguage("uk") + tip
+            terms.filter { '\'' in it || 'ʼ' in it }.map { "${entry.id} «$it» apostrophe" } +
+                latinWord.findAll(tip).map { it.value }.filter { it !in units }.map { "${entry.id} tip has «$it»" }.toList()
+        }
+        assertEquals(emptyList(), bad)
+    }
     /**
      * Имя на языке не может быть родом, общим для нескольких видов каталога, в любом написании
      * (кириллица сначала переводится в латиницу): «драцена» — это Dracaena, «fikus» — Ficus.

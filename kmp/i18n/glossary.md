@@ -134,3 +134,4 @@ Species catalog tips for tr, pl and uk use these words. Common names are lower c
 | toxic to pets | toxic to pets | evcil hayvanlar için zehirli | trująca dla zwierząt domowych | токсична для домашніх тварин |
 | soft water | soft water | yumuşak su | miękka woda | м’яка вода |
 | root rot | root rot | kök çürümesi | zgnilizna korzeni | коренева гниль |
+| temperature | 15 C | 15 °C | 15 °C | 15 °C |

@@ -83,7 +83,7 @@ public class CatalogRepository(public val entries: List<SpeciesEntry>) {
  * - Unicode compatibility decomposition (NFKD): full-width Latin and half-width kana become plain forms;
  * - combining accents of Latin, Cyrillic and Greek are dropped (é = e, ё = е), and so are Arabic harakat;
  *   other marks stay part of the word: Devanagari vowel signs and virama, the kana voicing marks (が ≠ か);
- * - targeted maps: ß → ss, dotless ı → i, katakana → hiragana, Arabic tatweel removed, ى → ي, ة → ه;
+ * - targeted maps: ß → ss, dotless ı → i, Polish ł → l (NFKD does not split it), katakana → hiragana, Arabic tatweel removed, ى → ي, ة → ه;
  * - apostrophes (' ’ ‘ ʼ) are dropped without a space: «queue d’âne», «queue d'âne» and «queue dane» give one key;
  * - lower case; every run of other characters becomes one space.
  * Substring matching then also works for scripts without spaces (zh, ja).
@@ -120,6 +120,7 @@ private fun fold(text: String, apostropheAsSpace: Boolean): String {
             when {
                 code == SHARP_S || code == CAPITAL_SHARP_S -> builder.append("ss")
                 code == DOTLESS_I -> builder.append('i')
+                code == L_STROKE || code == CAPITAL_L_STROKE -> builder.append('l')
                 code == ALEF_MAKSURA -> builder.append(ARABIC_YEH.toChar())
                 code == TEH_MARBUTA -> builder.append(ARABIC_HEH.toChar())
                 code in KATAKANA_FOLDED -> builder.append((code - KATAKANA_TO_HIRAGANA).toChar())
@@ -142,6 +143,8 @@ private val APOSTROPHES = setOf(0x0027, 0x2018, 0x2019, 0x02BC)
 private const val SHARP_S = 0x00DF
 private const val CAPITAL_SHARP_S = 0x1E9E
 private const val DOTLESS_I = 0x0131
+private const val L_STROKE = 0x0142
+private const val CAPITAL_L_STROKE = 0x0141
 private const val ARABIC_TATWEEL = 0x0640
 private const val ALEF_MAKSURA = 0x0649
 private const val ARABIC_YEH = 0x064A

@@ -223,8 +223,7 @@
       "names": {
         "ru": "Филодендрон краснеющий",
         "en": "Blushing philodendron",
-        "pl": "filodendron czerwieniejący",
-        "uk": "філодендрон червоніючий"
+        "pl": "filodendron czerwieniejący"
       },
       "aliases": {
         "ru": [
@@ -443,9 +442,9 @@
         "de": "Er mag Wärme über 20 °C und feuchte Luft; lass ihn nie austrocknen, aber lass auch kein Wasser im Untersetzer stehen.",
         "fr": "Il aime la chaleur au-dessus de 20 °C et l’air humide ; ne le laissez jamais sécher, mais ne laissez pas d’eau stagner dans la soucoupe.",
         "it": "Ama il caldo sopra i 20 °C e l’aria umida; non lasciarlo mai seccare, ma non lasciare acqua nel sottovaso.",
-        "tr": "20 derece C üstü sıcaklık ve nemli hava ister; tamamen kurutma ama tabakta su bırakma.",
-        "pl": "Lubi ciepło powyżej 20°C i wilgotne powietrze; nie dopuść do wyschnięcia, ale nie zostawiaj wody w podstawce.",
-        "uk": "Любить тепло понад 20°C і вологе повітря; не давайте пересихати, але не залишайте воду в піддоні."
+        "tr": "20 °C üstü sıcaklık ve nemli hava ister; tamamen kurutma ama tabakta su bırakma.",
+        "pl": "Lubi ciepło powyżej 20 °C i wilgotne powietrze; nie dopuść do wyschnięcia, ale nie zostawiaj wody w podstawce.",
+        "uk": "Любить тепло понад 20 °C і вологе повітря; не давайте пересихати, але не залишайте воду в піддоні."
       }
     },
     {
@@ -568,8 +567,7 @@
       "names": {
         "ru": "Сциндапсус расписной",
         "en": "Satin pothos",
-        "pl": "ołustek pstry",
-        "uk": "сциндапсус розписний"
+        "pl": "ołustek pstry"
       },
       "aliases": {
         "ru": [
@@ -593,8 +591,7 @@
           "scindapsus pstry"
         ],
         "uk": [
-          "сциндапсус піктус",
-          "сциндапсус"
+          "сциндапсус піктус"
         ]
       },
       "waterIntervalDays": 10,
@@ -914,9 +911,9 @@
         "de": "Samtige Blätter hassen Kälte und Zugluft: Halte sie über 18 °C und gieß mit zimmerwarmem Wasser.",
         "fr": "Les feuilles veloutées détestent le froid et les courants d’air : gardez-le au-dessus de 18 °C et arrosez avec de l’eau à température ambiante.",
         "it": "Le foglie vellutate odiano il freddo e le correnti d’aria: tienila sopra i 18 °C e annaffia con acqua a temperatura ambiente.",
-        "tr": "Kadifemsi yapraklar soğuk ve cereyanı sevmez: 18 derece C üstünde tut ve oda sıcaklığında suyla sula.",
-        "pl": "Aksamitne liście nie znoszą chłodu i przeciągów: trzymaj roślinę powyżej 18°C i podlewaj wodą o temperaturze pokojowej.",
-        "uk": "Оксамитове листя не любить холоду й протягів: тримайте рослину вище 18°C і поливайте водою кімнатної температури."
+        "tr": "Kadifemsi yapraklar soğuk ve cereyanı sevmez: 18 °C üstünde tut ve oda sıcaklığında suyla sula.",
+        "pl": "Aksamitne liście nie znoszą chłodu i przeciągów: trzymaj roślinę powyżej 18 °C i podlewaj wodą o temperaturze pokojowej.",
+        "uk": "Оксамитове листя не любить холоду й протягів: тримайте рослину вище 18 °C і поливайте водою кімнатної температури."
       }
     },
     {
@@ -952,9 +949,9 @@
         "de": "Für Blüten gib ihr helles, indirektes Licht und eine kühlere Winterruhe bei etwa 15 °C, fern von kalter Zugluft.",
         "fr": "Pour la floraison, offrez une lumière vive indirecte et un repos hivernal plus frais vers 15 °C, à l’abri des courants d’air froids.",
         "it": "Per farla fiorire, dalle luce intensa indiretta e un riposo invernale più fresco, intorno ai 15 °C, lontano dalle correnti fredde.",
-        "tr": "Çiçek için parlak, dolaylı ışık ver ve soğuk cereyandan uzakta, 15 derece C civarında daha serin kış dinlenmesi sağla.",
-        "pl": "Do kwitnienia zapewnij jasne, rozproszone światło i chłodniejszy zimowy odpoczynek w pobliżu 15°C, z dala od zimnych przeciągów.",
-        "uk": "Для цвітіння дайте яскраве розсіяне світло й прохолодний зимовий спокій близько 15°C, подалі від холодних протягів."
+        "tr": "Çiçek için parlak, dolaylı ışık ver ve soğuk cereyandan uzakta, 15 °C civarında daha serin kış dinlenmesi sağla.",
+        "pl": "Do kwitnienia zapewnij jasne, rozproszone światło i chłodniejszy zimowy odpoczynek w pobliżu 15 °C, z dala od zimnych przeciągów.",
+        "uk": "Для цвітіння дайте яскраве розсіяне світло й прохолодний зимовий спокій близько 15 °C, подалі від холодних протягів."
       }
     },
     {
@@ -1063,7 +1060,7 @@
         "it": "dieffenbachia",
         "tr": "difenbahya",
         "pl": "difenbachia Seguiny",
-        "uk": "дифенбахія сегуіна"
+        "uk": "дифенбахія плямиста"
       },
       "aliases": {
         "ru": [
@@ -1186,9 +1183,6 @@
         ],
         "de": [
           "Alocasia Polly"
-        ],
-        "uk": [
-          "алоказія Поллі"
         ]
       },
       "waterIntervalDays": 6,
@@ -1297,8 +1291,7 @@
       "synonyms": [],
       "names": {
         "ru": "Алоказия медная",
-        "en": "Mirror plant",
-        "uk": "алоказія мідна"
+        "en": "Mirror plant"
       },
       "aliases": {
         "ru": [
@@ -1307,9 +1300,6 @@
         "en": [
           "Copper alocasia",
           "Red secret"
-        ],
-        "uk": [
-          "алоказія купреа"
         ]
       },
       "waterIntervalDays": 6,
@@ -1446,9 +1436,9 @@
         "de": "Die Blätter sterben im Herbst ab: Lagere die Knolle in trockenem Torf bei etwa 18 °C und pflanz sie im Frühling wieder ein.",
         "fr": "Les feuilles meurent en automne : conservez le tubercule dans de la tourbe sèche vers 18 °C et replantez-le au printemps.",
         "it": "In autunno le foglie seccano: conserva il tubero in torba asciutta intorno ai 18 °C e ripiantalo in primavera.",
-        "tr": "Sonbaharda yapraklar ölür: yumruyu 18 derece C civarında kuru torfta sakla ve ilkbaharda yeniden dik.",
-        "pl": "Jesienią liście zamierają: przechowuj bulwę w suchym torfie w pobliżu 18°C i posadź ją ponownie wiosną.",
-        "uk": "Восени листя відмирає: зберігайте бульбу в сухому торфі при 18°C і навесні висадіть знову."
+        "tr": "Sonbaharda yapraklar ölür: yumruyu 18 °C civarında kuru torfta sakla ve ilkbaharda yeniden dik.",
+        "pl": "Jesienią liście zamierają: przechowuj bulwę w suchym torfie w pobliżu 18 °C i posadź ją ponownie wiosną.",
+        "uk": "Восени листя відмирає: зберігайте бульбу в сухому торфі при 18 °C і навесні висадіть знову."
       }
     },
     {
@@ -1523,9 +1513,6 @@
         "de": [
           "Korbmarante",
           "Calathea makoyana"
-        ],
-        "uk": [
-          "калатея павича"
         ]
       },
       "waterIntervalDays": 6,
@@ -1572,9 +1559,6 @@
         "de": [
           "Korbmarante",
           "Calathea lancifolia"
-        ],
-        "uk": [
-          "калатея лансіфолія"
         ]
       },
       "waterIntervalDays": 6,
@@ -1735,9 +1719,9 @@
         "de": "Orange Blüten erscheinen bei hellem, indirektem Licht und feuchter Luft; halte sie im Winter über 18 °C.",
         "fr": "Les fleurs orange apparaissent en lumière vive indirecte et air humide ; gardez-la au-dessus de 18 °C en hiver.",
         "it": "I fiori arancioni compaiono con luce intensa indiretta e aria umida; in inverno tienila sopra i 18 °C.",
-        "tr": "Turuncu çiçekler parlak, dolaylı ışık ve nemli havada çıkar; kışın 18 derece C üstünde tut.",
-        "pl": "Jasne, rozproszone światło i wilgotne powietrze sprzyjają pomarańczowym kwiatom; zimą trzymaj roślinę powyżej 18°C.",
-        "uk": "Помаранчеві квіти з’являються, коли є яскраве розсіяне світло й вологе повітря; узимку тримайте вище 18°C."
+        "tr": "Turuncu çiçekler parlak, dolaylı ışık ve nemli havada çıkar; kışın 18 °C üstünde tut.",
+        "pl": "Jasne, rozproszone światło i wilgotne powietrze sprzyjają pomarańczowym kwiatom; zimą trzymaj roślinę powyżej 18 °C.",
+        "uk": "Помаранчеві квіти з’являються, коли є яскраве розсіяне світло й вологе повітря; узимку тримайте вище 18 °C."
       }
     },
     {
@@ -2074,7 +2058,7 @@
         "fr": "figuier rampant",
         "it": "ficus rampicante",
         "pl": "figowiec pnący",
-        "uk": "фікус повзучий"
+        "uk": "фікус карликовий"
       },
       "aliases": {
         "ru": [
@@ -2193,8 +2177,7 @@
           "Amstel King"
         ],
         "uk": [
-          "фікус Алі",
-          "фікус вузьколистий"
+          "фікус Алі"
         ]
       },
       "waterIntervalDays": 9,
@@ -2450,7 +2433,7 @@
         "fr": "bambou de la chance",
         "it": "bambù della fortuna",
         "tr": "şans bambusu",
-        "uk": "щасливий бамбук"
+        "uk": "бамбук щастя"
       },
       "aliases": {
         "ru": [
@@ -2465,7 +2448,8 @@
           "dracena Sandera"
         ],
         "uk": [
-          "драцена Сандера"
+          "драцена Сандера",
+          "щасливий бамбук"
         ]
       },
       "waterIntervalDays": 7,
@@ -2554,9 +2538,6 @@
         "en": [
           "Spotted dracaena",
           "Florida beauty"
-        ],
-        "uk": [
-          "драцена Суркулоза"
         ]
       },
       "waterIntervalDays": 8,
@@ -2826,7 +2807,7 @@
         "it": "aspidistra",
         "tr": "salon yaprağı",
         "pl": "aspidistra wyniosła",
-        "uk": "аспідістра висока"
+        "uk": "аспідистра висока"
       },
       "aliases": {
         "ru": [
@@ -2846,7 +2827,7 @@
           "salonyaprağı"
         ],
         "uk": [
-          "аспідістра"
+          "аспідистра"
         ]
       },
       "waterIntervalDays": 10,
@@ -2909,9 +2890,6 @@
         ],
         "tr": [
           "şeflera"
-        ],
-        "uk": [
-          "шефлера арборікола"
         ]
       },
       "waterIntervalDays": 8,
@@ -2942,7 +2920,7 @@
         "ru": "Шеффлера лучистая",
         "en": "Octopus tree",
         "pt-BR": "árvore-guarda-chuva",
-        "uk": "шефлера актинолиста"
+        "uk": "шефлера променелиста"
       },
       "aliases": {
         "ru": [
@@ -3033,9 +3011,9 @@
         "de": "Sie mag es kühl und halbschattig, im Winter am besten bei 10 bis 15 °C. Bei Hitze verlieren die Blätter ihre Festigkeit.",
         "fr": "Il aime la fraîcheur et la mi-ombre, idéalement de 10 à 15 °C en hiver. Dans la chaleur, les feuilles perdent leur fermeté.",
         "it": "Ama il fresco e la mezz’ombra, idealmente 10-15 °C in inverno. Con il caldo le foglie perdono turgore.",
-        "tr": "Kışın serin, yarı gölgeyi, ideal olarak 10-15 derece C'yi sever. Sıcakta yapraklar diriliğini kaybeder.",
-        "pl": "Lubi chłód i półcień, najlepiej zimą 10–15°C. W cieple liście tracą jędrność.",
-        "uk": "Любить прохолоду й напівтінь, узимку найкраще 10–15°C. У спеку листя втрачає пружність."
+        "tr": "Kışın serin, yarı gölgeyi, ideal olarak 10–15 °C'yi sever. Sıcakta yapraklar diriliğini kaybeder.",
+        "pl": "Lubi chłód i półcień, najlepiej zimą 10–15 °C. W cieple liście tracą jędrność.",
+        "uk": "Любить прохолоду й напівтінь, узимку найкраще 10–15 °C. У спеку листя втрачає пружність."
       }
     },
     {
@@ -3073,7 +3051,7 @@
           "lierre grimpant"
         ],
         "tr": [
-          "duvar Sarmaşığı"
+          "duvar sarmaşığı"
         ]
       },
       "waterIntervalDays": 6,
@@ -3126,9 +3104,6 @@
         ],
         "it": [
           "peperomia"
-        ],
-        "uk": [
-          "пеперомія обтусіфолія"
         ]
       },
       "waterIntervalDays": 10,
@@ -3160,8 +3135,7 @@
         "es": "peperomia sandía",
         "pt-BR": "peperômia-melancia",
         "de": "Wassermelonen-Peperomie",
-        "fr": "pépéromia pastèque",
-        "uk": "пеперомія кавунова"
+        "fr": "pépéromia pastèque"
       },
       "aliases": {
         "ru": [
@@ -3171,9 +3145,6 @@
         "en": [
           "Watermelon begonia",
           "Silver peperomia"
-        ],
-        "uk": [
-          "пеперомія срібляста"
         ]
       },
       "waterIntervalDays": 9,
@@ -3242,8 +3213,7 @@
       "names": {
         "ru": "Пеперомия простёртая",
         "en": "String of turtles",
-        "fr": "chaîne de tortues",
-        "uk": "пеперомія повзуча"
+        "fr": "chaîne de tortues"
       },
       "aliases": {
         "ru": [
@@ -3252,9 +3222,6 @@
         ],
         "en": [
           "Turtle peperomia"
-        ],
-        "uk": [
-          "пеперомія черепашача"
         ]
       },
       "waterIntervalDays": 10,
@@ -3280,8 +3247,7 @@
       "synonyms": [],
       "names": {
         "ru": "Пеперомия полиботрия",
-        "en": "Raindrop peperomia",
-        "uk": "пеперомія краплеподібна"
+        "en": "Raindrop peperomia"
       },
       "aliases": {
         "ru": [
@@ -3393,10 +3359,6 @@
         ],
         "fr": [
           "pilea"
-        ],
-        "uk": [
-          "пілея алюмінієва",
-          "алюмінієва рослина"
         ]
       },
       "waterIntervalDays": 6,
@@ -3422,8 +3384,7 @@
       "synonyms": [],
       "names": {
         "ru": "Пилея завёрнутая",
-        "en": "Friendship plant",
-        "uk": "пілея обгорнута"
+        "en": "Friendship plant"
       },
       "aliases": {
         "ru": [
@@ -3470,7 +3431,7 @@
         "it": "fittonia",
         "tr": "sinir bitkisi",
         "pl": "fitonia białożyłkowa",
-        "uk": "фіттонія"
+        "uk": "фітонія"
       },
       "aliases": {
         "ru": [
@@ -3626,8 +3587,7 @@
         "ru": "Традесканция речная",
         "en": "Small-leaf spiderwort",
         "es": "amor de hombre",
-        "tr": "yeşil telgraf çiçeği",
-        "uk": "традесканція прирічкова"
+        "tr": "yeşil telgraf çiçeği"
       },
       "aliases": {
         "ru": [
@@ -3725,7 +3685,7 @@
         "pt-BR": "abacaxi-roxo",
         "fr": "berceau de Moïse",
         "pl": "reo meksykańskie",
-        "uk": "традесканція човноподібна"
+        "uk": "рео"
       },
       "aliases": {
         "ru": [
@@ -3744,9 +3704,6 @@
         ],
         "fr": [
           "plante huître"
-        ],
-        "uk": [
-          "рео"
         ]
       },
       "waterIntervalDays": 8,
@@ -3899,7 +3856,7 @@
           "Königsbegonie"
         ],
         "uk": [
-          "бегонія Рекс"
+          "бегонія рекс"
         ]
       },
       "waterIntervalDays": 7,
@@ -4102,9 +4059,6 @@
         ],
         "pl": [
           "nerczyłusk sercolistny"
-        ],
-        "uk": [
-          "нефролепіс кордіфолія"
         ]
       },
       "waterIntervalDays": 5,
@@ -4245,8 +4199,7 @@
         "de": "Geweihfarn",
         "fr": "corne de cerf",
         "it": "felce a corno di cervo",
-        "pl": "płaskla łosioroga",
-        "uk": "платіцеріум двовилочковий"
+        "pl": "płaskla łosioroga"
       },
       "aliases": {
         "ru": [
@@ -4399,7 +4352,6 @@
           "Cabbage palm fern"
         ],
         "uk": [
-          "блакитна зірка",
           "флебодіум"
         ]
       },
@@ -4522,7 +4474,7 @@
         "it": "asparagina",
         "tr": "tül kuşkonmaz",
         "pl": "szparag pierzasty",
-        "uk": "аспарагус щетинчастий"
+        "uk": "аспарагус перистий"
       },
       "aliases": {
         "ru": [
@@ -4538,9 +4490,6 @@
         ],
         "de": [
           "Zierspargel"
-        ],
-        "uk": [
-          "аспарагус плюмозус"
         ]
       },
       "waterIntervalDays": 7,
@@ -4667,8 +4616,7 @@
         "de": "Goldfruchtpalme",
         "fr": "aréca",
         "it": "areca",
-        "tr": "areka palmiyesi",
-        "uk": "арека жовтувата"
+        "tr": "areka palmiyesi"
       },
       "aliases": {
         "ru": [
@@ -4686,8 +4634,7 @@
           "Areca-Palme"
         ],
         "uk": [
-          "хризалідокарпус",
-          "арека"
+          "хризалідокарпус"
         ]
       },
       "waterIntervalDays": 8,
@@ -5103,9 +5050,9 @@
         "de": "Sie will direkte Sonne und einen kühlen Winter bei 5 bis 10 °C. Gieß im Winter sehr wenig.",
         "fr": "Il lui faut du soleil direct et un hiver frais à 5 à 10 °C. Arrosez très peu en hiver.",
         "it": "Vuole sole diretto e un inverno fresco a 5-10 °C. In inverno annaffia pochissimo.",
-        "tr": "Doğrudan güneş ve 5-10 derece C'de serin kış ister. Kışın çok az sula.",
-        "pl": "Potrzebuje bezpośrednie słońce i chłodnej zimy w temperaturze 5–10°C. Zimą podlewaj bardzo mało.",
-        "uk": "Потрібне пряме сонце й прохолодна зимівля при 5–10°C. Узимку поливайте дуже мало."
+        "tr": "Doğrudan güneş ve 5–10 °C'de serin kış ister. Kışın çok az sula.",
+        "pl": "Daj jej bezpośrednie słońce i chłodną zimę w temperaturze 5–10 °C. Zimą podlewaj bardzo mało.",
+        "uk": "Потрібне пряме сонце й прохолодна зимівля при 5–10 °C. Узимку поливайте дуже мало."
       }
     },
     {
@@ -5201,9 +5148,9 @@
         "de": "Verträgt einen kühlen Winter bei etwa 8–10 °C und blüht danach im Frühling besser. Gieß im Sommer mäßig.",
         "fr": "Elle supporte un hiver frais d’environ 8 à 10 °C et fleurit mieux au printemps suivant. Arrosez modérément en été.",
         "it": "Tollera un inverno fresco di circa 8-10 °C e poi fiorisce meglio in primavera. In estate annaffia con moderazione.",
-        "tr": "Yaklaşık 8-10 derece C'lik serin kışı tolere eder ve sonrasında ilkbaharda daha iyi çiçeklenir. Yazın ölçülü sula.",
-        "pl": "Znosi chłodną zimę w temperaturze około 8–10°C i potem lepiej kwitnie wiosną. Latem podlewaj umiarkowanie.",
-        "uk": "Переносить прохолодну зиму близько 8–10°C і після неї краще цвіте навесні. Улітку поливайте помірно."
+        "tr": "Yaklaşık 8–10 °C'lik serin kışı tolere eder ve sonrasında ilkbaharda daha iyi çiçeklenir. Yazın ölçülü sula.",
+        "pl": "Znosi chłodną zimę w temperaturze około 8–10 °C i potem lepiej kwitnie wiosną. Latem podlewaj umiarkowanie.",
+        "uk": "Переносить прохолодну зиму близько 8–10 °C і після неї краще цвіте навесні. Улітку поливайте помірно."
       }
     },
     {
@@ -5215,8 +5162,7 @@
       ],
       "names": {
         "ru": "Хавортия полосатая",
-        "en": "Zebra haworthia",
-        "uk": "хавортія відтягнута"
+        "en": "Zebra haworthia"
       },
       "aliases": {
         "ru": [
@@ -5265,9 +5211,6 @@
         ],
         "en": [
           "Window haworthia"
-        ],
-        "uk": [
-          "хавортія прозора"
         ]
       },
       "waterIntervalDays": 14,
@@ -5403,8 +5346,7 @@
       "synonyms": [],
       "names": {
         "ru": "Крассула перфората",
-        "en": "String of buttons",
-        "uk": "товстянка продірявлена"
+        "en": "String of buttons"
       },
       "aliases": {
         "ru": [
@@ -5444,7 +5386,7 @@
       "names": {
         "ru": "Крассула мшистая",
         "en": "Watch chain crassula",
-        "uk": "товстянка моховидна"
+        "uk": "товстянка плауновидна"
       },
       "aliases": {
         "ru": [
@@ -5454,9 +5396,6 @@
         "en": [
           "Zipper plant",
           "Rat tail crassula"
-        ],
-        "uk": [
-          "товстянка плауновидна"
         ]
       },
       "waterIntervalDays": 10,
@@ -5535,9 +5474,6 @@
         "en": [
           "Molded wax agave",
           "Wax agave"
-        ],
-        "uk": [
-          "ехеверія помадна"
         ]
       },
       "waterIntervalDays": 12,
@@ -5570,9 +5506,6 @@
         "ru": [
           "Эхеверия пушистая",
           "Эхеверия бархатная"
-        ],
-        "uk": [
-          "плюшева ехеверія"
         ]
       },
       "waterIntervalDays": 14,
@@ -5840,7 +5773,7 @@
           "orelha-de-gato"
         ],
         "uk": [
-          "каланхое Панда"
+          "каланхое панда"
         ]
       },
       "waterIntervalDays": 14,
@@ -5890,9 +5823,6 @@
         "pt-BR": [
           "saião",
           "coirama"
-        ],
-        "uk": [
-          "каланхое живородяче"
         ]
       },
       "waterIntervalDays": 10,
@@ -5928,9 +5858,6 @@
         "en": [
           "Flapjacks",
           "Desert cabbage"
-        ],
-        "uk": [
-          "каланхое лопатчасте"
         ]
       },
       "waterIntervalDays": 14,
@@ -5992,8 +5919,7 @@
           "sznur pereł"
         ],
         "uk": [
-          "сенеціо Роулі",
-          "нитка перлів"
+          "сенеціо Роулі"
         ]
       },
       "waterIntervalDays": 10,
@@ -6220,7 +6146,7 @@
           "Hundertjährige Aloe"
         ],
         "tr": [
-          "yüzyıl Bitkisi"
+          "yüzyıl bitkisi"
         ]
       },
       "waterIntervalDays": 21,
@@ -6258,9 +6184,6 @@
         ],
         "en": [
           "Royal agave"
-        ],
-        "uk": [
-          "агава Вікторія-регіна"
         ]
       },
       "waterIntervalDays": 21,
@@ -6288,8 +6211,7 @@
         "ru": "Агава аттенуата",
         "en": "Foxtail agave",
         "pt-BR": "agave-dragão",
-        "pl": "agawa zwężona",
-        "uk": "агава відтягнута"
+        "pl": "agawa zwężona"
       },
       "aliases": {
         "ru": [
@@ -6316,9 +6238,9 @@
         "de": "Die Blätter sind weich und ohne Stacheln, aber die Pflanze fürchtet Frost und kalte Nässe. Halte sie im Winter über 8 °C.",
         "fr": "Les feuilles sont molles et sans épines, mais la plante craint le gel et l’humidité froide. Gardez-la au-dessus de 8 °C en hiver.",
         "it": "Le foglie sono morbide e senza spine, ma la pianta teme il gelo e il freddo umido. In inverno tienila sopra gli 8 °C.",
-        "tr": "Yaprakları yumuşak ve dikensizdir ama don ve soğuk nemden korkar. Kışın 8 derece C üstünde tut.",
-        "pl": "Liście są miękkie i pozbawione kolców, ale roślina boi się mrozu oraz zimnej wilgoci. Zimą trzymaj ją powyżej 8°C.",
-        "uk": "Листя м’яке й без колючок, але рослина боїться морозу та холодної вогкості. Узимку тримайте вище 8°C."
+        "tr": "Yaprakları yumuşak ve dikensizdir ama don ve soğuk nemden korkar. Kışın 8 °C üstünde tut.",
+        "pl": "Liście są miękkie i pozbawione kolców, ale roślina boi się mrozu oraz zimnej wilgoci. Zimą trzymaj ją powyżej 8 °C.",
+        "uk": "Листя м’яке й без колючок, але рослина боїться морозу та холодної вогкості. Узимку тримайте вище 8 °C."
       }
     },
     {
@@ -6568,8 +6490,7 @@
       "names": {
         "ru": "Молочай ожиревший",
         "en": "Baseball plant",
-        "pl": "wilczomlecz opasły",
-        "uk": "молочай товстий"
+        "pl": "wilczomlecz opasły"
       },
       "aliases": {
         "ru": [
@@ -6592,9 +6513,9 @@
         "de": "Die kugelförmige Pflanze fault bei zu viel Wasser. Gieß in der kalten Jahreszeit nicht und halte sie bei 10–15 °C.",
         "fr": "La plante en forme de boule pourrit par excès d’eau. N’arrosez pas en saison froide et gardez-la à 10 à 15 °C.",
         "it": "La pianta a forma di palla marcisce per troppa acqua. Non annaffiare nella stagione fredda e tienila a 10-15 °C.",
-        "tr": "Top biçimli bitki fazla sudan çürür. Soğuk mevsimde sulama yapma ve 10-15 derece C'de tut.",
-        "pl": "Kulista roślina gnije od nadmiaru wody. W chłodnej porze nie podlewaj i trzymaj ją w temperaturze 10–15°C.",
-        "uk": "Куляста рослина загниває від надлишку води. У холодний сезон не поливайте й тримайте при 10–15°C."
+        "tr": "Top biçimli bitki fazla sudan çürür. Soğuk mevsimde sulama yapma ve 10–15 °C'de tut.",
+        "pl": "Kulista roślina gnije od nadmiaru wody. W chłodnej porze nie podlewaj i trzymaj ją w temperaturze 10–15 °C.",
+        "uk": "Куляста рослина загниває від надлишку води. У холодний сезон не поливайте й тримайте при 10–15 °C."
       }
     },
     {
@@ -6715,12 +6636,6 @@
         ],
         "de": [
           "Herzchenkette"
-        ],
-        "tr": [
-          "Kalpkalbekarşı"
-        ],
-        "uk": [
-          "нитка сердець"
         ]
       },
       "waterIntervalDays": 10,
@@ -6754,7 +6669,7 @@
         "it": "fiore di cera",
         "tr": "mum çiçeği",
         "pl": "hoja różowa",
-        "uk": "хойя м’ясиста"
+        "uk": "хоя м’ясиста"
       },
       "aliases": {
         "ru": [
@@ -6807,7 +6722,7 @@
         "ru": "Хойя Керри",
         "en": "Sweetheart hoya",
         "es": "hoya corazón",
-        "uk": "хойя Керрі"
+        "uk": "хоя Керрі"
       },
       "aliases": {
         "ru": [
@@ -6819,7 +6734,7 @@
           "Lucky heart"
         ],
         "uk": [
-          "хойя-валентинка"
+          "хоя-валентинка"
         ]
       },
       "waterIntervalDays": 12,
@@ -6879,8 +6794,7 @@
       "synonyms": [],
       "names": {
         "ru": "Дисхидия монетная",
-        "en": "String of nickels",
-        "uk": "дисхідія монетолиста"
+        "en": "String of nickels"
       },
       "aliases": {
         "ru": [
@@ -7069,9 +6983,9 @@
         "de": "Bewege oder dreh den Topf nicht, sobald sich Knospen zeigen, sonst fallen die Blüten ab. Gib ihm im Herbst Kühle von 12–15 °C.",
         "fr": "Ne déplacez ni ne tournez le pot dès que les boutons apparaissent, sinon les fleurs tombent. En automne, offrez-lui de la fraîcheur : 12-15 °C.",
         "it": "Non spostare né girare il vaso quando compaiono i boccioli, o i fiori cadranno. In autunno tienila al fresco, a 12-15 °C.",
-        "tr": "Tomurcuklar göründükten sonra saksıyı taşıma veya çevirme, yoksa çiçekler dökülür. Sonbaharda 12-15 derece C serinlik ver.",
-        "pl": "Gdy pojawią się pąki, nie przenoś ani nie obracaj doniczki, bo kwiaty opadną. Jesienią zapewnij chłód 12–15°C.",
-        "uk": "Не переміщуйте й не повертайте горщик після появи бутонів, інакше квіти опадуть. Восени дайте прохолоду 12–15°C."
+        "tr": "Tomurcuklar göründükten sonra saksıyı taşıma veya çevirme, yoksa çiçekler dökülür. Sonbaharda 12–15 °C serinlik ver.",
+        "pl": "Gdy pojawią się pąki, nie przenoś ani nie obracaj doniczki, bo kwiaty opadną. Jesienią zapewnij chłód 12–15 °C.",
+        "uk": "Не переміщуйте й не повертайте горщик після появи бутонів, інакше квіти опадуть. Восени дайте прохолоду 12–15 °C."
       }
     },
     {
@@ -7117,9 +7031,9 @@
         "de": "Blüht im Frühling nach einer kühlen, trockenen Winterruhe bei 10–12 °C. Dreh den Topf nicht, sobald sich Knospen gebildet haben.",
         "fr": "Fleurit au printemps après un repos hivernal frais et sec à 10-12 °C. Ne tournez pas le pot une fois les boutons formés.",
         "it": "Fiorisce in primavera dopo un riposo invernale fresco e asciutto a 10-12 °C. Non girare il vaso una volta formati i boccioli.",
-        "tr": "10-12 derece C'de serin ve kuru kış dinlenmesinden sonra ilkbaharda çiçek açar. Tomurcuk oluşunca saksıyı çevirme.",
-        "pl": "Kwitnie wiosną po chłodnym, suchym spoczynku zimowym w temperaturze 10–12°C. Po zawiązaniu pąków nie obracaj doniczki.",
-        "uk": "Цвіте навесні після прохолодного сухого спокою при 10–12°C. Не повертайте горщик після утворення бутонів."
+        "tr": "10–12 °C'de serin ve kuru kış dinlenmesinden sonra ilkbaharda çiçek açar. Tomurcuk oluşunca saksıyı çevirme.",
+        "pl": "Kwitnie wiosną po chłodnym, suchym spoczynku zimowym w temperaturze 10–12 °C. Po zawiązaniu pąków nie obracaj doniczki.",
+        "uk": "Цвіте навесні після прохолодного сухого спокою при 10–12 °C. Не повертайте горщик після утворення бутонів."
       }
     },
     {
@@ -7153,9 +7067,6 @@
         ],
         "de": [
           "Blattkaktus"
-        ],
-        "uk": [
-          "цариця ночі"
         ]
       },
       "waterIntervalDays": 10,
@@ -7305,8 +7216,7 @@
         "es": "Rhipsalis",
         "pt-BR": "cacto-macarrão",
         "de": "Rutenkaktus",
-        "fr": "cactus gui",
-        "uk": "ріпсаліс ягідноплідний"
+        "fr": "cactus gui"
       },
       "aliases": {
         "ru": [
@@ -7324,9 +7234,6 @@
         ],
         "de": [
           "Rhipsalis"
-        ],
-        "uk": [
-          "кактус омели"
         ]
       },
       "waterIntervalDays": 10,
@@ -7358,8 +7265,7 @@
         "de": "Hasenohrkaktus",
         "it": "cactus orecchie di coniglio",
         "tr": "tavşan kulağı",
-        "pl": "opuncja drobnokolczasta",
-        "uk": "опунція мікродазис"
+        "pl": "opuncja drobnokolczasta"
       },
       "aliases": {
         "ru": [
@@ -7443,8 +7349,7 @@
       "synonyms": [],
       "names": {
         "ru": "Маммиллярия густоколючковая",
-        "en": "Spiny pincushion cactus",
-        "uk": "маммілярія колюча"
+        "en": "Spiny pincushion cactus"
       },
       "aliases": {
         "ru": [
@@ -7455,9 +7360,6 @@
         ],
         "de": [
           "Warzenkaktus"
-        ],
-        "uk": [
-          "маммілярія спіносіссіма"
         ]
       },
       "waterIntervalDays": 14,
@@ -7535,9 +7437,9 @@
         "de": "Eine junge Kugel braucht helles Licht, eine ausgewachsene verträgt direkte Sonne. Gieß im Winter nicht und halte sie bei 8–12 °C.",
         "fr": "Le jeune globe a besoin d’une lumière vive ; l’adulte tolère le soleil direct. N’arrosez pas en hiver et gardez-le à 8-12 °C.",
         "it": "Una sfera giovane vuole luce intensa, un adulto tollera il sole diretto. In inverno non annaffiare e tienila a 8-12 °C.",
-        "tr": "Genç top parlak ışık ister, yetişkin bitki doğrudan güneşi tolere eder. Kışın 8-12 derece C'de tut ve sulama yapma.",
-        "pl": "Młoda kula potrzebuje jasnego światła, a dorosła znosi bezpośrednie słońce. Zimą nie podlewaj i trzymaj ją w temperaturze 8–12°C.",
-        "uk": "Молодій кулі потрібне яскраве світло, доросла переносить пряме сонце. Узимку не поливайте й тримайте при 8–12°C."
+        "tr": "Genç top parlak ışık ister, yetişkin bitki doğrudan güneşi tolere eder. Kışın 8–12 °C'de tut ve sulama yapma.",
+        "pl": "Młoda kula potrzebuje jasnego światła, a dorosła znosi bezpośrednie słońce. Zimą nie podlewaj i trzymaj ją w temperaturze 8–12 °C.",
+        "uk": "Молодій кулі потрібне яскраве світло, доросла переносить пряме сонце. Узимку не поливайте й тримайте при 8–12 °C."
       }
     },
     {
@@ -7630,8 +7532,7 @@
         "es": "birrete de obispo",
         "de": "Bischofsmütze",
         "fr": "bonnet d’évêque",
-        "it": "berretto del vescovo",
-        "uk": "астрофітум багатокрапковий"
+        "it": "berretto del vescovo"
       },
       "aliases": {
         "ru": [
@@ -7715,8 +7616,7 @@
       "synonyms": [],
       "names": {
         "ru": "Эхинопсис",
-        "en": "Domino cactus",
-        "uk": "ехінопсис напівоголений"
+        "en": "Domino cactus"
       },
       "aliases": {
         "ru": [
@@ -7744,9 +7644,9 @@
         "de": "Große, duftende Blüten öffnen sich für eine Nacht. Damit er blüht, gib ihm einen trockenen, kühlen Winter bei etwa 8–10 °C.",
         "fr": "Les grandes fleurs parfumées s’ouvrent pour une nuit. Pour la floraison, offrez un hiver sec et frais à environ 8-10 °C.",
         "it": "I grandi fiori profumati si aprono per una notte. Per fiorire, dalle un inverno asciutto e fresco a circa 8-10 °C.",
-        "tr": "Büyük kokulu çiçekler bir gece açar. Çiçeklenmesi için yaklaşık 8-10 derece C'de kuru ve serin kış sağla.",
-        "pl": "Duże, pachnące kwiaty otwierają się na jedną noc. Aby zakwitła, zapewnij suchą, chłodną zimę w temperaturze około 8–10°C.",
-        "uk": "Великі запашні квіти розкриваються на одну ніч. Для цвітіння дайте суху прохолодну зиму при 8–10°C."
+        "tr": "Büyük kokulu çiçekler bir gece açar. Çiçeklenmesi için yaklaşık 8–10 °C'de kuru ve serin kış sağla.",
+        "pl": "Duże, pachnące kwiaty otwierają się na jedną noc. Aby zakwitła, zapewnij suchą, chłodną zimę w temperaturze około 8–10 °C.",
+        "uk": "Великі запашні квіти розкриваються на одну ніч. Для цвітіння дайте суху прохолодну зиму при 8–10 °C."
       }
     },
     {
@@ -7865,8 +7765,7 @@
       "names": {
         "ru": "Ребуция малая",
         "en": "Red crown cactus",
-        "de": "Kronenkaktus",
-        "uk": "ребуція дрібна"
+        "de": "Kronenkaktus"
       },
       "aliases": {
         "ru": [
@@ -7874,9 +7773,6 @@
         ],
         "en": [
           "Crown cactus"
-        ],
-        "uk": [
-          "червона корона"
         ]
       },
       "waterIntervalDays": 14,
@@ -7915,9 +7811,6 @@
         ],
         "de": [
           "Buckelkaktus"
-        ],
-        "uk": [
-          "пародія магніфіка"
         ]
       },
       "waterIntervalDays": 14,
@@ -7987,8 +7880,7 @@
         "ru": "Миртиллокактус",
         "en": "Blue candle cactus",
         "es": "garambullo",
-        "de": "Heidelbeerkaktus",
-        "uk": "миртилокактус геометричний"
+        "de": "Heidelbeerkaktus"
       },
       "aliases": {
         "ru": [
@@ -8118,9 +8010,9 @@
         "de": "Um die Blüte anzuregen, gib ihr 4–6 Wochen Kühle und gieß wenig, mit Nachttemperaturen um 10–12 °C.",
         "fr": "Pour déclencher la floraison, offrez 4-6 semaines de fraîcheur et peu d’arrosage, avec des nuits autour de 10-12 °C.",
         "it": "Per stimolare la fioritura, dalle 4-6 settimane di fresco e poca acqua, con temperature notturne intorno a 10-12 °C.",
-        "tr": "Çiçeklenmesi için 4-6 hafta serinlik ve az sulama sağla; gece sıcaklığı 10-12 derece C olsun.",
-        "pl": "Aby pobudzić kwitnienie, zapewnij 4–6 tygodni chłodu i mało podlewania, z nocną temperaturą około 10–12°C.",
-        "uk": "Для цвітіння дайте 4–6 тижнів прохолоди й малого поливу, з нічною температурою близько 10–12°C."
+        "tr": "Çiçeklenmesi için 4-6 hafta serinlik ve az sulama sağla; gece sıcaklığı 10–12 °C olsun.",
+        "pl": "Aby pobudzić kwitnienie, zapewnij 4–6 tygodni chłodu i mało podlewania, z nocną temperaturą około 10–12 °C.",
+        "uk": "Для цвітіння дайте 4–6 тижнів прохолоди й малого поливу, з нічною температурою близько 10–12 °C."
       }
     },
     {
@@ -8134,8 +8026,7 @@
         "pt-BR": "catleia",
         "de": "Cattleya",
         "fr": "cattleya",
-        "pl": "katleja wargowa",
-        "uk": "каттлея губоцвіта"
+        "pl": "katleja wargowa"
       },
       "aliases": {
         "ru": [
@@ -8296,9 +8187,6 @@
         ],
         "de": [
           "Ludisia"
-        ],
-        "uk": [
-          "коштовна орхідея"
         ]
       },
       "waterIntervalDays": 7,
@@ -8329,8 +8217,7 @@
         "pt-BR": "miltônia",
         "de": "Stiefmütterchen-Orchidee",
         "fr": "orchidée pensée",
-        "it": "miltoniopsis",
-        "uk": "мільтоніопсис вексилярний"
+        "it": "miltoniopsis"
       },
       "aliases": {
         "ru": [
@@ -8363,9 +8250,9 @@
         "de": "Sie mag keine Hitze und keine trockene Luft und gedeiht am besten bei 15–22 °C. Gefaltete Blätter zeigen, dass ihr Feuchtigkeit fehlt.",
         "fr": "Elle n’aime ni la chaleur ni l’air sec et se plaît à 15-22 °C. Des feuilles plissées signalent un manque d’humidité.",
         "it": "Non ama il caldo né l’aria secca e sta meglio a 15-22 °C. Foglie pieghettate a fisarmonica indicano mancanza di umidità.",
-        "tr": "Sıcağı ve kuru havayı sevmez; 15-22 derece C'de en iyi gelişir. Kıvrımlı yapraklar nem eksikliğini gösterir.",
-        "pl": "Nie lubi upału ani suchego powietrza i najlepiej rośnie w temperaturze 15–22°C. Pofałdowane liście oznaczają brak wilgoci.",
-        "uk": "Не любить спеку й сухе повітря, найкраще росте при 15–22°C. Складене гармошкою листя означає нестачу вологи."
+        "tr": "Sıcağı ve kuru havayı sevmez; 15–22 °C'de en iyi gelişir. Kıvrımlı yapraklar nem eksikliğini gösterir.",
+        "pl": "Nie lubi upału ani suchego powietrza i najlepiej rośnie w temperaturze 15–22 °C. Pofałdowane liście oznaczają brak wilgoci.",
+        "uk": "Не любить спеку й сухе повітря, найкраще росте при 15–22 °C. Складене гармошкою листя означає нестачу вологи."
       }
     },
     {
@@ -8378,8 +8265,7 @@
         "es": "Cymbidium",
         "pt-BR": "cimbídio",
         "de": "Cymbidium",
-        "fr": "cymbidium",
-        "uk": "цимбідіум слоновокістковий"
+        "fr": "cymbidium"
       },
       "aliases": {
         "ru": [
@@ -8409,9 +8295,9 @@
         "de": "Für die Blüte braucht sie kühle Herbstnächte mit etwa 10–12 °C. Nimm einen großen Topf, denn die Wurzeln sind kräftig.",
         "fr": "La floraison demande des nuits d’automne fraîches, environ 10-12 °C. Prenez un grand pot : les racines sont puissantes.",
         "it": "Per fiorire servono notti autunnali fresche di circa 10-12 °C. Usa un vaso grande, perché le radici sono robuste.",
-        "tr": "Çiçeklenmesi için sonbaharda yaklaşık 10-12 derece C'lik serin geceler gerekir. Kökleri güçlü olduğu için büyük saksı kullan.",
-        "pl": "Do kwitnienia potrzebuje jesiennych nocy w temperaturze około 10–12°C. Użyj dużej doniczki, bo korzenie są silne.",
-        "uk": "Для цвітіння потрібні прохолодні осінні ночі близько 10–12°C. Візьміть великий горщик, бо корені сильні."
+        "tr": "Çiçeklenmesi için sonbaharda yaklaşık 10–12 °C'lik serin geceler gerekir. Kökleri güçlü olduğu için büyük saksı kullan.",
+        "pl": "Do kwitnienia potrzebuje jesiennych nocy w temperaturze około 10–12 °C. Użyj dużej doniczki, bo korzenie są silne.",
+        "uk": "Для цвітіння потрібні прохолодні осінні ночі близько 10–12 °C. Візьміть великий горщик, бо корені сильні."
       }
     },
     {
@@ -8716,7 +8602,7 @@
       "names": {
         "ru": "Тилландсия синяя",
         "en": "Pink quill",
-        "uk": "воллісія синя"
+        "uk": "тиландсія синя"
       },
       "aliases": {
         "ru": [
@@ -8730,10 +8616,6 @@
         ],
         "de": [
           "Tillandsie"
-        ],
-        "uk": [
-          "тиландсія синя",
-          "рожеве перо"
         ]
       },
       "waterIntervalDays": 7,
@@ -8922,8 +8804,7 @@
       "names": {
         "ru": "Стрептокарпус",
         "en": "Cape primrose",
-        "de": "Drehfrucht",
-        "uk": "стрептокарпус королівський"
+        "de": "Drehfrucht"
       },
       "aliases": {
         "ru": [
@@ -9048,9 +8929,9 @@
         "de": "Für Blütenknospen im Winter halte die Columnea kühl bei etwa 14–16 °C und gieß sie in dieser Ruhezeit sparsam.",
         "fr": "Pour les boutons d’hiver, gardez la columnea au frais, environ 14-16 °C, et arrosez peu pendant ce repos.",
         "it": "Per i boccioli invernali tieni la columnea al fresco, a circa 14-16 °C, e annaffiala con parsimonia durante quel riposo.",
-        "tr": "Kış tomurcukları için yaklaşık 14-16 derece C'de serin tut ve bu dinlenme sırasında seyrek sula.",
-        "pl": "Aby zimą zawiązała pąki, trzymaj ją w chłodzie około 14–16°C i oszczędnie podlewaj podczas spoczynku.",
-        "uk": "Для зимових бутонів тримайте колумнею в прохолоді близько 14–16°C і мало поливайте під час спокою."
+        "tr": "Kış tomurcukları için yaklaşık 14–16 °C'de serin tut ve bu dinlenme sırasında seyrek sula.",
+        "pl": "Aby zimą zawiązała pąki, trzymaj ją w chłodzie około 14–16 °C i oszczędnie podlewaj podczas spoczynku.",
+        "uk": "Для зимових бутонів тримайте колумнею в прохолоді близько 14–16 °C і мало поливайте під час спокою."
       }
     },
     {
@@ -9083,9 +8964,6 @@
         "de": [
           "Aeschynanthus",
           "Lippenstiftblume"
-        ],
-        "uk": [
-          "квітка-помада"
         ]
       },
       "waterIntervalDays": 6,
@@ -9116,8 +8994,7 @@
         "de": "Kussmäulchen",
         "fr": "plante poisson rouge",
         "it": "pianta pesciolino",
-        "pl": "nematantus płożący",
-        "uk": "нематантус греґаріус"
+        "pl": "nematantus płożący"
       },
       "aliases": {
         "ru": [
@@ -9249,9 +9126,9 @@
         "de": "Gieß am Topfrand oder über den Untersetzer, ohne die Knolle zu benetzen, und halte es kühl bei 10–16 °C.",
         "fr": "Arrosez au bord du pot ou par la soucoupe sans mouiller le tubercule, et gardez-le au frais à 10-16 °C.",
         "it": "Annaffia sul bordo del vaso o dal sottovaso senza bagnare il tubero, e tienilo al fresco a 10-16 °C.",
-        "tr": "Soğanı ıslatmadan saksının kenarından veya tabaktan sula ve 10-16 derece C'de serin tut.",
-        "pl": "Podlewaj przy brzegu doniczki lub przez podstawkę, nie mocząc bulwy, i trzymaj roślinę w chłodzie 10–16°C.",
-        "uk": "Поливайте біля краю горщика або через піддон, не змочуючи бульбу, і тримайте в прохолоді при 10–16°C."
+        "tr": "Soğanı ıslatmadan saksının kenarından veya tabaktan sula ve 10–16 °C'de serin tut.",
+        "pl": "Podlewaj przy brzegu doniczki lub przez podstawkę, nie mocząc bulwy, i trzymaj roślinę w chłodzie 10–16 °C.",
+        "uk": "Поливайте біля краю горщика або через піддон, не змочуючи бульбу, і тримайте в прохолоді при 10–16 °C."
       }
     },
     {
@@ -9311,9 +9188,9 @@
         "de": "Halte die Erde leicht feucht und den Raum unter 15 °C, denn bei Wärme hören Primeln schnell auf zu blühen.",
         "fr": "Gardez le terreau légèrement humide et la pièce sous 15 °C : la chaleur arrête vite la floraison des primevères.",
         "it": "Tieni il terriccio appena umido e la stanza sotto i 15 °C, perché il caldo fa smettere presto di fiorire le primule.",
-        "tr": "Toprağı hafif nemli, odayı 15 derece C'nin altında tut; sıcaklık çuha çiçeğinin çiçeklenmesini hızla durdurur.",
-        "pl": "Utrzymuj lekko wilgotną ziemię i temperaturę w pokoju poniżej 15°C, bo ciepło szybko zatrzymuje kwitnienie.",
-        "uk": "Тримайте ґрунт злегка вологим, а кімнату — нижче 15°C: у теплі примула швидко припиняє цвісти."
+        "tr": "Toprağı hafif nemli, odayı 15 °C'nin altında tut; sıcaklık çuha çiçeğinin çiçeklenmesini hızla durdurur.",
+        "pl": "Utrzymuj lekko wilgotną ziemię i temperaturę w pokoju poniżej 15 °C, bo ciepło szybko zatrzymuje kwitnienie.",
+        "uk": "Тримайте ґрунт злегка вологим, а кімнату — нижче 15 °C: у теплі примула швидко припиняє цвісти."
       }
     },
     {
@@ -9398,8 +9275,7 @@
           "rose de Chine"
         ],
         "tr": [
-          "japon gülü",
-          "Çingülü"
+          "japon gülü"
         ],
         "pl": [
           "ketmia róża chińska"
@@ -9500,9 +9376,6 @@
         "de": [
           "Jasmin",
           "Zimmerjasmin"
-        ],
-        "uk": [
-          "жасмин поліантум"
         ]
       },
       "waterIntervalDays": 5,
@@ -9517,9 +9390,9 @@
         "de": "Für Blüten gib ihm einen kühlen Winter bei etwa 10 °C und schneide die langen Triebe direkt nach der Blüte zurück.",
         "fr": "Pour les fleurs, offrez-lui un hiver frais vers 10 °C et rabattez les longues tiges juste après la fin de la floraison.",
         "it": "Per i fiori dalle un inverno fresco vicino ai 10 °C e accorcia i lunghi steli subito dopo la fine della fioritura.",
-        "tr": "Çiçek için 10 derece C civarında serin kış ver ve çiçeklenme biter bitmez uzun sapları kısalt.",
-        "pl": "Aby zakwitł, zapewnij chłodną zimę w pobliżu 10°C i zaraz po kwitnieniu skróć długie pędy.",
-        "uk": "Для цвітіння дайте прохолодну зиму близько 10°C і вкоротіть довгі стебла одразу після цвітіння."
+        "tr": "Çiçek için 10 °C civarında serin kış ver ve çiçeklenme biter bitmez uzun sapları kısalt.",
+        "pl": "Aby zakwitł, zapewnij chłodną zimę w pobliżu 10 °C i zaraz po kwitnieniu skróć długie pędy.",
+        "uk": "Для цвітіння дайте прохолодну зиму близько 10 °C і вкоротіть довгі стебла одразу після цвітіння."
       }
     },
     {
@@ -9628,9 +9501,9 @@
         "de": "Für Blüten gib ihr 6–8 Wochen kühle Ruhe bei etwa 10 °C mit fast keinem Wasser und topf sie nur selten um.",
         "fr": "Pour la floraison, offrez 6-8 semaines de repos frais vers 10 °C presque sans eau, et ne rempotez que rarement.",
         "it": "Per fiorire dalle 6-8 settimane di riposo fresco vicino ai 10 °C quasi senza acqua, e rinvasa solo di rado.",
-        "tr": "Çiçek için 10 derece C civarında 6-8 hafta serin dinlenme ve neredeyse hiç su verme; saksıyı seyrek değiştir.",
-        "pl": "Do kwitnienia zapewnij 6–8 tygodni chłodnego spoczynku w pobliżu 10°C, prawie bez wody, i rzadko przesadzaj.",
-        "uk": "Для цвітіння дайте 6–8 тижнів прохолодного спокою близько 10°C майже без поливу й пересаджуйте рідко."
+        "tr": "Çiçek için 10 °C civarında 6-8 hafta serin dinlenme ve neredeyse hiç su verme; saksıyı seyrek değiştir.",
+        "pl": "Do kwitnienia zapewnij 6–8 tygodni chłodnego spoczynku w pobliżu 10 °C, prawie bez wody, i rzadko przesadzaj.",
+        "uk": "Для цвітіння дайте 6–8 тижнів прохолодного спокою близько 10 °C майже без поливу й пересаджуйте рідко."
       }
     },
     {
@@ -9930,7 +9803,7 @@
         "it": "balsamina",
         "tr": "cam güzeli",
         "pl": "niecierpek Waleriana",
-        "uk": "бальзамін Уоллера"
+        "uk": "бальзамін Валлера"
       },
       "aliases": {
         "ru": [
@@ -9954,9 +9827,6 @@
         ],
         "tr": [
           "camgüzeli"
-        ],
-        "uk": [
-          "Ванька мокрий"
         ]
       },
       "waterIntervalDays": 3,
@@ -9999,9 +9869,6 @@
         ],
         "de": [
           "Edel-Lieschen"
-        ],
-        "uk": [
-          "імпатієнс новогвінейський"
         ]
       },
       "waterIntervalDays": 4,
@@ -10063,9 +9930,9 @@
         "de": "Nimm weiches, leicht saures Wasser, tauch den Topf ab und zu 15 Minuten ein und halte sie kühl unter 15 °C.",
         "fr": "Utilisez une eau douce légèrement acide, en trempant parfois le pot 15 minutes, et gardez-le au frais sous 15 °C.",
         "it": "Usa acqua dolce leggermente acida, immergendo talvolta il vaso per 15 minuti, e tienila al fresco sotto i 15 °C.",
-        "tr": "Yumuşak, hafif asitli su kullan; bazen saksıyı 15 dakika suya batır ve 15 derece C'nin altında serin tut.",
-        "pl": "Używaj miękkiej, lekko kwaśnej wody, czasem zanurzając doniczkę na 15 minut, i trzymaj roślinę w chłodzie poniżej 15°C.",
-        "uk": "Використовуйте м’яку слабокислу воду, іноді занурюючи горщик на 15 хвилин, і тримайте прохолодно, нижче 15°C."
+        "tr": "Yumuşak, hafif asitli su kullan; bazen saksıyı 15 dakika suya batır ve 15 °C'nin altında serin tut.",
+        "pl": "Używaj miękkiej, lekko kwaśnej wody, czasem zanurzając doniczkę na 15 minut, i trzymaj roślinę w chłodzie poniżej 15 °C.",
+        "uk": "Використовуйте м’яку слабокислу воду, іноді занурюючи горщик на 15 хвилин, і тримайте прохолодно, нижче 15 °C."
       }
     },
     {
@@ -10104,9 +9971,9 @@
         "de": "Die Knospen brauchen im Herbst kühle Luft von 8–12 °C und gleichmäßige Feuchtigkeit; bewege den Topf nicht mehr, sobald Knospen angesetzt sind.",
         "fr": "Les boutons demandent un air frais de 8-12 °C en automne et une humidité régulière ; ne déplacez pas le pot une fois les boutons formés.",
         "it": "I boccioli vogliono aria fresca a 8-12 °C in autunno e umidità costante; non spostare il vaso una volta formati i boccioli.",
-        "tr": "Tomurcuklar sonbaharda 8-12 derece C serin hava ve düzenli nem ister; tomurcuklar oluşunca saksıyı taşıma.",
-        "pl": "Jesienią pąki potrzebują chłodnego powietrza 8–12°C i stałej wilgoci; po ich zawiązaniu nie przenoś doniczki.",
-        "uk": "Восени бутонам потрібне прохолодне повітря 8–12°C і стабільна вологість; після утворення бутонів не переміщуйте горщик."
+        "tr": "Tomurcuklar sonbaharda 8–12 °C serin hava ve düzenli nem ister; tomurcuklar oluşunca saksıyı taşıma.",
+        "pl": "Jesienią pąki potrzebują chłodnego powietrza 8–12 °C i stałej wilgoci; po ich zawiązaniu nie przenoś doniczki.",
+        "uk": "Восени бутонам потрібне прохолодне повітря 8–12 °C і стабільна вологість; після утворення бутонів не переміщуйте горщик."
       }
     },
     {
@@ -10438,9 +10305,6 @@
         ],
         "de": [
           "Justicia"
-        ],
-        "uk": [
-          "креветкова рослина"
         ]
       },
       "waterIntervalDays": 5,
@@ -10517,8 +10381,7 @@
         "fr": "aphelandra",
         "it": "afelandra",
         "tr": "zebra bitkisi",
-        "pl": "afelandra stercząca",
-        "uk": "афеландра відстовбурчена"
+        "pl": "afelandra stercząca"
       },
       "aliases": {
         "ru": [
@@ -10595,9 +10458,9 @@
         "de": "Sie braucht Wärme über 18 °C und feuchte Luft; kalte Zugluft und kaltes Wasser lassen die Blätter welken.",
         "fr": "Il lui faut plus de 18 °C et un air humide ; les courants d’air froids et l’eau froide font flétrir les feuilles.",
         "it": "Vuole caldo sopra i 18 °C e aria umida; correnti fredde e acqua fredda fanno appassire le foglie.",
-        "tr": "18 derece C üstü sıcaklık ve nemli hava ister; soğuk cereyan ve soğuk su yaprakları soldurur.",
-        "pl": "Potrzebuje ciepła powyżej 18°C i wilgotnego powietrza; zimne przeciągi oraz zimna woda powodują więdnięcie liści.",
-        "uk": "Потрібні тепло понад 18°C і вологе повітря; холодні протяги та холодна вода в’ялить листя."
+        "tr": "18 °C üstü sıcaklık ve nemli hava ister; soğuk cereyan ve soğuk su yaprakları soldurur.",
+        "pl": "Potrzebuje ciepła powyżej 18 °C i wilgotnego powietrza; zimne przeciągi oraz zimna woda powodują więdnięcie liści.",
+        "uk": "Потрібні тепло понад 18 °C і вологе повітря; холодні протяги та холодна вода в’ялить листя."
       }
     },
     {
@@ -10642,9 +10505,9 @@
         "de": "Für Knospen gib ihr sechs kühle Winterwochen bei etwa 16 °C mit sparsamerem Gießen und halte die Luft feucht.",
         "fr": "Pour les boutons, offrez six semaines d’hiver frais vers 16 °C avec moins d’arrosage, et gardez l’air humide.",
         "it": "Per i boccioli dalle sei settimane invernali fresche vicino ai 16 °C con annaffiature più leggere, e tieni l’aria umida.",
-        "tr": "Tomurcuk için 16 derece C civarında altı hafta serin kış ve daha az sulama ver; havayı nemli tut.",
-        "pl": "Do zawiązania pąków zapewnij sześć chłodnych tygodni zimą w pobliżu 16°C, podlewaj mniej i utrzymuj wilgotne powietrze.",
-        "uk": "Для бутонів дайте шість прохолодних зимових тижнів близько 16°C з меншим поливом і тримайте повітря вологим."
+        "tr": "Tomurcuk için 16 °C civarında altı hafta serin kış ve daha az sulama ver; havayı nemli tut.",
+        "pl": "Do zawiązania pąków zapewnij sześć chłodnych tygodni zimą w pobliżu 16 °C, podlewaj mniej i utrzymuj wilgotne powietrze.",
+        "uk": "Для бутонів дайте шість прохолодних зимових тижнів близько 16 °C з меншим поливом і тримайте повітря вологим."
       }
     },
     {
@@ -10883,9 +10746,9 @@
         "de": "Braucht saure Erde, weiches Wasser und Wärme über 16 °C; hartes Leitungswasser färbt die Blätter gelb.",
         "fr": "Il lui faut un terreau acide, de l’eau douce et plus de 16 °C ; l’eau du robinet calcaire fait jaunir les feuilles.",
         "it": "Vuole terriccio acido, acqua dolce e caldo sopra i 16 °C; l’acqua dura del rubinetto fa ingiallire le foglie.",
-        "tr": "Asitli toprak, yumuşak su ve 16 derece C üstü sıcaklık ister; sert musluk suyu yaprakları sarartır.",
-        "pl": "Potrzebuje kwaśnej ziemi, miękkiej wody i ciepła powyżej 16°C; twarda woda z kranu żółci liście.",
-        "uk": "Потрібні кислий ґрунт, м’яка вода й тепло понад 16°C; жорстка водопровідна вода жовтить листя."
+        "tr": "Asitli toprak, yumuşak su ve 16 °C üstü sıcaklık ister; sert musluk suyu yaprakları sarartır.",
+        "pl": "Potrzebuje kwaśnej ziemi, miękkiej wody i ciepła powyżej 16 °C; twarda woda z kranu żółci liście.",
+        "uk": "Потрібні кислий ґрунт, м’яка вода й тепло понад 16 °C; жорстка водопровідна вода жовтить листя."
       }
     },
     {
@@ -10950,8 +10813,7 @@
         "pt-BR": "lanterna-chinesa",
         "de": "Schönmalve",
         "fr": "abutilon",
-        "it": "abutilon",
-        "uk": "абутилон строкатий"
+        "it": "abutilon"
       },
       "aliases": {
         "ru": [
@@ -11006,8 +10868,7 @@
         "pt-BR": "manacá-de-cheiro",
         "de": "Brunfelsie",
         "fr": "brunfelsia",
-        "it": "brunfelsia",
-        "uk": "брунфельсія малоцвіта"
+        "it": "brunfelsia"
       },
       "aliases": {
         "ru": [
@@ -11021,9 +10882,6 @@
         ],
         "pt-BR": [
           "manacá"
-        ],
-        "uk": [
-          "вчора, сьогодні, завтра"
         ]
       },
       "waterIntervalDays": 5,
@@ -11056,7 +10914,7 @@
         "fr": "allamanda",
         "it": "allamanda",
         "tr": "allamanda",
-        "uk": "алламанда жовта"
+        "uk": "алламанда проносна"
       },
       "aliases": {
         "ru": [
@@ -11075,7 +10933,6 @@
           "Goldtrompete"
         ],
         "uk": [
-          "алламанда проносна",
           "алламанда"
         ]
       },
@@ -11167,7 +11024,7 @@
         "it": "lantana",
         "tr": "ağaç minesi",
         "pl": "lantana pospolita",
-        "uk": "лантана склепінчаста"
+        "uk": "лантана камара"
       },
       "aliases": {
         "ru": [
@@ -11246,9 +11103,9 @@
         "de": "Nimm abgestandenes, lauwarmes Wasser und lass ihn nie austrocknen; gib ihm im Winter Licht und kühle 10–14 °C.",
         "fr": "Utilisez une eau tiède reposée et ne laissez jamais sécher ; en hiver, offrez de la lumière et de la fraîcheur, 10-14 °C.",
         "it": "Usa acqua decantata tiepida e non lasciarla mai asciugare; in inverno dalle luce e fresco a 10-14 °C.",
-        "tr": "Dinlendirilmiş ılık su kullan ve tamamen kurutma; kışın ışık ver ve 10-14 derece C'de serin tut.",
-        "pl": "Używaj odstanej, letniej wody i nigdy nie dopuść do przesuszenia; zimą zapewnij światło i chłód 10–14°C.",
-        "uk": "Використовуйте відстояну теплу воду й не давайте пересихати; узимку дайте світло та прохолоду 10–14°C."
+        "tr": "Dinlendirilmiş ılık su kullan ve tamamen kurutma; kışın ışık ver ve 10–14 °C'de serin tut.",
+        "pl": "Używaj odstanej, letniej wody i nigdy nie dopuść do przesuszenia; zimą zapewnij światło i chłód 10–14 °C.",
+        "uk": "Використовуйте відстояну теплу воду й не давайте пересихати; узимку дайте світло та прохолоду 10–14 °C."
       }
     },
     {
@@ -11419,9 +11276,9 @@
         "de": "Halte ihn im Winter hell bei 8–12 °C und gieß sparsam; ernte die Blätter zum Kochen, während er wächst.",
         "fr": "En hiver, gardez-le en lumière vive à 8-12 °C et arrosez peu ; cueillez les feuilles pour la cuisine au fur et à mesure.",
         "it": "In inverno tienilo in luce a 8-12 °C e annaffia con parsimonia; raccogli le foglie per cucinare man mano che cresce.",
-        "tr": "Kışın 8-12 derece C'de aydınlıkta tut ve seyrek sula; büyürken yemek için yaprak topla.",
-        "pl": "Zimą trzymaj go jasno w temperaturze 8–12°C i podlewaj oszczędnie; w miarę wzrostu zrywaj liście do gotowania.",
-        "uk": "Узимку тримайте яскраво при 8–12°C і поливайте мало; у міру росту зрізайте листя для готування."
+        "tr": "Kışın 8–12 °C'de aydınlıkta tut ve seyrek sula; büyürken yemek için yaprak topla.",
+        "pl": "Zimą trzymaj go jasno w temperaturze 8–12 °C i podlewaj oszczędnie; w miarę wzrostu zrywaj liście do gotowania.",
+        "uk": "Узимку тримайте яскраво при 8–12 °C і поливайте мало; у міру росту зрізайте листя для готування."
       }
     },
     {
@@ -11474,9 +11331,9 @@
         "de": "Braucht volle Sonne, sehr guten Wasserabzug und seltenes Gießen; ein kühler Winter bei 5–10 °C hilft ihm, Früchte zu tragen.",
         "fr": "Il lui faut le plein soleil, un drainage net et des arrosages espacés ; un hiver frais de 5-10 °C l’aide à fructifier.",
         "it": "Vuole pieno sole, drenaggio ottimo e annaffiature poco frequenti; un inverno fresco a 5-10 °C lo aiuta a fruttificare.",
-        "tr": "Tam güneş, iyi drenaj ve seyrek sulama ister; 5-10 derece C'lik serin kış meyve vermesine yardım eder.",
-        "pl": "Potrzebuje pełnego słońca, dobrego odpływu i rzadkiego podlewania; chłodna zima w temperaturze 5–10°C pomaga w owocowaniu.",
-        "uk": "Потрібні повне сонце, швидкий дренаж і рідкий полив; прохолодна зима при 5–10°C допомагає плодоносити."
+        "tr": "Tam güneş, iyi drenaj ve seyrek sulama ister; 5–10 °C'lik serin kış meyve vermesine yardım eder.",
+        "pl": "Potrzebuje pełnego słońca, dobrego odpływu i rzadkiego podlewania; chłodna zima w temperaturze 5–10 °C pomaga w owocowaniu.",
+        "uk": "Потрібні повне сонце, швидкий дренаж і рідкий полив; прохолодна зима при 5–10 °C допомагає плодоносити."
       }
     },
     {
@@ -11896,7 +11753,7 @@
           "Polyscias"
         ],
         "uk": [
-          "аралія Мінг"
+          "аралія мінг"
         ]
       },
       "waterIntervalDays": 5,
@@ -12073,7 +11930,7 @@
         "it": "venere acchiappamosche",
         "tr": "sinekkapan bitkisi",
         "pl": "muchołówka amerykańska",
-        "uk": "діонея мухоловна"
+        "uk": "венерина мухоловка"
       },
       "aliases": {
         "ru": [
@@ -12097,9 +11954,6 @@
         ],
         "tr": [
           "venüs sinekkapan"
-        ],
-        "uk": [
-          "венерина мухоловка"
         ]
       },
       "waterIntervalDays": 3,
@@ -12212,9 +12066,9 @@
         "de": "Stell den Topf in voller Sonne in eine Schale mit Regen- oder destilliertem Wasser und gib ihm eine Winterruhe bei 5–10 °C.",
         "fr": "Placez le pot dans une soucoupe d’eau de pluie ou distillée en plein soleil et offrez un repos hivernal à 5-10 °C.",
         "it": "Tieni il vaso in un sottovaso con acqua piovana o distillata in pieno sole e dalle un riposo invernale a 5-10 °C.",
-        "tr": "Saksıyı yağmur veya damıtılmış su dolu tepside tam güneşte tut ve 5-10 derece C'de kış dinlenmesi ver.",
-        "pl": "Trzymaj doniczkę w podstawce z deszczówką lub wodą destylowaną, w pełnym słońcu, i zapewnij zimowy spoczynek w temperaturze 5–10°C.",
-        "uk": "Тримайте горщик у піддоні з дощовою або дистильованою водою на повному сонці та забезпечте зимівлю при 5–10°C."
+        "tr": "Saksıyı yağmur veya damıtılmış su dolu tepside tam güneşte tut ve 5–10 °C'de kış dinlenmesi ver.",
+        "pl": "Trzymaj doniczkę w podstawce z deszczówką lub wodą destylowaną, w pełnym słońcu, i zapewnij zimowy spoczynek w temperaturze 5–10 °C.",
+        "uk": "Тримайте горщик у піддоні з дощовою або дистильованою водою на повному сонці та забезпечте зимівлю при 5–10 °C."
       }
     },
     {
@@ -12442,7 +12296,7 @@
         "pt-BR": "grama-preta",
         "de": "Schlangenbart",
         "fr": "muguet du Japon",
-        "uk": "опіопогон японський"
+        "uk": "офіопогон японський"
       },
       "aliases": {
         "ru": [
@@ -12490,7 +12344,7 @@
         "de": "Japanischer Kalmus",
         "fr": "acore graminé",
         "pl": "tatarak trawiasty",
-        "uk": "акорус злаковий"
+        "uk": "аїр злаковий"
       },
       "aliases": {
         "ru": [
@@ -12502,9 +12356,6 @@
         "de": [
           "Zwergkalmus",
           "Grasblättriger Kalmus"
-        ],
-        "uk": [
-          "японський аїр"
         ]
       },
       "waterIntervalDays": 3,
@@ -12629,7 +12480,7 @@
         "fr": "saxifrage",
         "it": "sassifraga",
         "pl": "skalnica rozłogowa",
-        "uk": "камнеломка пагононосна"
+        "uk": "ломикамінь пагононосний"
       },
       "aliases": {
         "ru": [
@@ -12841,9 +12692,9 @@
         "de": "Mag einen kühlen Winter bei 5–10 °C; in einem warmen Raum bekommt er oft Schildläuse und Echten Mehltau.",
         "fr": "Il aime un hiver frais à 5-10 °C ; dans une pièce chaude, il attrape souvent cochenilles et oïdium.",
         "it": "Ama un inverno fresco a 5-10 °C; in una stanza calda prende spesso cocciniglia e oidio.",
-        "tr": "5-10 derece C'de serin kış ister; sıcak odada kabuklu bit ve külleme sık görülür.",
-        "pl": "Lubi chłodną zimę w temperaturze 5–10°C; w ciepłym pokoju często pojawiają się tarczniki i mączniak.",
-        "uk": "Любить прохолодну зиму при 5–10°C; у теплій кімнаті часто з’являються щитівки та борошниста роса."
+        "tr": "5–10 °C'de serin kış ister; sıcak odada kabuklu bit ve külleme sık görülür.",
+        "pl": "Lubi chłodną zimę w temperaturze 5–10 °C; w ciepłym pokoju często pojawiają się tarczniki i mączniak.",
+        "uk": "Любить прохолодну зиму при 5–10 °C; у теплій кімнаті часто з’являються щитівки та борошниста роса."
       }
     },
     {
@@ -12926,9 +12777,6 @@
         ],
         "de": [
           "Podocarpus"
-        ],
-        "uk": [
-          "буддійська сосна"
         ]
       },
       "waterIntervalDays": 6,
@@ -13010,9 +12858,9 @@
         "de": "Schneide nie den Spitzentrieb ab, denn er ist der einzige Leittrieb; halte sie im Winter hell und kühl bei etwa 12–15 °C.",
         "fr": "Ne coupez jamais la pousse terminale : c’est la seule flèche ; gardez-le en lumière vive et au frais, vers 12-15 °C l’hiver.",
         "it": "Non tagliare mai il getto apicale, perché è l’unico; in inverno tienila in luce e al fresco, vicino a 12-15 °C.",
-        "tr": "Tepe sürgününü asla kesme, çünkü tek lider odur; kışın 12-15 derece C civarında aydınlık ve serin tut.",
-        "pl": "Nigdy nie ścinaj wierzchołka, bo jest jedynym przewodnikiem; zimą trzymaj ją jasno i chłodno w pobliżu 12–15°C.",
-        "uk": "Ніколи не зрізайте верхівковий пагін, бо це єдина верхівка; узимку тримайте яскраво й прохолодно, близько 12–15°C."
+        "tr": "Tepe sürgününü asla kesme, çünkü tek lider odur; kışın 12–15 °C civarında aydınlık ve serin tut.",
+        "pl": "Nigdy nie ścinaj wierzchołka, bo jest jedynym przewodnikiem; zimą trzymaj ją jasno i chłodno w pobliżu 12–15 °C.",
+        "uk": "Ніколи не зрізайте верхівковий пагін, бо це єдина верхівка; узимку тримайте яскраво й прохолодно, близько 12–15 °C."
       }
     },
     {
@@ -13074,8 +12922,7 @@
         "pt-BR": "carmona",
         "de": "Fukientee",
         "fr": "carmona",
-        "it": "carmona",
-        "uk": "ехретія дрібнолиста"
+        "it": "carmona"
       },
       "aliases": {
         "ru": [
@@ -13090,9 +12937,6 @@
         ],
         "de": [
           "Carmona"
-        ],
-        "uk": [
-          "чай Фуцзяна"
         ]
       },
       "waterIntervalDays": 4,
@@ -13126,7 +12970,7 @@
         "it": "olmo cinese",
         "tr": "çin karaağacı",
         "pl": "wiąz drobnolistny",
-        "uk": "в’яз китайський"
+        "uk": "в’яз дрібнолистий"
       },
       "aliases": {
         "ru": [
@@ -13338,9 +13182,6 @@
         ],
         "de": [
           "Krause Petersilie"
-        ],
-        "tr": [
-          "Maydanos"
         ]
       },
       "waterIntervalDays": 3,
