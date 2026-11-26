@@ -374,7 +374,12 @@ class DeleteAccountScreenTest {
             val bounds = pixels.paintedBounds()
             assertTrue(
                 bounds.heightPx > bounds.widthPx,
-                "шеврон «Назад» смотрит влево: силуэт ${bounds.widthPx}×${bounds.heightPx} px",
+                "шеврон «Назад» вертикальный, а не вниз: силуэт ${bounds.widthPx}×${bounds.heightPx} px",
+            )
+            assertTrue(
+                bounds.leftCenterPx > 0 && bounds.rightCenterPx == 0,
+                "шеврон «Назад» смотрит влево, а не вправо: " +
+                    "левый центр ${bounds.leftCenterPx}px, правый центр ${bounds.rightCenterPx}px",
             )
 
             runOnIdle { graph.close() }
@@ -466,10 +471,16 @@ class DeleteAccountScreenTest {
     // Пиксельный разбор шеврона
     // ------------------------------------------------------------------
 
-    private data class PaintedBounds(val widthPx: Int, val heightPx: Int)
+    private data class PaintedBounds(
+        val widthPx: Int,
+        val heightPx: Int,
+        val leftCenterPx: Int,
+        val rightCenterPx: Int,
+    )
 
     private fun PixelMap.paintedBounds(): PaintedBounds {
         val background = dominantColor()
+        val painted = Array(height) { BooleanArray(width) }
         var minX = width
         var minY = height
         var maxX = -1
@@ -477,6 +488,7 @@ class DeleteAccountScreenTest {
         for (y in 0 until height) {
             for (x in 0 until width) {
                 if (colorDistance(this[x, y], background) > 0.18f) {
+                    painted[y][x] = true
                     if (x < minX) minX = x
                     if (x > maxX) maxX = x
                     if (y < minY) minY = y
@@ -485,7 +497,30 @@ class DeleteAccountScreenTest {
             }
         }
         assertTrue(maxX >= minX && maxY >= minY, "в снимке кнопки «Назад» есть нарисованный шеврон")
-        return PaintedBounds(widthPx = maxX - minX + 1, heightPx = maxY - minY + 1)
+
+        // У левого шеврона остриё — середина левого края, правая середина пуста
+        // (там только верхний и нижний концы). У правого — зеркально наоборот.
+        var leftCenter = 0
+        var rightCenter = 0
+        val widthSpan = (maxX - minX).coerceAtLeast(1).toFloat()
+        val heightSpan = (maxY - minY).coerceAtLeast(1).toFloat()
+        for (y in minY..maxY) {
+            for (x in minX..maxX) {
+                if (!painted[y][x]) continue
+                val nx = (x - minX) / widthSpan
+                val ny = (y - minY) / heightSpan
+                if (ny in 0.35f..0.65f) {
+                    if (nx <= 0.25f) leftCenter++
+                    if (nx >= 0.75f) rightCenter++
+                }
+            }
+        }
+        return PaintedBounds(
+            widthPx = maxX - minX + 1,
+            heightPx = maxY - minY + 1,
+            leftCenterPx = leftCenter,
+            rightCenterPx = rightCenter,
+        )
     }
 
     private fun PixelMap.dominantColor(): Color {
