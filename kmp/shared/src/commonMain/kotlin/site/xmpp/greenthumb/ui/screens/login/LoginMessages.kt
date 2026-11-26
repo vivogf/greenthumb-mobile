@@ -54,13 +54,20 @@ internal fun buildSaveKeyWarningMessage(
     return if (endsWithSentenceMark(joined)) joined else joined + sentenceEnd(joined)
 }
 
-/** Стык фрагментов по правилам письменности: CJK без пробелов, остальные через один пробел. */
+/**
+ * Стык фрагментов по правилам письменности: CJK без пробелов, остальные через один пробел.
+ * Перед фрагментом, который начинается с закрывающей пунктуации (tr «. Anahtarı…» после жирного «tek yolu»),
+ * пробела нет.
+ */
 private fun joinWarningFragments(fragments: List<String>): String {
     val parts = fragments.map { it.trim() }.filter { it.isNotEmpty() }
-    val joined = parts.joinToString("")
-    val separator = if (usesCjkScript(joined)) "" else " "
-    return parts.joinToString(separator)
+    val separator = if (usesCjkScript(parts.joinToString(""))) "" else " "
+    return parts.reduceOrNull { joined, part ->
+        joined + (if (part.first() in CLOSING_PUNCTUATION) "" else separator) + part
+    }.orEmpty()
 }
+
+private val CLOSING_PUNCTUATION = setOf('.', ',', ';', ':', '!', '?', '…', ')', '»', '।', '。', '、', '！', '？')
 
 /** Han, хирагана и катакана не используют пробелы между словами; корейский хангыль использует. */
 private fun usesCjkScript(text: String): Boolean = text.any { ch ->

@@ -279,7 +279,7 @@
     <string name="plantDetails_notSpecified">未指定</string>
     <string name="profile_title">プロフィール</string>
     <string name="profile_anonymous">匿名アカウント</string>
-    <string name="profile_appDescription">GreenThumb Plant Care</string>
+    <string name="profile_appDescription">GreenThumb 植物のお手入れ</string>
     <string name="profile_appTagline">植物の水やり予定を管理して、元気に育てましょう。</string>
     <string name="profile_notifications">水やりリマインダー</string>
     <string name="profile_notificationsHint">植物に水やりが必要なときに通知を受け取ります。</string>

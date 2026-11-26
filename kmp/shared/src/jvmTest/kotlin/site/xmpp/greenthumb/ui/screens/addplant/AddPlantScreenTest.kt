@@ -1180,6 +1180,14 @@ class AddPlantScreenTest {
             onAllNodes(search)[0].performTextInput("Monstera deliciosa")
             clickAt(hasClickAction() and hasText("Swiss cheese plant"))
             waitUntilDoesNotExist(search, TIMEOUT)
+            val hint = onNodeWithText("Care intervals are filled in from the species", substring = true, useUnmergedTree = true)
+                .fetchSemanticsNode()
+            val hintLayouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            hint.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(hintLayouts)
+            assertTrue(
+                hintLayouts.single().layoutInput.style.textAlign != androidx.compose.ui.text.style.TextAlign.Justify,
+                "the short species hint is not justified",
+            )
             onNodeWithTag("addPlant_fertilize").performTextClearance()
             onNodeWithTag("addPlant_fertilize").performTextInput("14")
             onNodeWithTag("addPlant_notes").performTextInput("North window")

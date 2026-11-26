@@ -82,6 +82,7 @@ public class CatalogRepository(public val entries: List<SpeciesEntry>) {
  * Search key, the same for the catalog and the dashboard search (architecture §7, library/i18n.md):
  * - Unicode compatibility decomposition (NFKD): full-width Latin and half-width kana become plain forms;
  * - combining accents of Latin, Cyrillic and Greek are dropped (é = e, ё = е), and so are Arabic harakat;
+ *   the Indic nukta (U+093C, U+09BC, U+0A3C) is dropped too (कॉफी = कॉफ़ी);
  *   other marks stay part of the word: Devanagari vowel signs and virama, the kana voicing marks (が ≠ か);
  * - targeted maps: ß → ss, dotless ı → i, Polish ł → l (NFKD does not split it), katakana → hiragana, Arabic tatweel removed, ى → ي, ة → ه;
  * - apostrophes (' ’ ‘ ʼ) are dropped without a space: «queue d’âne», «queue d'âne» and «queue dane» give one key;

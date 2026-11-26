@@ -1187,7 +1187,7 @@ class ProfileScreenTest {
 
     /**
      * The header subtitle under the user name never ends in «…»: on a 360×640 dp phone at font scales 1.3 and 2.0
-     * the longest translations wrap instead of being cut, in every shipped wave 1 language plus en and ru.
+     * the longest translations wrap instead of being cut, in every shipped language. Outside en it is translated.
      */
     @Test
     fun profileHeaderSubtitle_smallPhoneLargeFont_neverEllipsized() {
@@ -1199,12 +1199,13 @@ class ProfileScreenTest {
                 setContent { App(graph.session, graph.connectivity, graph.opener, graph.settings, graph.push) }
                 openProfileTabBySemantics()
 
-                for (language in listOf(AppLanguage.En, AppLanguage.Ru, AppLanguage.Es, AppLanguage.PtBr, AppLanguage.De, AppLanguage.Fr, AppLanguage.It)) {
+                for (language in AppLanguage.entries.filter { it != AppLanguage.Ar }) {
                     runBlocking { graph.settings.setLanguage(language) }
                     waitUntil(timeoutMillis = TIMEOUT) { appDescriptionNodes().size == 1 }
                     waitForIdle()
                     val node = appDescriptionNodes().single()
                     val text = node.config[SemanticsProperties.Text].joinToString("") { it.text }
+                    if (language != AppLanguage.En && text == "GreenThumb Plant Care") failures += "${language.wire}: «$text» is English"
                     val results = mutableListOf<TextLayoutResult>()
                     node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
                     val layout = results.single()
@@ -1221,13 +1222,9 @@ class ProfileScreenTest {
         assertTrue(failures.isEmpty(), failures.joinToString("\n"))
     }
 
-    /** The subtitle node: the only text starting with «GreenThumb» other than the «GreenThumb v…» version line. */
+    /** The subtitle node under the user name (id and pl put «GreenThumb» at the end). */
     private fun androidx.compose.ui.test.ComposeUiTest.appDescriptionNodes() =
-        onAllNodes(hasText("GreenThumb", substring = true), useUnmergedTree = true).fetchSemanticsNodes()
-            .filter { node ->
-                val text = node.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }.orEmpty()
-                text.startsWith("GreenThumb") && !text.startsWith("GreenThumb v")
-            }
+        onAllNodes(hasTestTag("profile_appDescription"), useUnmergedTree = true).fetchSemanticsNodes()
 
     /** A picker option row (selectable button), not the Profile row that shows the same language as its value. */
     private fun pickerOption(label: String) =

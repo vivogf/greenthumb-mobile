@@ -703,7 +703,8 @@ private fun SpeciesField(fields: AddPlantFields, chosenName: String?, onPick: ()
         if (chosenName != null) {
             Text(
                 text = stringResource(Res.string.species_prefilledHint),
-                style = GtParagraph.of(MaterialTheme.typography.bodySmall),
+                // A two-line hint, not a paragraph: justified, its short lines got wide gaps (tr).
+                style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
             )
         }

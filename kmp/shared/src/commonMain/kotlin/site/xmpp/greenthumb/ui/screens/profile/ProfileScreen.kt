@@ -429,6 +429,7 @@ public fun ProfileScreen(
                     )
                     Text(
                         text = stringResource(Res.string.profile_appDescription),
+                        modifier = Modifier.testTag("profile_appDescription"),
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant,
                         // Три строки: на 360 dp при шрифте 2.0 ru/es/pt/fr не помещаются и в две.

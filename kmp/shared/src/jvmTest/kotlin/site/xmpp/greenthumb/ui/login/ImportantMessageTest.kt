@@ -160,6 +160,36 @@ class ImportantMessageTest {
     // ------------------------------------------------------------------
 
     @Test
+    fun buildSaveKeyWarning_fragmentStartingWithPunctuationGetsNoSpaceBefore() {
+        val m = buildSaveKeyWarningMessage(
+            warningText = "Bu, hesabına erişmenin",
+            onlyWay = "tek yolu",
+            access = ". Anahtarı kaybedersen bitki verilerin",
+            lost = "sonsuza dek kaybolur",
+        )
+        assertEquals("Bu, hesabına erişmenin tek yolu. Anahtarı kaybedersen bitki verilerin sonsuza dek kaybolur.", m)
+    }
+
+    @Test
+    fun tr_saveKeyWarningFromRuntimeResources_hasNoSpaceBeforeDot() = try {
+        rememberLocale()
+        runDesktopComposeUiTest {
+            setContent {
+                AppEnvironment(customAppLocale = "tr") {
+                    GreenThumbTheme(darkTheme = false) {
+                        Text(buildSaveKeyWarningMessage())
+                    }
+                }
+            }
+            onNodeWithText(
+                "Bu, hesabına erişmenin tek yolu. Anahtarı kaybedersen bitki verilerin sonsuza dek kaybolur.",
+            ).assertExists()
+        }
+    } finally {
+        restoreLocale()
+    }
+
+    @Test
     fun buildSaveKeyWarning_cjkFragmentsJoinWithoutSpacesAndUseIdeographicStop() {
         val m = buildSaveKeyWarningMessage(
             warningText = "这是你访问账户的",
