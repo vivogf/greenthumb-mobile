@@ -5,6 +5,9 @@ package site.xmpp.greenthumb.ui.screens.profile
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasClickAction
@@ -28,6 +31,7 @@ import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.deleteRecursively
 import kotlin.io.path.toPath
+import kotlin.math.abs
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -352,6 +356,35 @@ class RecoveryKeyQrScreenTest {
     }
 
     @Test
+    fun keyQr_backChevronPointsLeftLikeOtherScreens() {
+        val graph = newHarness()
+        graph.settings.presetEnglish()
+        runDesktopComposeUiTest {
+            setContent { App(graph.session, graph.connectivity, graph.opener, graph.settings, PushTokens()) }
+            openProfileTab()
+
+            clickByLabel("Show key as QR code")
+            waitUntilAtLeastOneExists(hasText("Recovery key QR code"), TIMEOUT)
+
+            // Direction is visual, not semantic: a left chevron is taller than wide and its point
+            // is in the middle of the left edge; a down chevron is wider than tall.
+            val pixels = onNode(hasContentDescription("Back") and hasClickAction()).captureToImage().toPixelMap()
+            val bounds = pixels.paintedBounds()
+            assertTrue(
+                bounds.heightPx > bounds.widthPx,
+                "back chevron is vertical, not down: silhouette ${bounds.widthPx}×${bounds.heightPx} px",
+            )
+            assertTrue(
+                bounds.leftCenterPx > 0 && bounds.rightCenterPx == 0,
+                "back chevron points left, not right: " +
+                    "left center ${bounds.leftCenterPx}px, right center ${bounds.rightCenterPx}px",
+            )
+
+            runOnIdle { graph.close() }
+        }
+    }
+
+    @Test
     fun keyQr_russianLabels() {
         val graph = newHarness()
         graph.settings.presetEnglish()
@@ -460,6 +493,75 @@ class RecoveryKeyQrScreenTest {
             runOnIdle { graph.close() }
         }
     }
+
+    private data class PaintedBounds(
+        val widthPx: Int,
+        val heightPx: Int,
+        val leftCenterPx: Int,
+        val rightCenterPx: Int,
+    )
+
+    private fun PixelMap.paintedBounds(): PaintedBounds {
+        val background = dominantColor()
+        val painted = Array(height) { BooleanArray(width) }
+        var minX = width
+        var minY = height
+        var maxX = -1
+        var maxY = -1
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                if (colorDistance(this[x, y], background) > 0.18f) {
+                    painted[y][x] = true
+                    if (x < minX) minX = x
+                    if (x > maxX) maxX = x
+                    if (y < minY) minY = y
+                    if (y > maxY) maxY = y
+                }
+            }
+        }
+        assertTrue(maxX >= minX && maxY >= minY, "the Back button capture has a painted chevron")
+
+        // A left chevron has its point in the middle of the left edge; the right middle is empty
+        // except for the upper and lower ends. A right chevron is the mirror image.
+        var leftCenter = 0
+        var rightCenter = 0
+        val widthSpan = (maxX - minX).coerceAtLeast(1).toFloat()
+        val heightSpan = (maxY - minY).coerceAtLeast(1).toFloat()
+        for (y in minY..maxY) {
+            for (x in minX..maxX) {
+                if (!painted[y][x]) continue
+                val nx = (x - minX) / widthSpan
+                val ny = (y - minY) / heightSpan
+                if (ny in 0.35f..0.65f) {
+                    if (nx <= 0.25f) leftCenter++
+                    if (nx >= 0.75f) rightCenter++
+                }
+            }
+        }
+        return PaintedBounds(
+            widthPx = maxX - minX + 1,
+            heightPx = maxY - minY + 1,
+            leftCenterPx = leftCenter,
+            rightCenterPx = rightCenter,
+        )
+    }
+
+    private fun PixelMap.dominantColor(): Color {
+        val counts = mutableMapOf<Color, Int>()
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                val color = this[x, y]
+                counts[color] = (counts[color] ?: 0) + 1
+            }
+        }
+        return counts.maxByOrNull { it.value }?.key ?: Color.Transparent
+    }
+
+    private fun colorDistance(first: Color, second: Color): Float =
+        abs(first.red - second.red) +
+            abs(first.green - second.green) +
+            abs(first.blue - second.blue) +
+            abs(first.alpha - second.alpha)
 
     private fun secureKey(graph: Harness): String? = runBlocking {
         graph.secure.get(SecureStoreKeys.RECOVERY_KEY)
