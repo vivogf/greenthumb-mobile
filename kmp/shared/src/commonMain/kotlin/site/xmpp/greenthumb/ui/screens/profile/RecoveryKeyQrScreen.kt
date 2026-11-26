@@ -35,6 +35,7 @@ import site.xmpp.greenthumb.core.platform.platformBlocksScreenshots
 import site.xmpp.greenthumb.core.platform.rememberScreenCaptured
 import site.xmpp.greenthumb.core.storage.CurrentRecoveryKey
 import site.xmpp.greenthumb.core.storage.SessionManager
+import site.xmpp.greenthumb.ui.components.GtChevronDirection
 import site.xmpp.greenthumb.ui.components.GtChevronMark
 import site.xmpp.greenthumb.ui.components.GtQrCode
 import site.xmpp.greenthumb.ui.components.gtReadableWidth
@@ -96,7 +97,11 @@ public fun RecoveryKeyQrScreen(
                 .semantics { contentDescription = backLabel },
             contentAlignment = Alignment.Center,
         ) {
-            GtChevronMark(tint = scheme.onSurface, modifier = Modifier.size(Spacing.lg))
+            GtChevronMark(
+                tint = scheme.onSurface,
+                modifier = Modifier.size(Spacing.lg),
+                direction = GtChevronDirection.Left,
+            )
         }
         Spacer(modifier = Modifier.height(Spacing.xl))
         Text(
