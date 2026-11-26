@@ -24,8 +24,8 @@
         "tr": "deve tabanı",
         "pl": "monstera dziurawa",
         "uk": "монстера делікатесна",
-        "ja": "モンステラ",
-        "ko": "몬스테라"
+        "ja": "モンステラ・デリシオーサ",
+        "ko": "몬스테라 델리시오사"
       },
       "aliases": {
         "ru": [
@@ -57,11 +57,7 @@
           "монстера приємна"
         ],
         "ja": [
-          "モンステラ・デリシオーサ",
           "ホウライショウ"
-        ],
-        "ko": [
-          "몬스테라 델리시오사"
         ]
       },
       "waterIntervalDays": 8,
@@ -886,7 +882,7 @@
         "tr": "flamingo çiçeği",
         "pl": "anturium Andrego",
         "uk": "антуріум Андре",
-        "ja": "アンスリウム"
+        "ja": "オオベニウチワ"
       },
       "aliases": {
         "ru": [
@@ -919,9 +915,6 @@
         ],
         "uk": [
           "чоловіче щастя"
-        ],
-        "ja": [
-          "オオベニウチワ"
         ]
       },
       "waterIntervalDays": 7,
@@ -2104,8 +2097,8 @@
         "pl": "fikus sprężysty",
         "uk": "фікус каучуконосний",
         "id": "karet kebo",
-        "ja": "ゴムの木",
-        "ko": "고무나무"
+        "ja": "インドゴムノキ",
+        "ko": "인도고무나무"
       },
       "aliases": {
         "ru": [
@@ -2137,10 +2130,10 @@
           "фікус еластичний"
         ],
         "ja": [
-          "インドゴムノキ"
+          "ゴムの木"
         ],
         "ko": [
-          "인도고무나무"
+          "고무나무"
         ]
       },
       "waterIntervalDays": 10,
@@ -2459,9 +2452,9 @@
         "tr": "İnce, söğüt benzeri yaprakları gölgeyi keman yapraklı incirden daha iyi tolere eder; yine de doğrudan güneş almayan parlak ışığı sever.",
         "pl": "Wąskie, wierzbowe liście lepiej znoszą cień niż figowiec lirolistny, ale wolą jasne miejsce; bezpośrednie słońce im szkodzi.",
         "uk": "Вузьке вербоподібне листя краще переносить затінення, ніж фікус ліровидний, але любить яскраве світло; пряме сонце не потрібне.",
-        "id": "Daun sempit seperti dedalu lebih tahan naungan daripada ficus lyrata, tetapi lebih suka cahaya terang tanpa matahari langsung.",
-        "ja": "細く柳のような葉は、フィカス・リラータより日陰に耐えますが、直射日光の当たらない明るい場所を好みます。",
-        "ko": "버드나무처럼 좁은 잎은 바이올린 모양 잎의 무화과보다 그늘을 잘 견딥니다. 다만 밝은 빛을 좋아하며 직사광선은 피하는 것이 좋습니다."
+        "id": "Daun sempit seperti dedalu lebih tahan naungan daripada biola cantik, tetapi lebih suka cahaya terang tanpa matahari langsung.",
+        "ja": "細く柳のような葉は、カシワバゴムノキより日陰に耐えますが、直射日光の当たらない明るい場所を好みます。",
+        "ko": "버드나무처럼 좁은 잎은 떡갈고무나무보다 그늘을 잘 견딥니다. 다만 밝은 빛을 좋아하며 직사광선은 피하는 것이 좋습니다."
       }
     },
     {
@@ -2596,8 +2589,7 @@
         "pl": "język teściowej",
         "uk": "тещин язик",
         "id": "lidah mertua",
-        "ja": "トラノオ",
-        "ko": "산세베리아"
+        "ja": "トラノオ"
       },
       "aliases": {
         "ru": [
@@ -2637,10 +2629,6 @@
         ],
         "uk": [
           "сансев’єрія трьохсмугова"
-        ],
-        "ja": [
-          "サンセベリア",
-          "サンスベリア"
         ]
       },
       "waterIntervalDays": 18,
@@ -3982,9 +3970,6 @@
         ],
         "uk": [
           "традесканція зебрина"
-        ],
-        "ja": [
-          "ゼブリナ"
         ]
       },
       "waterIntervalDays": 6,
@@ -4226,7 +4211,7 @@
         "pl": "koleus Blumego",
         "uk": "колеус Блюме",
         "id": "iler",
-        "ja": "コリウス"
+        "ja": "ニシキジソ"
       },
       "aliases": {
         "ru": [
@@ -4260,9 +4245,6 @@
         ],
         "id": [
           "jawer kotok"
-        ],
-        "ja": [
-          "ニシキジソ"
         ]
       },
       "waterIntervalDays": 4,
@@ -6054,7 +6036,7 @@
         "pl": "Cienkie, czworokątne pędy łatwo się łamią, ale dobrze się ukorzeniają. Połóż fragment na suchej ziemi i podlej po tygodniu.",
         "uk": "Тонкі чотиригранні стебла легко ламаються, але швидко вкорінюються. Покладіть шматочок на сухий ґрунт і полийте через тиждень.",
         "id": "Batang tipis bersegi empat mudah patah, tetapi cepat berakar. Letakkan potongannya di tanah kering dan siram seminggu kemudian.",
-        "ja": "細い四角形の茎は折れやすいですが、非常に根付きやすいです。切った一片を乾いた土に置き、一週間後に水やりします。",
+        "ja": "細い四角形の茎は折れやすいですが、根付きやすいです。切った一片を乾いた土に置き、一週間後に水やりします。",
         "ko": "가늘고 네모난 줄기는 쉽게 부러지지만 뿌리는 잘 내립니다. 조각을 마른 흙 위에 올려 두고, 일주일 뒤 물을 줍니다."
       }
     },
@@ -10911,8 +10893,7 @@
         "tr": "cam güzeli",
         "pl": "niecierpek Waleriana",
         "uk": "бальзамін Валлера",
-        "ja": "インパチェンス",
-        "ko": "임파첸스"
+        "ja": "アフリカホウセンカ"
       },
       "aliases": {
         "ru": [
@@ -10936,9 +10917,6 @@
         ],
         "tr": [
           "camgüzeli"
-        ],
-        "ja": [
-          "アフリカホウセンカ"
         ]
       },
       "waterIntervalDays": 3,
@@ -12965,9 +12943,6 @@
         ],
         "uk": [
           "райська пташка"
-        ],
-        "ja": [
-          "ストレリチア"
         ]
       },
       "waterIntervalDays": 6,
@@ -13120,8 +13095,7 @@
         "pt-BR": "árvore-da-felicidade",
         "de": "Fiederaralie",
         "uk": "полісціас кущовий",
-        "ja": "タイワンモミジ",
-        "ko": "폴리셔스"
+        "ja": "タイワンモミジ"
       },
       "aliases": {
         "ru": [

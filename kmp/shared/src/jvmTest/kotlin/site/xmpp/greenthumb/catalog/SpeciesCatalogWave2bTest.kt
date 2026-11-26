@@ -108,7 +108,8 @@ class SpeciesCatalogWave2bTest {
             "jawer kotok" to "coleus-scutellarioides",
             "simbar menjangan" to "platycerium-bifurcatum",
             "ポトス" to "epipremnum-aureum",
-            "サンスベリア" to "dracaena-trifasciata",
+            "ガジュマル" to "ficus-microcarpa",
+            "インドゴムノキ" to "ficus-elastica",
             "マドカズラ" to "monstera-adansonii",
             "オーガスタ" to "strelitzia-nicolai",
             "月下美人" to "epiphyllum-oxypetalum",
@@ -129,12 +130,28 @@ class SpeciesCatalogWave2bTest {
         mapOf(
             // хираганой — имя, записанное катаканой
             "ぽとす" to "epipremnum-aureum",
-            "さんすべりあ" to "dracaena-trifasciata",
+            "がじゅまる" to "ficus-microcarpa",
             "げっけいじゅ" to "laurus-nobilis",
             // катаканой — имя, записанное хираганой (玉つづり, 星の王子, 笹の雪)
             "ツヅリ" to "sedum-morganianum",
             "ノ王子" to "crassula-perforata",
             "笹ノ雪" to "agave-victoriae-reginae",
+        ).forEach { (query, id) ->
+            assertEquals(id, repository.search(query).firstOrNull()?.id, "search '$query'")
+        }
+    }
+
+    /** Имя с «・» или пробелом находится и запросом без разделителя. */
+    @Test
+    fun japanese_and_korean_names_are_found_without_separators() {
+        mapOf(
+            "モンステラデリシオーサ" to "monstera-deliciosa",
+            "カラテアマコヤナ" to "goeppertia-makoyana",
+            "ホヤカーリー" to "hoya-kerrii",
+            "몬스테라델리시오사" to "monstera-deliciosa",
+            "골든포토스" to "epipremnum-aureum",
+            "벤자민고무나무" to "ficus-benjamina",
+            "하트호야" to "hoya-kerrii",
         ).forEach { (query, id) ->
             assertEquals(id, repository.search(query).firstOrNull()?.id, "search '$query'")
         }
@@ -212,6 +229,36 @@ class SpeciesCatalogWave2bTest {
         val bare = catalog.species.mapNotNull { entry ->
             val name = entry.names.exactly("id") ?: return@mapNotNull null
             if (foldForSearch(name) in shared) "${entry.id} names.id = $name" else null
+        }
+        assertEquals(emptyList(), bare)
+    }
+
+    /**
+     * Японское и корейское имя или алиас не может быть родом, общим для нескольких видов каталога
+     * (катакана и хангыль не сравниваются с латынью, поэтому роды перечислены явно; сюда же входят прежний
+     * род Sansevieria и эпитет zebrina, общий для трёх видов).
+     */
+    @Test
+    fun no_japanese_or_korean_term_is_a_shared_genus() {
+        val sharedGenus = mapOf(
+            "ja" to listOf(
+                "モンステラ", "アンスリウム", "インパチェンス", "ポリシャス", "フィロデンドロン", "ペペロミア", "アロカシア",
+                "アグラオネマ", "ベゴニア", "カラテア", "ホヤ", "ドラセナ", "ユーフォルビア", "フィカス", "カランコエ",
+                "エケベリア", "クラッスラ", "ピレア", "セダム", "アガベ", "ティランジア", "トラデスカンチア", "シェフレラ",
+                "コリウス", "ストレリチア", "サンセベリア", "サンスベリア", "ゼブリナ",
+            ),
+            "ko" to listOf(
+                "몬스테라", "안스리움", "임파첸스", "폴리셔스", "필로덴드론", "페페로미아", "알로카시아", "아글라오네마",
+                "베고니아", "칼라데아", "호야", "드라세나", "유포르비아", "피쿠스", "칼랑코에", "에케베리아", "크라슐라",
+                "필레아", "세덤", "아가베", "틸란드시아", "트라데스칸티아", "쉐플레라", "콜레우스", "스트렐리치아",
+                "산세베리아",
+            ),
+        )
+        val bare = sharedGenus.flatMap { (language, genera) ->
+            val folded = genera.map { foldForSearch(it) }.toSet()
+            catalog.species.flatMap { entry ->
+                terms(entry, language).filter { foldForSearch(it) in folded }.map { "$language: ${entry.id} «$it»" }
+            }
         }
         assertEquals(emptyList(), bare)
     }

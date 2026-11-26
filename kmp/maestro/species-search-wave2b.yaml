@@ -9,7 +9,7 @@
 #   maestro test --udid emulator-5554 --test-output-dir <dir> \
 #     -e "ADD=新しい植物を追加|植物を追加" -e "MORE=その他のオプション" -e "PICK=または一覧から種を選択" \
 #     -e "CHOOSE=種を選択" -e "HINT=名前または学名" -e "QUERY_NAME=パキラ" -e "NAME_SCI=Pachira aquatica" \
-#     -e "QUERY_ALIAS=サンスベリア" -e "ALIAS_SCI=Dracaena trifasciata" \
+#     -e "QUERY_ALIAS=マドカズラ" -e "ALIAS_SCI=Monstera adansonii" \
 #     -e QUERY_FALLBACK=gloriosum -e "FALLBACK_SCI=Philodendron gloriosum" \
 #     -e "FALLBACK_NAME=Velvet-leaf creeping philodendron" \
 #     -e "QUERY_KATA=ツヅリ" -e "KATA_SCI=Sedum morganianum" -e "QUERY_HIRA=もんすてら" \

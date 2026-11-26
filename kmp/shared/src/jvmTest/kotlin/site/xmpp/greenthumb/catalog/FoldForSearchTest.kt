@@ -169,4 +169,24 @@ class FoldForSearchTest {
         // Запрос из одного апострофа идёт мимо свёртки, но любой вид апострофа находит одни и те же растения.
         listOf("'", "’", "‘", "ʼ").forEach { assertEquals(listOf("fr", "it", "en"), find(it), "apostrophe-only $it") }
     }
+
+    /** Японское и корейское название находится и без «・» и пробела; латинское не получает ключа без пробелов. */
+    @Test
+    fun cjkNamesAreFoundWithoutSeparators() {
+        assertTrue(foldForSearch("モンステラデリシオーサ") in searchKeys("モンステラ・デリシオーサ"))
+        assertTrue(foldForSearch("몬스테라델리시오사") in searchKeys("몬스테라 델리시오사"))
+        assertEquals(listOf("monstera deliciosa"), searchKeys("Monstera deliciosa"))
+        val plant = PlantDto(
+            id = "ko",
+            userId = "1",
+            name = "벤자민 고무나무",
+            location = "",
+            photoUrl = "",
+            waterFrequencyDays = 7,
+            lastWateredDate = "2026-09-20",
+            createdAt = "2026-09-01T10:00:00.000Z",
+        )
+        val found = filterAndSortPlants(listOf(plant), "벤자민고무나무", DashboardFilter.All, LocalDate.parse("2026-09-27"))
+        assertEquals(listOf("ko"), found.map { it.id })
+    }
 }

@@ -93,11 +93,20 @@ public fun foldForSearch(text: String): String = fold(text, apostropheAsSpace = 
 /**
  * Ключи, по которым ищется название (каталог и дашборд): [foldForSearch] и вариант, где апостроф
  * стал пробелом. Второй ключ сохраняет прежний поиск «queue d ane» с пробелом вместо апострофа.
+ * Если в названии есть кана, иероглифы или хангыль, добавляется ключ без пробелов: японцы и корейцы
+ * часто пишут «モンステラデリシオーサ» и «몬스테라델리시오사» без «・» и пробела.
  */
 internal fun searchKeys(text: String): List<String> {
     val joined = foldForSearch(text)
     val spaced = fold(text, apostropheAsSpace = true)
-    return if (spaced == joined) listOf(joined) else listOf(joined, spaced)
+    val keys = linkedSetOf(joined, spaced)
+    if (' ' in joined && joined.any(::isCjk)) keys += joined.replace(" ", "")
+    return keys.toList()
+}
+
+private fun isCjk(char: Char): Boolean = char.code.let { code ->
+    code in 0x3040..0x30FF || code in 0x3400..0x4DBF || code in 0x4E00..0x9FFF ||
+        code in 0x1100..0x11FF || code in 0x3130..0x318F || code in 0xAC00..0xD7AF
 }
 
 private fun fold(text: String, apostropheAsSpace: Boolean): String {
