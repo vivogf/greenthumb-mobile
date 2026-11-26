@@ -62,6 +62,31 @@ class SpeciesCatalogWave2aTest {
     }
 
     @Test
+    fun wave2a_watering_advice_is_not_ambiguous() {
+        val positiveAfterHic = Regex("""hiç sula(?!ma)""")
+        catalog.species.forEach { entry ->
+            val tr = entry.tip.forLanguage("tr")
+            assertTrue(!positiveAfterHic.containsMatchIn(tr), "${entry.id}: tip.tr «hiç sula» reads as an order to water")
+            assertTrue(!tr.contains("zar zor"), "${entry.id}: tip.tr «zar zor» means «with difficulty»")
+            assertTrue(!entry.tip.forLanguage("pl").contains("prawie żadn"), "${entry.id}: tip.pl «prawie żadn…» with a positive verb")
+        }
+    }
+
+    @Test
+    fun wave2a_tip_names_another_species_by_its_catalog_name() {
+        val lyrata = repository.byId("ficus-lyrata")!!
+        val binnendijkii = repository.byId("ficus-binnendijkii")!!
+        languages.forEach { language ->
+            val name = lyrata.nameFor(language)
+            val stem = name.dropLast(2)
+            assertTrue(
+                binnendijkii.tip.forLanguage(language).contains(stem),
+                "ficus-binnendijkii tip.$language should name the fiddle-leaf fig «$name»",
+            )
+        }
+    }
+
+    @Test
     fun entry_without_a_local_name_shows_the_english_name() {
         val gloriosum = repository.byId("philodendron-gloriosum")!!
         languages.forEach { language ->
