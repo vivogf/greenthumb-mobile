@@ -26,8 +26,8 @@ settings:
     EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64
     # App and widget extension share one version, equal to Android versionName / versionCode in
     # androidApp/build.gradle.kts (scripts/check-ios.sh fails on a mismatch).
-    MARKETING_VERSION: "0.8.2"
-    CURRENT_PROJECT_VERSION: "10"
+    MARKETING_VERSION: "0.9.0"
+    CURRENT_PROJECT_VERSION: "11"
 targets:
   GreenThumb:
     type: application
