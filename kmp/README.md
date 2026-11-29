@@ -570,8 +570,11 @@ The **owner** performs these steps by hand, in this order:
 5. Play Console: fill in the Data Safety form from [`kmp/docs/data-safety.md`](docs/data-safety.md).
 6. Play Console → App integrity: check that the app signing SHA-256 equals `C1:48:…:6C:49`
    (table above). If it differs, update `ASSETLINKS_FINGERPRINTS_RELEASE` on the server.
-7. Closed testing (20 testers × 14 days), then the rollout ladder from
-   [`kmp/docs/release-gate-rollout.md`](docs/release-gate-rollout.md).
+7. Closed testing (at least 12 testers opted in for 14 days in a row), then
+   Production. The first Production release goes to all users at once (Play has
+   no staged rollout for it); the rollout ladder from
+   [`kmp/docs/release-gate-rollout.md`](docs/release-gate-rollout.md) starts
+   with the second Production release.
 
 ### Rollout
 The full rollout contract lives in `kmp/docs/`:
@@ -594,8 +597,10 @@ git push — not automated by agents):
 2. `git push` — the public `docs/` pages (privacy etc.) on GitHub Pages update
    only after a push.
 3. Play Console: Data Safety — add crash logs/diagnostics; upload the KMP AAB to
-   the internal track; closed testing of 20 testers × 14 days (Personal
-   account); staged rollout along the ladder from `release-gate-rollout.md`.
+   the internal track; closed testing of at least 12 testers for 14 days in a
+   row (Personal account); staged rollout along the ladder from
+   `release-gate-rollout.md`, from the second Production release on (the
+   first one goes to all users at once).
 
 ## iOS (simulator)
 
