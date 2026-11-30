@@ -1,0 +1,21 @@
+# VAL-AUTH-003: "Skip" opens Login, and the intro stays seen after a relaunch.
+# Start from a fresh install with no key in the Keychain (see README.md).
+appId: com.greenthumbplantcare.debug
+name: iOS auth — skip and relaunch
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Your plants, organized"
+    timeout: 30000
+- tapOn: "Skip"
+- extendedWaitUntil:
+    visible: "I Have a Key"
+    timeout: 10000
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "I Have a Key"
+    timeout: 30000
+- assertNotVisible: "Your plants, organized"
+- assertVisible: "Create New Account"
+- takeScreenshot: login-after-relaunch

@@ -1,0 +1,109 @@
+# Wave 2b catalog search on the device (translate-wave2-catalog-b: id, ja, ko): the app is signed in
+# and its language is set before the run (cmd locale set-app-locales … --locales <tag>, then force-stop).
+# Same steps as species-search-wave2a.yaml (translated common name, translated alias, English fallback,
+# pick, save, translated care tip on plant detail). For Japanese (LANG=ja) it also checks kana folding:
+# a katakana query finds a name written in hiragana (QUERY_KATA, KATA_SCI) and a hiragana query finds a
+# name written in katakana (QUERY_HIRA, HIRA_SCI). ADD is a regex: an empty garden shows «Add plant»
+# (dashboard_addPlant) instead of the «Add new plant» button.
+# Example (Japanese):
+#   maestro test --udid emulator-5554 --test-output-dir <dir> \
+#     -e "ADD=新しい植物を追加|植物を追加" -e "MORE=その他のオプション" -e "PICK=または一覧から種を選択" \
+#     -e "CHOOSE=種を選択" -e "HINT=名前または学名" -e "QUERY_NAME=パキラ" -e "NAME_SCI=Pachira aquatica" \
+#     -e "QUERY_ALIAS=マドカズラ" -e "ALIAS_SCI=Monstera adansonii" \
+#     -e QUERY_FALLBACK=gloriosum -e "FALLBACK_SCI=Philodendron gloriosum" \
+#     -e "FALLBACK_NAME=Velvet-leaf creeping philodendron" \
+#     -e "QUERY_KATA=ツヅリ" -e "KATA_SCI=Sedum morganianum" -e "QUERY_HIRA=もんすてら" \
+#     -e "HIRA_SCI=Monstera deliciosa" -e SAVE=追加 -e "LOCAL_NAME=パキラ" -e "TIP=お手入れのコツ" \
+#     -e LANG=ja kmp/maestro/species-search-wave2b.yaml
+# For id and ko leave out the QUERY_KATA … HIRA_SCI parameters.
+appId: com.greenthumbplantcare.debug
+name: GreenThumb species catalog — wave 2b search
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: ${ADD}
+    timeout: 30000
+- tapOn: ${ADD}
+# The species link sits under «More options» in Add Plant.
+- runFlow:
+    when:
+      notVisible: ${PICK}
+    commands:
+      - tapOn: ${MORE}
+      - scrollUntilVisible:
+          element:
+            text: ${PICK}
+          direction: DOWN
+          centerElement: true
+- tapOn: ${PICK}
+- extendedWaitUntil:
+    visible: ${CHOOSE}
+    timeout: 5000
+- tapOn: ${HINT}
+# 1. Translated common name
+- inputText: ${QUERY_NAME}
+- extendedWaitUntil:
+    visible: ${NAME_SCI}
+    timeout: 3000
+- takeScreenshot: ${LANG}-q1-name
+# 2. Translated alias
+- eraseText: 40
+- inputText: ${QUERY_ALIAS}
+- extendedWaitUntil:
+    visible: ${ALIAS_SCI}
+    timeout: 3000
+- takeScreenshot: ${LANG}-q2-alias
+# 3. No local name: the English name is shown
+- eraseText: 40
+- inputText: ${QUERY_FALLBACK}
+- extendedWaitUntil:
+    visible: ${FALLBACK_SCI}
+    timeout: 3000
+- assertVisible: ${FALLBACK_NAME}
+- takeScreenshot: ${LANG}-q3-fallback
+# 4. Japanese only: katakana query -> hiragana name, hiragana query -> katakana name
+- runFlow:
+    when:
+      true: ${LANG == 'ja'}
+    commands:
+      - eraseText: 40
+      - inputText: ${QUERY_KATA}
+      - extendedWaitUntil:
+          visible: ${KATA_SCI}
+          timeout: 3000
+      - takeScreenshot: ${LANG}-q4-katakana-query
+      - eraseText: 40
+      - inputText: ${QUERY_HIRA}
+      - extendedWaitUntil:
+          visible: ${HIRA_SCI}
+          timeout: 3000
+      - takeScreenshot: ${LANG}-q5-hiragana-query
+# 5. Pick the translated entry: name and tip in the UI language
+- eraseText: 40
+- inputText: ${QUERY_NAME}
+- tapOn: ${NAME_SCI}
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: ${LANG}-picked
+# 6. Save (the name is filled from the species) and read the translated care tip on plant detail.
+#    This adds one plant to the signed-in staging account.
+#    The garden list is sorted by watering date, so the new plant may sit below the fold: wait for the
+#    garden (its add button), then scroll to the plant.
+- tapOn: ${SAVE}
+- extendedWaitUntil:
+    visible: ${ADD}
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      text: ${LOCAL_NAME}
+    direction: DOWN
+    centerElement: true
+- tapOn: ${LOCAL_NAME}
+- scrollUntilVisible:
+    element:
+      text: ${TIP}
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: ${LANG}-detail-tip
+- back

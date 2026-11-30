@@ -1,0 +1,46 @@
+# VAL-THEME-001..005: the Theme row on Profile and, with OPTION, a new choice from "Choose Theme".
+# Start signed in on the Dashboard, English UI. No launchApp: relaunches and the system appearance
+# are simctl steps between flows (see README, "Theme and language flows"). Parameters (-e):
+#   OPTION  Automatic | Light | Dark to pick, or none to only read the row
+#   VALUE   the value the Theme row shows afterwards
+#   SHOT    name of the Plants tab screenshot at the end (pixel.sh samples the live screen separately)
+# KEY-SAFE: no screenshot on Profile (the masked key card is there).
+appId: com.greenthumbplantcare.debug
+name: iOS theme — ${OPTION} → row ${VALUE}
+---
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- tapOn: "Profile"
+- extendedWaitUntil:
+    visible: "My Profile"
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      text: "Theme"
+    direction: DOWN
+- runFlow:
+    when:
+      true: ${OPTION != 'none'}
+    commands:
+      - tapOn: "Theme"
+      - extendedWaitUntil:
+          visible: "Choose Theme"
+          timeout: 10000
+      - assertVisible: "Automatic"
+      - assertVisible: "Light"
+      - assertVisible: "Dark"
+      - tapOn:
+          text: ${OPTION}
+          below: "Choose Theme"
+      - extendedWaitUntil:
+          notVisible: "Choose Theme"
+          timeout: 5000
+- assertVisible: "Theme"
+- assertVisible: ${VALUE}
+- tapOn: "Plants"
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: ${SHOT}

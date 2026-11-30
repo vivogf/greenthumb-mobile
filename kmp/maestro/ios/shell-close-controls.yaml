@@ -1,0 +1,133 @@
+# VAL-SHELL-007, VAL-SHELL-008, VAL-SHELL-009 and VAL-SHELL-010 (m1-ios-ui-adaptation), signed-in part.
+# Every M1 route opened from the signed-in app closes with its visible Back control, every M1 sheet
+# with its Cancel control, the M1 alert dialogs with their Cancel button, and a relaunch keeps the
+# session and the plants. Nothing is saved or deleted.
+#
+# Start signed in with a plant named "Fern Alpha", English UI. Key safety: no screenshot on Profile.
+#
+#   maestro --udid <UDID> test --test-output-dir /tmp/<dir> kmp/maestro/ios/shell-close-controls.yaml
+appId: com.greenthumbplantcare.debug
+name: iOS shell — visible Back, Cancel and dialog buttons (VAL-SHELL-007..010)
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+
+# M1-P1 #3 add-plant, M1-P2 #3 date picker.
+- tapOn: "Add a new plant"
+- extendedWaitUntil:
+    visible:
+      id: "addPlant_submit"
+    timeout: 10000
+- tapOn:
+    id: "addPlant_lastWateredSummary"
+- extendedWaitUntil:
+    visible: "Cancel"
+    timeout: 10000
+- tapOn: "Cancel"
+- assertVisible:
+    id: "addPlant_submit"
+- scrollUntilVisible:
+    element: "Back"
+    direction: UP
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 10000
+
+# M1-P1 #4 plant detail, M1-P2 #1 care settings and #2 name/place, M1-P3 #2 delete dialog.
+- tapOn: "Fern Alpha"
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_name"
+    timeout: 20000
+- tapOn:
+    id: "plantDetail_name"
+- extendedWaitUntil:
+    visible:
+      id: "namePlace_cancel"
+    timeout: 10000
+- tapOn:
+    id: "namePlace_cancel"
+- assertNotVisible:
+    id: "namePlace_title"
+- scrollUntilVisible:
+    element: "Care Settings"
+    direction: DOWN
+- tapOn: "Care Settings"
+- extendedWaitUntil:
+    visible:
+      id: "care_close"
+    timeout: 10000
+- tapOn:
+    id: "care_close"
+- assertNotVisible:
+    id: "care_title"
+- scrollUntilVisible:
+    element: "Delete"
+    direction: DOWN
+- tapOn: "Delete"
+- extendedWaitUntil:
+    visible: "Delete this plant\\?"
+    timeout: 10000
+- tapOn: "Cancel"
+- assertNotVisible: "Delete this plant\\?"
+- scrollUntilVisible:
+    element: "Back"
+    direction: UP
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 10000
+- assertVisible: "Fern Alpha"
+
+# M1-P1 #5 delete account (Back and Cancel), M1-P3 #1 sign-out dialog.
+- tapOn: "Profile"
+- extendedWaitUntil:
+    visible: "My Profile"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "Delete Account"
+    direction: DOWN
+- tapOn: "Delete Account"
+- extendedWaitUntil:
+    visible: "Delete my account"
+    timeout: 10000
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Delete Account"
+    timeout: 10000
+- assertNotVisible: "Delete my account"
+- scrollUntilVisible:
+    element: "Delete Account"
+    direction: DOWN
+- tapOn: "Delete Account"
+- extendedWaitUntil:
+    visible: "Delete my account"
+    timeout: 10000
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Delete Account"
+    timeout: 10000
+- assertNotVisible: "Delete my account"
+- scrollUntilVisible:
+    element: "Sign Out"
+    direction: DOWN
+- tapOn: "Sign Out"
+- extendedWaitUntil:
+    visible: "Sign out\\?"
+    timeout: 10000
+- tapOn: "Cancel"
+- assertNotVisible: "Sign out\\?"
+- assertVisible: "Sign Out"
+
+# VAL-SHELL-010: relaunch keeps the session and the plants.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- assertVisible: "Fern Alpha"
+- assertVisible: "Cactus Beta"
+- assertNotVisible: "I Have a Key"

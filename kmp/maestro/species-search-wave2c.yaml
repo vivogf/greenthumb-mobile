@@ -1,0 +1,107 @@
+# Wave 2c catalog search on the device (translate-wave2-catalog-c: zh-Hans, hi): the app is signed in
+# and its language is set before the run (cmd locale set-app-locales … --locales <tag>, then force-stop).
+# Same steps as species-search-wave2b.yaml (translated common name, translated alias, English fallback,
+# pick, save, translated care tip on plant detail). For Chinese (LANG=zh-Hans) it also checks that a part
+# of a name written without spaces finds it (QUERY_PART, PART_SCI). ADD is a regex: the dashboard button
+# is a11y_addPlant, an empty garden shows dashboard_addPlant.
+# Example (Chinese):
+#   maestro test --udid emulator-5554 --test-output-dir <dir> \
+#     -e "ADD=添加新植物|添加植物" -e "MORE=更多选项" -e "PICK=或从列表中选择物种" -e "CHOOSE=选择物种" \
+#     -e "HINT=名称或学名" -e "QUERY_NAME=发财树" -e "NAME_SCI=Pachira aquatica" \
+#     -e "QUERY_ALIAS=黄金葛" -e "ALIAS_SCI=Epipremnum aureum" \
+#     -e QUERY_FALLBACK=gloriosum -e "FALLBACK_SCI=Philodendron gloriosum" \
+#     -e "FALLBACK_NAME=Velvet-leaf creeping philodendron" \
+#     -e "QUERY_PART=皮兰" -e "PART_SCI=Dracaena trifasciata" \
+#     -e SAVE=添加 -e "LOCAL_NAME=发财树" -e "TIP=养护提示" -e LANG=zh-Hans kmp/maestro/species-search-wave2c.yaml
+# Example (Hindi; leave out QUERY_PART and PART_SCI):
+#   maestro test --udid emulator-5554 --test-output-dir <dir> \
+#     -e "ADD=नया पौधा जोड़ें|पौधा जोड़ें" -e "MORE=और विकल्प" -e "PICK=या सूची से प्रजाति चुनें" \
+#     -e "CHOOSE=प्रजाति चुनें" -e "HINT=नाम या वैज्ञानिक नाम" -e "QUERY_NAME=गुड़हल" \
+#     -e "NAME_SCI=Hibiscus rosa-sinensis" -e "QUERY_ALIAS=ग्वारपाठा" -e "ALIAS_SCI=Aloe vera" \
+#     -e QUERY_FALLBACK=gloriosum -e "FALLBACK_SCI=Philodendron gloriosum" \
+#     -e "FALLBACK_NAME=Velvet-leaf creeping philodendron" \
+#     -e SAVE=जोड़ें -e "LOCAL_NAME=गुड़हल" -e "TIP=देखभाल सुझाव" -e LANG=hi kmp/maestro/species-search-wave2c.yaml
+appId: com.greenthumbplantcare.debug
+name: GreenThumb species catalog — wave 2c search
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: ${ADD}
+    timeout: 30000
+- tapOn: ${ADD}
+# The species link sits under «More options» in Add Plant.
+- runFlow:
+    when:
+      notVisible: ${PICK}
+    commands:
+      - tapOn: ${MORE}
+      - scrollUntilVisible:
+          element:
+            text: ${PICK}
+          direction: DOWN
+          centerElement: true
+- tapOn: ${PICK}
+- extendedWaitUntil:
+    visible: ${CHOOSE}
+    timeout: 5000
+- tapOn: ${HINT}
+# 1. Translated common name
+- inputText: ${QUERY_NAME}
+- extendedWaitUntil:
+    visible: ${NAME_SCI}
+    timeout: 3000
+- takeScreenshot: ${LANG}-q1-name
+# 2. Translated alias
+- eraseText: 40
+- inputText: ${QUERY_ALIAS}
+- extendedWaitUntil:
+    visible: ${ALIAS_SCI}
+    timeout: 3000
+- takeScreenshot: ${LANG}-q2-alias
+# 3. No local name: the English name is shown
+- eraseText: 40
+- inputText: ${QUERY_FALLBACK}
+- extendedWaitUntil:
+    visible: ${FALLBACK_SCI}
+    timeout: 3000
+- assertVisible: ${FALLBACK_NAME}
+- takeScreenshot: ${LANG}-q3-fallback
+# 4. Chinese only: a part of a name written without spaces finds it
+- runFlow:
+    when:
+      true: ${LANG == 'zh-Hans'}
+    commands:
+      - eraseText: 40
+      - inputText: ${QUERY_PART}
+      - extendedWaitUntil:
+          visible: ${PART_SCI}
+          timeout: 3000
+      - takeScreenshot: ${LANG}-q4-substring
+# 5. Pick the translated entry: name and tip in the UI language
+- eraseText: 40
+- inputText: ${QUERY_NAME}
+- tapOn: ${NAME_SCI}
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: ${LANG}-picked
+# 6. Save (the name is filled from the species) and read the translated care tip on plant detail.
+#    This adds one plant to the signed-in staging account.
+#    The garden list is sorted by watering date, so the new plant may sit below the fold.
+- tapOn: ${SAVE}
+- extendedWaitUntil:
+    visible: ${ADD}
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      text: ${LOCAL_NAME}
+    direction: DOWN
+    centerElement: true
+- tapOn: ${LOCAL_NAME}
+- scrollUntilVisible:
+    element:
+      text: ${TIP}
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: ${LANG}-detail-tip
+- back

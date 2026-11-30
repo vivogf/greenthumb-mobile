@@ -1,0 +1,46 @@
+# VAL-OFFLINE-006: an offline care change is kept on the phone: "Saved on this phone" with "OK".
+# Before the flow: OFFLINE-LAUNCH, Dashboard on screen with "Cactus Beta" (watering every 6 days). No launchApp.
+appId: com.greenthumbplantcare.debug
+name: iOS offline — care change saved on the phone
+---
+- extendedWaitUntil:
+    visible: ".*Cactus Beta.*"
+    timeout: 15000
+- tapOn: "Open plant card Cactus Beta.*"
+- extendedWaitUntil:
+    visible: "Care Settings"
+    timeout: 10000
+- tapOn: "Care Settings"
+- extendedWaitUntil:
+    visible:
+      id: "care_title"
+    timeout: 10000
+- tapOn:
+    id: "care_water_inc"
+- tapOn:
+    id: "care_water_inc"
+- assertVisible:
+    id: "care_water_value"
+    text: "8"
+- tapOn:
+    id: "care_save"
+- extendedWaitUntil:
+    visible: "Saved on this phone"
+    timeout: 20000
+- assertVisible: "OK"
+- takeScreenshot: care-queued
+- tapOn: "OK"
+- extendedWaitUntil:
+    notVisible: "Saved on this phone"
+    timeout: 10000
+- tapOn: "Care Settings"
+- extendedWaitUntil:
+    visible:
+      id: "care_water_value"
+    timeout: 10000
+- assertVisible:
+    id: "care_water_value"
+    text: "8"
+- takeScreenshot: care-queued-interval
+- tapOn:
+    id: "care_close"

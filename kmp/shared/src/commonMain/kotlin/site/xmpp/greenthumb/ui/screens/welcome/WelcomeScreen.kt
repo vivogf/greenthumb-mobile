@@ -43,6 +43,7 @@ import site.xmpp.greenthumb.ui.components.GtLeafMark
 import site.xmpp.greenthumb.ui.components.GtWaterDropMark
 import site.xmpp.greenthumb.ui.components.PrimaryButton
 import site.xmpp.greenthumb.ui.components.gtButtonWidth
+import site.xmpp.greenthumb.ui.components.gtReadableWidth
 import site.xmpp.greenthumb.ui.res.Res
 import site.xmpp.greenthumb.ui.res.intro_getStarted
 import site.xmpp.greenthumb.ui.res.intro_next
@@ -111,7 +112,8 @@ fun WelcomeScreen(
             .background(scheme.background)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .systemGesturesPadding(),
+            .systemGesturesPadding()
+            .gtReadableWidth(),
     ) {
         // Skip — справа сверху (RN paddingHorizontal 20, paddingTop 8, hitSlop
         // → внутренний padding 8 = Spacing.xs).

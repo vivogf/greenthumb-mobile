@@ -35,15 +35,18 @@ import org.jetbrains.compose.resources.stringResource
 import site.xmpp.greenthumb.core.platform.Haptics
 import site.xmpp.greenthumb.core.platform.PushOutcome
 import site.xmpp.greenthumb.core.platform.PushTokens
+import site.xmpp.greenthumb.core.platform.platformPushIsLocalOnly
 import site.xmpp.greenthumb.ui.components.GtAlertDialog
 import site.xmpp.greenthumb.ui.components.GtAlertButton
 import site.xmpp.greenthumb.ui.components.GtBellMark
 import site.xmpp.greenthumb.ui.components.PrimaryButton
 import site.xmpp.greenthumb.ui.components.borderHairline
 import site.xmpp.greenthumb.ui.components.gtButtonWidth
+import site.xmpp.greenthumb.ui.components.gtReadableWidth
 import site.xmpp.greenthumb.ui.res.Res
 import site.xmpp.greenthumb.ui.res.common_error
 import site.xmpp.greenthumb.ui.res.enableNotifications_body
+import site.xmpp.greenthumb.ui.res.enableNotifications_bodyLocalOnly
 import site.xmpp.greenthumb.ui.res.enableNotifications_enable
 import site.xmpp.greenthumb.ui.res.enableNotifications_later
 import site.xmpp.greenthumb.ui.res.enableNotifications_title
@@ -104,7 +107,10 @@ public fun EnableNotificationsScreen(
     var loading by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
     val title = stringResource(Res.string.enableNotifications_title)
-    val body = stringResource(Res.string.enableNotifications_body)
+    // iOS has only local notifications for now, so the text promises no watering reminders there.
+    val body = stringResource(
+        if (platformPushIsLocalOnly) Res.string.enableNotifications_bodyLocalOnly else Res.string.enableNotifications_body,
+    )
     val enableLabel = stringResource(Res.string.enableNotifications_enable)
     val laterLabel = stringResource(Res.string.enableNotifications_later)
     val errorTitle = stringResource(Res.string.common_error)
@@ -132,6 +138,7 @@ public fun EnableNotificationsScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
             .systemGesturesPadding()
+            .gtReadableWidth()
             // RN: View justifyContent center + padding 24 → [Spacing.xxl].
             .padding(Spacing.xxl),
         verticalArrangement = Arrangement.Center,

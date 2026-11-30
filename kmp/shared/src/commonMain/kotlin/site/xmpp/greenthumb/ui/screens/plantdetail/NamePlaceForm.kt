@@ -1,7 +1,10 @@
 package site.xmpp.greenthumb.ui.screens.plantdetail
 
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import site.xmpp.greenthumb.core.network.Patch
 import site.xmpp.greenthumb.core.network.PatchPlantDto
+import site.xmpp.greenthumb.core.storage.AppLanguage
 
 /** Ready places of the «Название и место» sheet, in chip order. */
 public enum class PlacePreset { Living, Kitchen, Bedroom, Balcony, Bathroom, Office }
@@ -15,14 +18,34 @@ public object PlacePresets {
     public val ru: List<String> = listOf("Гостиная", "Кухня", "Спальня", "Балкон", "Ванная", "Офис")
     public val en: List<String> = listOf("Living room", "Kitchen", "Bedroom", "Balcony", "Bathroom", "Office")
 
-    internal fun labelsFor(language: String): List<String> = if (language.startsWith("ru")) ru else en
+    /** Labels per language; a language without its own labels uses English. Translation waves add entries. */
+    public val byLanguage: Map<AppLanguage, List<String>> = mapOf(
+        AppLanguage.En to en,
+        AppLanguage.Ru to ru,
+        AppLanguage.Es to listOf("Salón", "Cocina", "Dormitorio", "Balcón", "Baño", "Oficina"),
+        AppLanguage.PtBr to listOf("Sala", "Cozinha", "Quarto", "Varanda", "Banheiro", "Escritório"),
+        AppLanguage.De to listOf("Wohnzimmer", "Küche", "Schlafzimmer", "Balkon", "Bad", "Büro"),
+        AppLanguage.Fr to listOf("Salon", "Cuisine", "Chambre", "Balcon", "Salle de bain", "Bureau"),
+        AppLanguage.It to listOf("Soggiorno", "Cucina", "Camera", "Balcone", "Bagno", "Ufficio"),
+        AppLanguage.Tr to listOf("Salon", "Mutfak", "Yatak odası", "Balkon", "Banyo", "Ofis"),
+        AppLanguage.Pl to listOf("Salon", "Kuchnia", "Sypialnia", "Balkon", "Łazienka", "Biuro"),
+        AppLanguage.Uk to listOf("Вітальня", "Кухня", "Спальня", "Балкон", "Ванна кімната", "Офіс"),
+        AppLanguage.Id to listOf("Ruang tamu", "Dapur", "Kamar tidur", "Balkon", "Kamar mandi", "Kantor"),
+        AppLanguage.Ja to listOf("リビング", "キッチン", "寝室", "ベランダ", "浴室", "仕事部屋"),
+        AppLanguage.Ko to listOf("거실", "주방", "침실", "발코니", "욕실", "사무실"),
+        AppLanguage.ZhHans to listOf("客厅", "厨房", "卧室", "阳台", "浴室", "办公室"),
+        AppLanguage.Hi to listOf("बैठक", "रसोई", "शयनकक्ष", "बालकनी", "बाथरूम", "दफ़्तर"),
+    )
 
-    /** Index of the preset whose ru or en label equals [location] (trimmed, case-insensitive). */
+    internal fun labelsFor(language: String): List<String> =
+        byLanguage[AppLanguage.shippedFromWire(language) ?: AppLanguage.En] ?: en
+
+    /** Index of the preset whose label in any language equals [location] (trimmed, case-insensitive). */
     internal fun match(location: String): Int? {
         val value = location.trim()
         if (value.isEmpty()) return null
         return PlacePreset.entries.indexOfFirst { preset ->
-            ru[preset.ordinal].equals(value, ignoreCase = true) || en[preset.ordinal].equals(value, ignoreCase = true)
+            byLanguage.values.any { labels -> labels[preset.ordinal].equals(value, ignoreCase = true) }
         }.takeIf { it >= 0 }
     }
 }
@@ -83,6 +106,46 @@ public data class NamePlaceForm(
     }
 
     public companion object {
+        /**
+         * Keeps the open sheet (or `null`, no sheet) across an Activity recreation. A flat list of strings,
+         * numbers and booleans: [labels] go last because their count is not fixed here.
+         */
+        public val Saver: Saver<NamePlaceForm?, Any> = listSaver(
+            save = { form ->
+                if (form == null) {
+                    emptyList()
+                } else {
+                    listOf(
+                        form.originalName,
+                        form.originalLocation,
+                        form.name,
+                        form.preset,
+                        form.custom,
+                        form.customText,
+                        form.initialPreset,
+                    ) + form.labels
+                }
+            },
+            restore = { saved ->
+                if (saved.size < SAVED_FIXED_FIELDS) {
+                    null
+                } else {
+                    NamePlaceForm(
+                        originalName = saved[0] as String,
+                        originalLocation = saved[1] as String,
+                        name = saved[2] as String,
+                        preset = saved[3] as Int?,
+                        custom = saved[4] as Boolean,
+                        customText = saved[5] as String,
+                        initialPreset = saved[6] as Int?,
+                        labels = saved.drop(SAVED_FIXED_FIELDS).map { it as String },
+                    )
+                }
+            },
+        )
+
+        private const val SAVED_FIXED_FIELDS = 7
+
         /** Server limit for `name` and `location` (`server/plants/plantInput.ts`). */
         public const val MAX_LENGTH: Int = 200
 

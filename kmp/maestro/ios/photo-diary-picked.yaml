@@ -1,0 +1,49 @@
+# Continues photo-diary-open.yaml (ACTION=gallery) after photo-pick.sh; no relaunch. RESULT (-e):
+#   picked     VAL-PHOTO-010/011: crop "Done", caption CAPTION, "Save photo"; the tile shows, and the
+#              journal has a "Photo added" entry with a thumbnail
+#   cancelled  VAL-PHOTO-013c: no crop screen and no "New photo" dialog
+appId: com.greenthumbplantcare.debug
+name: iOS photos — photo diary after the picker (${RESULT})
+---
+- runFlow:
+    when:
+      true: ${RESULT == 'picked'}
+    commands:
+      - extendedWaitUntil:
+          visible: "Crop photo"
+          timeout: 15000
+      - tapOn: "Done"
+      - extendedWaitUntil:
+          visible: "New photo"
+          timeout: 10000
+      - tapOn: "Caption (optional)"
+      - inputText: ${CAPTION}
+      - tapOn: "Save photo"
+      - extendedWaitUntil:
+          notVisible: "New photo"
+          timeout: 40000
+      - assertNotVisible: "Couldn’t upload the photo.*"
+      - scrollUntilVisible:
+          element:
+            id: "timeline_photo_.*"
+          direction: DOWN
+      - assertVisible: ${CAPTION}
+      - takeScreenshot: timeline-added
+      - scrollUntilVisible:
+          element:
+            id: "journal_thumb_.*"
+          direction: DOWN
+          centerElement: true
+      - assertVisible: "Photo added"
+      - takeScreenshot: journal-photo-entry
+- runFlow:
+    when:
+      true: ${RESULT == 'cancelled'}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "timeline_addPhoto"
+          timeout: 10000
+      - assertNotVisible: "Crop photo"
+      - assertNotVisible: "New photo"
+      - takeScreenshot: diary-picker-cancelled

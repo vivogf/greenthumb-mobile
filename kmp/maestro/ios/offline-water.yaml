@@ -1,0 +1,14 @@
+# VAL-OFFLINE-004: offline watering keeps the new due line and the "not saved yet" mark.
+# Before the flow: OFFLINE-LAUNCH (see offline-dashboard.yaml); "Fern Alpha" is due. No launchApp.
+appId: com.greenthumbplantcare.debug
+name: iOS offline — water a plant
+---
+- extendedWaitUntil:
+    visible: ".*Fern Alpha.*"
+    timeout: 15000
+- tapOn: "Water plant Fern Alpha"
+- extendedWaitUntil:
+    visible: ".*not saved yet.*"
+    timeout: 10000
+- assertNotVisible: "Water plant Fern Alpha"
+- takeScreenshot: offline-water

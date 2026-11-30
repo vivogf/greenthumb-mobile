@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">GreenThumb: annaffiatura</string>
+    <string name="widget_description">Piante da annaffiare oggi</string>
+    <string name="widget_title">Annaffia oggi</string>
+    <string name="widget_all_watered">Tutte le piante sono annaffiate</string>
+    <string name="widget_no_plants">Aggiungi la tua prima pianta</string>
+    <string name="widget_signed_out">Apri l’app</string>
+    <string name="widget_due_today">Oggi</string>
+    <string name="widget_overdue">%1$d g in ritardo</string>
+    <string name="widget_more">+%1$d altre</string>
+    <string name="widget_water">Annaffiato</string>
+    <string name="widget_water_description">Segna annaffiatura: %1$s</string>
+</resources>

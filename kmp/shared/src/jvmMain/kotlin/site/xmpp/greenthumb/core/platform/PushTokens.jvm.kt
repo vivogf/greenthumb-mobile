@@ -21,6 +21,9 @@ public actual open class PushTokens {
     /** Заглушка харнесса: пуш-подписки у desktop-процесса не бывает. */
     public actual open suspend fun subscriptionStatus(): Boolean = false
 
+    /** Тестовые двойники переопределяют [requestSubscribe]; переподписка идёт тем же путём. */
+    public actual open suspend fun resubscribe(language: String): PushOutcome = requestSubscribe(language)
+
     /** No-op: отписывать нечего (подписки не было). */
     public actual open suspend fun unsubscribe() = Unit
 

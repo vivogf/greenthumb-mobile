@@ -32,11 +32,18 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
@@ -76,6 +83,7 @@ import site.xmpp.greenthumb.ui.components.PrimaryButton
 import site.xmpp.greenthumb.ui.components.SecondaryButton
 import site.xmpp.greenthumb.ui.components.borderHairline
 import site.xmpp.greenthumb.ui.components.gtButtonWidth
+import site.xmpp.greenthumb.ui.components.gtReadableWidth
 import site.xmpp.greenthumb.ui.res.Res
 import site.xmpp.greenthumb.ui.res.common_error
 import site.xmpp.greenthumb.ui.res.login_back
@@ -170,11 +178,22 @@ public fun LoginScreen(
     initialMode: LoginMode = LoginMode.Choose,
     /** Outcome of a saved-key attempt made before this screen (Key not found), shown in login mode. */
     initialNotice: SavedKeyOutcome? = null,
+    /** Keeps the key being typed across an Activity recreation (the navigation entry); `null` keeps it only while the screen is composed. */
+    keyOwner: ViewModelStoreOwner? = null,
 ) {
     // Keyed: Key not found can switch the start mode after this screen is already composed.
-    var mode by remember(initialMode) { mutableStateOf(initialMode) }
+    var mode by rememberSaveable(initialMode) { mutableStateOf(initialMode) }
+    val keyDraft = rememberLoginKeyDraft(keyOwner)
+    // Every sign-in path ends by leaving this screen; the coroutine that signed in may be cancelled first.
+    DisposableEffect(keyDraft) {
+        onDispose { if (session.state.value is SessionState.SignedIn) keyDraft.text = "" }
+    }
+    val leaveKeyForm = {
+        keyDraft.text = ""
+        mode = LoginMode.Choose
+    }
     SystemBackHandler(enabled = loginBackTarget(mode) != null) {
-        loginBackTarget(mode)?.let { mode = it }
+        if (mode == LoginMode.Login) leaveKeyForm() else loginBackTarget(mode)?.let { mode = it }
     }
     when (mode) {
         LoginMode.Choose -> ChooseMode(onChoose = { mode = LoginMode.Create }, onLogin = { mode = LoginMode.Login })
@@ -185,7 +204,8 @@ public fun LoginScreen(
         )
         LoginMode.Login -> LoginKeyMode(
             session = session,
-            onBack = { mode = LoginMode.Choose },
+            keyDraft = keyDraft,
+            onBack = leaveKeyForm,
             initialNotice = initialNotice,
         )
     }
@@ -409,16 +429,37 @@ private fun CreateMode(
 // Режим login (RN login.tsx:462-541)
 // ---------------------------------------------------------------------------
 
+/**
+ * The key being typed into the sign-in form. It lives in the ViewModel store above the screen, which stays
+ * across an Activity recreation (rotation, font scale), so the text is kept without going into the
+ * saved-state Bundle. Back from the form and a successful sign-in clear it.
+ */
+internal class LoginKeyDraft : ViewModel() {
+    var text: String by mutableStateOf("")
+
+    override fun onCleared() {
+        text = ""
+    }
+}
+
+private val loginKeyDraftFactory = viewModelFactory { initializer { LoginKeyDraft() } }
+
+@Composable
+private fun rememberLoginKeyDraft(owner: ViewModelStoreOwner?): LoginKeyDraft = remember(owner) {
+    if (owner == null) LoginKeyDraft() else ViewModelProvider.create(owner.viewModelStore, loginKeyDraftFactory)[LoginKeyDraft::class]
+}
+
 @Composable
 private fun LoginKeyMode(
     session: SessionManager,
+    keyDraft: LoginKeyDraft,
     onBack: () -> Unit,
     initialNotice: SavedKeyOutcome?,
 ) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     val vault = LocalRecoveryKeyVault.current
-    var key by remember { mutableStateOf("") }
+    var key by keyDraft::text
     var loading by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
     var savedKeyOutcome by remember(initialNotice) { mutableStateOf(initialNotice) }
@@ -445,6 +486,7 @@ private fun LoginKeyMode(
                 // (RN useEffect login.tsx:41-45 — автопереход);
                 // гаптика Success (RN login.tsx:95).
                 session.signInWithRecoveryKey(canonical)
+                keyDraft.text = ""
                 Haptics.success()
             } catch (cancellation: kotlinx.coroutines.CancellationException) {
                 throw cancellation
@@ -571,6 +613,7 @@ internal fun LoginCard(content: @Composable () -> Unit) {
             .windowInsetsPadding(WindowInsets.systemGestures.only(WindowInsetsSides.Vertical))
             .imePadding()
             .verticalScroll(rememberScrollState())
+            .gtReadableWidth()
             .padding(horizontal = Sizes.screenPadding, vertical = Spacing.xl),
         verticalArrangement = Arrangement.Center,
     ) {

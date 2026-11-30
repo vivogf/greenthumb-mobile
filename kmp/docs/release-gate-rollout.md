@@ -16,8 +16,9 @@ path).
 | KMP build (`kmp/androidApp`) | **7** | 0.8.0 | first KMP AAB (2026-11-08) |
 | KMP build (`kmp/androidApp`) | **8** | 0.8.1 | previous release |
 | KMP build (`kmp/androidApp`) | **9** | 0.8.2 | internal track, then staged rollout (server `e2972db` first) |
+| KMP build (`kmp/androidApp`) | **11** | 0.9.0 | internal track first (server 0.9 first, `docs/deploy-0.9.md`) |
 
-`versionCode = 9` (`versionName = "0.8.2"`) is set in `kmp/androidApp/build.gradle.kts` and sits above
+`versionCode = 11` (`versionName = "0.9.0"`) is set in `kmp/androidApp/build.gradle.kts` and sits above
 all active Expo tracks (Stage 1 item 8 of the plan). Any fixed build after the
 rollout starts must have a `versionCode` greater than the previous one (see
 `incident-runbook.md`).
@@ -85,9 +86,12 @@ lowered.
    diverges from reality.
 5. ☐ **Adoption gate ≥95% on versionCode ≥ 5** — closed (see above).
    Not required for the first release (decision 2026-11-08 above).
-6. ☐ **Closed testing of 20+ testers × 14 days closed** (a Personal-account
-   requirement before Production; see Phase 8 in CLAUDE.md — applies to the app
-   as a whole, not just the Expo build).
+6. ☐ **Closed testing: at least 12 testers opted in for 14 days in a row**
+   (Google Play requirement for personal accounts created after 2023-11-13,
+   before Production access; "App testing requirements for new personal
+   developer accounts", support.google.com/googleplay/android-developer/answer/14151465,
+   read 2026-11-29). A tester who opts out and back in restarts the 14 days.
+   Applies to the app as a whole, not just the Expo build.
 7. ☐ The KMP release build is run on a clean device before the rollout
    (architecture.md §12: the kill-switch does not catch a crash before the
    config is read).
@@ -97,6 +101,14 @@ lowered.
 The plan's ladder (Stage 12 item 6): Android beta on the internal track →
 handoff adoption gate → Android 5% → … → 100%. Each step is a new release in
 Production with a rollout percentage:
+
+**The first Production release has no staged rollout.** Play offers staged
+rollout only for app updates, not when an app is published to Production for
+the first time ("Release app updates with staged rollouts",
+support.google.com/googleplay/android-developer/answer/6346149, read
+2026-11-29). The first Production release goes to 100% at once; the closed
+test is the only check before it. The ladder below starts with the second
+Production release.
 
 | Step | Minimum observation | Transition criterion |
 |---|---|---|
@@ -119,7 +131,8 @@ during.
    ./gradlew -p kmp :androidApp:bundleRelease`, see signing in
    `incident-runbook.md`) → release notes → roll out to testers.
 2. After the gate: Production → Create new release → upload the same AAB →
-   **Staged rollout 5%** → Roll out.
+   **Staged rollout 5%** → Roll out. For the first Production release the
+   percentage field is absent: Roll out sends the release to all users.
 3. Next step: Production → Releases → the active release → **Update rollout
    percentage** → the next value. New AABs are not needed for steps until there
    are new commits.

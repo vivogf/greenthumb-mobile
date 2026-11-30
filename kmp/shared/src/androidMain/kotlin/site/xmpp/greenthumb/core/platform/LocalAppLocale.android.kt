@@ -22,17 +22,17 @@ import java.util.Locale
  * (интермиттент 2/5, evidence r2-anomaly-en-tabs-analysis.txt; тот же класс
  * дефекта, против которого architecture.md §9 предупреждает «не полагаться
  * только на одноразовую мутацию Resources в Compose-проходе»). С M6b:
- *  - [AppLocale.remember]/[AppLocale.applyToConfiguration] вписывают выбранную
+ *  - [AppLocale.select]/[AppLocale.applyToConfiguration] вписывают выбранную
  *    локаль в конфигурацию КАЖДОЙ доставки (MainActivity.onCreate/
  *    onConfigurationChanged, до dispatch в Compose);
  *  - здесь — только синхронный `Locale.setDefault` (путь переключения языка
  *    в рантайме без доставки конфигурации: свежая композиция после смены
  *    значения читает глобальную локаль детерминированно);
- *  - мутаций Configuration/Resources из композиции нет вовсе.
+ *  - из композиции Configuration меняется только вне наблюдения Compose:
+ *    [AppLocale.select] вписывает выбор в конфигурацию Application
+ *    (VAL-WIDGET-010), Resources не обновляются.
  */
 public actual object LocalAppLocale {
-    private var default: Locale? = null
-
     private val LocalAppLocale = staticCompositionLocalOf { Locale.getDefault().toString() }
 
     public actual val current: String
@@ -40,19 +40,11 @@ public actual object LocalAppLocale {
 
     @Composable
     public actual infix fun provides(value: String?): ProvidedValue<*> {
-        if (default == null) {
-            default = Locale.getDefault()
-        }
-
-        val new = when (value) {
-            null -> default!!
-            else -> Locale.forLanguageTag(value)
-        }
-        // Детерминированный слой M6b: remember — фиксация выбора для будущих
-        // доставок конфигурации; setDefault — немедленная видимость выбранного
-        // языка в свежих композициях после смены языка (конфигурация каждой
-        // доставки уже несёт этот выбор — MainActivity).
-        AppLocale.remember(new)
+        val chosen = value?.let(Locale::forLanguageTag)
+        // Без выбора приложение следует первой поставляемой локали устройства; если такой
+        // нет (например система ar, пока арабский скрыт), локаль приложения — English.
+        val new = chosen ?: AppLocale.shippedDeviceLocales()[0]
+        AppLocale.select(chosen)
         Locale.setDefault(new)
 
         return LocalAppLocale.provides(new.toString())

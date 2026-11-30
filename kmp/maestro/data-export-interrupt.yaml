@@ -1,0 +1,131 @@
+# Прерывания экспорта на staging (VAL-XPORT-006..008, VAL-XPORT-031). Без ключа, вход уже выполнен.
+#   STAGE cancel | back | dead (сначала прогресс; медленный сервер делает шаг журнала видимым)
+#   STAGE after-dead (холодный старт после Home + am kill: нет прогресса, экран вернулся в Profile)
+#   STAGE offline (сначала выключить сеть эмулятора) | fail (ошибка сервера посреди экспорта) | retry
+#   STAGE ru | en (сменить язык приложения в Profile)
+appId: com.greenthumbplantcare.debug
+name: GreenThumb export interruptions (${STAGE})
+---
+- runFlow:
+    when:
+      true: ${STAGE == 'cancel' || STAGE == 'back' || STAGE == 'offline' || STAGE == 'dead' || STAGE == 'fail'}
+    commands:
+      - launchApp:
+          stopApp: true
+      - extendedWaitUntil:
+          visible: "Profile|Профиль"
+          timeout: 30000
+      - tapOn: "Profile|Профиль"
+      - scrollUntilVisible:
+          element: "Export data|Экспорт данных"
+          direction: DOWN
+          centerElement: true
+      - tapOn: "Export data|Экспорт данных"
+      - tapOn: "Continue|Продолжить"
+- runFlow:
+    when:
+      true: ${STAGE == 'cancel' || STAGE == 'back' || STAGE == 'dead'}
+    commands:
+      - extendedWaitUntil:
+          visible: "(Reading the journal|Читаем журнал): .*"
+          timeout: 60000
+      - takeScreenshot: ${SHOT}-progress
+- runFlow:
+    when:
+      true: ${STAGE == 'cancel'}
+    commands:
+      - tapOn: "Cancel export|Отменить экспорт"
+      - extendedWaitUntil:
+          visible: "Export data|Экспорт данных"
+          timeout: 5000
+      - assertNotVisible: ".*(Export failed|Экспорт не удался).*"
+      - assertNotVisible: "(The file is ready|Файл готов): .*"
+- runFlow:
+    when:
+      true: ${STAGE == 'back'}
+    commands:
+      - back
+      - extendedWaitUntil:
+          visible: "Stop the export\\?|Прервать экспорт\\?"
+          timeout: 5000
+      - takeScreenshot: ${SHOT}-abort
+      - tapOn: "Keep exporting|Продолжить экспорт"
+      - assertVisible: "(Reading the journal|Читаем журнал): .*"
+      - back
+      - tapOn: "^(Stop|Прервать)$"
+      - extendedWaitUntil:
+          visible: "Export data|Экспорт данных"
+          timeout: 5000
+      - assertNotVisible: ".*(Export failed|Экспорт не удался).*"
+- runFlow:
+    when:
+      true: ${STAGE == 'after-dead'}
+    commands:
+      - launchApp:
+          stopApp: false
+      - extendedWaitUntil:
+          visible: "Export data|Экспорт данных"
+          timeout: 30000
+      - assertNotVisible: "(Reading the journal|Читаем журнал): .*"
+      - assertNotVisible: "(Downloading photos|Загружаем фото): .*"
+      - assertNotVisible: "Cancel export|Отменить экспорт"
+      - assertNotVisible: "(The file is ready|Файл готов): .*"
+      - takeScreenshot: ${SHOT}-after-dead
+- runFlow:
+    when:
+      true: ${STAGE == 'offline'}
+    commands:
+      - extendedWaitUntil:
+          visible: ".*(Export needs an internet connection|Для экспорта нужен интернет).*"
+          timeout: 30000
+      - assertNotVisible: "Share|Поделиться"
+      - takeScreenshot: ${SHOT}-offline
+- runFlow:
+    when:
+      true: ${STAGE == 'fail'}
+    commands:
+      - extendedWaitUntil:
+          visible: ".*(Export failed|Экспорт не удался).*"
+          timeout: 60000
+      - assertNotVisible: "Share|Поделиться"
+      - assertNotVisible: "(The file is ready|Файл готов): .*"
+      - takeScreenshot: ${SHOT}-failed
+- runFlow:
+    when:
+      true: ${STAGE == 'retry'}
+    commands:
+      - tapOn: "Try again|Попробовать снова"
+      - extendedWaitUntil:
+          visible: "(The file is ready|Файл готов): .*"
+          timeout: 120000
+      - takeScreenshot: ${SHOT}-retry-ready
+- runFlow:
+    when:
+      true: ${STAGE == 'ru'}
+    commands:
+      - launchApp:
+          stopApp: false
+      - tapOn: "Profile|Профиль"
+      - scrollUntilVisible:
+          element: "Language"
+          direction: UP
+      - tapOn: "Language"
+      - tapOn: "Русский"
+      - extendedWaitUntil:
+          visible: "Язык"
+          timeout: 10000
+- runFlow:
+    when:
+      true: ${STAGE == 'en'}
+    commands:
+      - launchApp:
+          stopApp: false
+      - tapOn: "Profile|Профиль"
+      - scrollUntilVisible:
+          element: "Язык"
+          direction: UP
+      - tapOn: "Язык"
+      - tapOn: "English"
+      - extendedWaitUntil:
+          visible: "Language"
+          timeout: 10000

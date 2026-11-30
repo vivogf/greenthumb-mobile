@@ -1,0 +1,17 @@
+# VAL-KILL-008: on the update screen the button opens the App Store search URL. Start on the update
+# screen (kill-blocked.yaml). The flow waits for Safari's address field to show apps.apple.com; the
+# full address can be read with  axe describe-ui --udid <UDID> | grep -o 'apps\.apple\.com[^"]*'
+appId: com.greenthumbplantcare.debug
+name: iOS kill-switch — update button opens the App Store search
+---
+- extendedWaitUntil:
+    visible:
+      id: "updateRequired_openStore"
+    timeout: 10000
+- tapOn:
+    id: "updateRequired_openStore"
+- extendedWaitUntil:
+    visible: ".*apps\\.apple\\.com.*"
+    timeout: 15000
+- assertNotVisible:
+    id: "updateRequired_openStore"

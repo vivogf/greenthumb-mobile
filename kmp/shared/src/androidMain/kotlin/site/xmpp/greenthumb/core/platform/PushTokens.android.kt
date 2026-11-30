@@ -1,6 +1,7 @@
 package site.xmpp.greenthumb.core.platform
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.ComponentActivity
@@ -78,6 +79,22 @@ public actual open class PushTokens {
     public actual open suspend fun subscriptionStatus(): Boolean =
         subscriptions?.status() ?: false
 
+    public actual open suspend fun resubscribe(language: String): PushOutcome {
+        return try {
+            val context = appContextOrNull() ?: return PushOutcome.Denied
+            ensureDefaultNotificationChannel(context)
+            if (!hasPostNotificationsPermission(context)) return PushOutcome.Denied
+            val subs = subscriptions ?: return PushOutcome.Error("Push subscription channel is not wired")
+            val token = fcmToken()
+            subs.subscribe(token, PLATFORM_ANDROID, language)
+            PushOutcome.Subscribed(token)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Throwable) {
+            PushOutcome.Error(error.message ?: error.toString())
+        }
+    }
+
     /** Отписка (выключение тумблера): DELETE через шов; шва нет — отписывать нечего. */
     public actual open suspend fun unsubscribe() {
         subscriptions?.unsubscribe()
@@ -98,9 +115,9 @@ public actual open class PushTokens {
     }
 
     /** Разрешение POST_NOTIFICATIONS: API 33+ runtime, ниже — выдано неявно. */
-    private fun hasPostNotificationsPermission(activity: ComponentActivity): Boolean =
+    private fun hasPostNotificationsPermission(context: Context): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(activity, Manifest.permission.POST_NOTIFICATIONS) ==
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
 
     /** Запрос разрешения через registry Activity (тот же паттерн, что у пикера фото). */

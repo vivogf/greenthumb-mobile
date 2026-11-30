@@ -1,0 +1,76 @@
+# iOS shell check (m1-xcode-shell, VAL-PLAT-004): Profile shows "GreenThumb v<version>".
+#
+# Creates a throwaway account in the app, opens Profile, checks the version line, then deletes
+# the account in the app. English UI (the mission simulators run in English).
+# Start from a fresh install with no stored key: the Keychain survives uninstall, so a device
+# that still holds a key signs in automatically and this flow fails at step 1.
+# Key safety: no screenshot while the recovery key is on screen.
+#
+#   maestro --udid <UDID> test kmp/maestro/ios/shell-profile-version.yaml
+appId: com.greenthumbplantcare.debug
+name: iOS shell — Profile version (VAL-PLAT-004)
+---
+# 1. Intro → create account. On the create screen "Create Account" is the title (index 0)
+#    and the button (index 1).
+- launchApp
+- extendedWaitUntil:
+    visible: "Your plants, organized"
+    timeout: 30000
+- tapOn: "Skip"
+- tapOn: "Create New Account"
+- extendedWaitUntil:
+    visible: "Anonymous account for your privacy"
+    timeout: 10000
+- tapOn:
+    text: "Create Account"
+    index: 1
+- extendedWaitUntil:
+    visible: "Account Created!"
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      text: "I've Saved My Key — Continue"
+    direction: DOWN
+- tapOn: "I've Saved My Key — Continue"
+
+# 2. Notifications prompt (if shown) → dashboard → Profile.
+- extendedWaitUntil:
+    visible: "Maybe later|My Plants"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "Maybe later"
+    commands:
+      - tapOn: "Maybe later"
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- tapOn: "Profile"
+- extendedWaitUntil:
+    visible: "My Profile"
+    timeout: 20000
+
+# 3. Version line at the bottom of Profile.
+- scrollUntilVisible:
+    element:
+      text: "GreenThumb v.*"
+    direction: DOWN
+    speed: 80
+    timeout: 60000
+    waitToSettleTimeoutMs: 500
+- assertVisible: "GreenThumb v0\\.8\\.2"
+- takeScreenshot: profile-version
+
+# 4. Delete the throwaway account in the app.
+- scrollUntilVisible:
+    element:
+      text: "Delete Account"
+    direction: DOWN
+- tapOn: "Delete Account"
+- extendedWaitUntil:
+    visible: "Delete my account"
+    timeout: 20000
+- tapOn: "Delete my account"
+- extendedWaitUntil:
+    visible: "I Have a Key"
+    timeout: 30000

@@ -1,0 +1,137 @@
+# VAL-PLANT-011..014: the Care Settings sheet of ${PLANT} (every 5 days, watered today,
+# Seasonal watering "Off", no extra care). One run covers, in order:
+#   011  the sheet "Plant care" opens with watering 5, the fertilizing/repotting/pruning switches,
+#        Save and care_close
+#   013  "decrease" stops at 1 and is disabled there; closing with care_close saves nothing
+#   012  watering 5 → 8, Save: the sheet closes and the detail says "Water in 8 days"
+#   014  fertilizing on with its default interval, Save: the detail shows a fertilizing care card
+# Check GET /api/plants afterwards: water_frequency_days 8, fertilize_frequency_days not null.
+appId: com.greenthumbplantcare.debug
+name: iOS plants — Care Settings sheet
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- tapOn: "Open plant card ${PLANT}.*"
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_waterDue"
+    timeout: 20000
+- assertVisible:
+    id: "plantDetail_waterDue"
+    text: "Water in 5 days"
+
+# 011
+- tapOn: "Care Settings"
+- extendedWaitUntil:
+    visible:
+      id: "care_title"
+      text: "Plant care"
+    timeout: 10000
+- assertVisible:
+    id: "care_water_value"
+    text: "5"
+- assertVisible:
+    id: "care_close"
+- assertVisible:
+    id: "care_save"
+    text: "Save"
+- assertVisible:
+    id: "care_fertilize_switch"
+- takeScreenshot: care-sheet
+- scrollUntilVisible:
+    element:
+      id: "care_prune_switch"
+    direction: DOWN
+- assertVisible:
+    id: "care_repot_switch"
+- assertVisible:
+    id: "care_prune_switch"
+- takeScreenshot: care-sheet-bottom
+
+# 013
+- scrollUntilVisible:
+    element:
+      id: "care_water_dec"
+    direction: UP
+- repeat:
+    times: 4
+    commands:
+      - tapOn:
+          id: "care_water_dec"
+- assertVisible:
+    id: "care_water_value"
+    text: "1"
+- assertVisible:
+    id: "care_water_dec"
+    enabled: false
+- tapOn:
+    id: "care_water_dec"
+- assertVisible:
+    id: "care_water_value"
+    text: "1"
+- takeScreenshot: care-min
+- tapOn:
+    id: "care_close"
+- extendedWaitUntil:
+    notVisible:
+      id: "care_title"
+    timeout: 10000
+- assertVisible:
+    id: "plantDetail_waterDue"
+    text: "Water in 5 days"
+
+# 012
+- tapOn: "Care Settings"
+- extendedWaitUntil:
+    visible:
+      id: "care_water_value"
+      text: "5"
+    timeout: 10000
+- repeat:
+    times: 3
+    commands:
+      - tapOn:
+          id: "care_water_inc"
+- assertVisible:
+    id: "care_water_value"
+    text: "8"
+- tapOn:
+    id: "care_save"
+- extendedWaitUntil:
+    notVisible:
+      id: "care_title"
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_waterDue"
+      text: "Water in 8 days"
+    timeout: 10000
+- takeScreenshot: after-care-save
+
+# 014
+- tapOn: "Care Settings"
+- extendedWaitUntil:
+    visible:
+      id: "care_water_value"
+      text: "8"
+    timeout: 10000
+- tapOn:
+    id: "care_fertilize_switch"
+- extendedWaitUntil:
+    visible:
+      id: "care_fertilize_value"
+    timeout: 5000
+- tapOn:
+    id: "care_save"
+- extendedWaitUntil:
+    notVisible:
+      id: "care_title"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "Advanced Care Schedule"
+    timeout: 10000
+- assertVisible: "Fertilizing"
+- takeScreenshot: fertilize-card

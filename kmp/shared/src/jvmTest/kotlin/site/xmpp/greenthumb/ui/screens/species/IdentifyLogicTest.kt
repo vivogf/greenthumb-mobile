@@ -1,5 +1,6 @@
 package site.xmpp.greenthumb.ui.screens.species
 
+import site.xmpp.greenthumb.core.storage.AppLanguage
 import site.xmpp.greenthumb.catalog.CatalogRepository
 import site.xmpp.greenthumb.catalog.SpeciesAliases
 import site.xmpp.greenthumb.catalog.SpeciesEntry
@@ -97,10 +98,17 @@ class IdentifyLogicTest {
 
     @Test
     fun wire_language_follows_ui_locale() {
-        assertEquals("ru", IdentifyLogic.wireLanguage("ru"))
+        // VAL-I18N-010: код поставляемого языка уходит как есть, регион/скрипт нормализуются, чужой — en.
+        AppLanguage.shipped.forEach { assertEquals(it.wire, IdentifyLogic.wireLanguage(it.wire)) }
+        assertEquals("en", IdentifyLogic.wireLanguage("ar"))
         assertEquals("ru", IdentifyLogic.wireLanguage("ru-RU"))
-        assertEquals("en", IdentifyLogic.wireLanguage("en"))
-        assertEquals("en", IdentifyLogic.wireLanguage("de"))
+        assertEquals("en", IdentifyLogic.wireLanguage("en-US"))
+        assertEquals("de", IdentifyLogic.wireLanguage("de"))
+        assertEquals("pt-BR", IdentifyLogic.wireLanguage("pt_BR"))
+        assertEquals("zh-Hans", IdentifyLogic.wireLanguage("zh-CN"))
+        assertEquals("id", IdentifyLogic.wireLanguage("in"))
+        assertEquals("en", IdentifyLogic.wireLanguage("sv"))
+        assertEquals("en", IdentifyLogic.wireLanguage(""))
     }
 
     private val catalogCandidate = IdentifyCandidate("Monstera deliciosa", "Swiss cheese plant", ScoreLevel.High, monstera)

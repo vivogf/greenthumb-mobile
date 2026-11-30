@@ -1,0 +1,34 @@
+# VAL-OFFLINE-001/002/003: offline start shows the saved list; pull-to-refresh fails and keeps it.
+# Before the flow: the account (plants "Fern Alpha", "Cactus Beta" and one more) was opened online, then
+# `xcrun simctl launch --terminate-running-process <UDID> com.greenthumbplantcare.debug -GTBaseURL http://127.0.0.1:9`
+# (OFFLINE-LAUNCH). No launchApp here: it would drop the launch argument.
+# SINCE_SYNC: "60s" (≥ 60 s after the last online sync: "Updated at HH:mm" shows) or "5min" (≥ 5 min: the
+# offline icon shows next to it); the caller compares HH:mm with the sync time.
+appId: com.greenthumbplantcare.debug
+name: iOS offline — saved dashboard and failed refresh
+---
+- extendedWaitUntil:
+    visible: ".*Fern Alpha.*"
+    timeout: 15000
+- assertVisible: ".*Cactus Beta.*"
+- assertNotVisible: "I Have a Key"
+- assertNotVisible: "Welcome Back"
+- takeScreenshot: offline-dashboard
+- swipe:
+    start: 50%, 40%
+    end: 50%, 80%
+    duration: 600
+- extendedWaitUntil:
+    visible: ".*Couldn’t refresh — showing saved data.*"
+    timeout: 20000
+- assertVisible: ".*Fern Alpha.*"
+- assertVisible: ".*Cactus Beta.*"
+- takeScreenshot: offline-refresh-failed
+- runFlow:
+    when:
+      true: ${SINCE_SYNC == '60s' || SINCE_SYNC == '5min'}
+    commands:
+      - extendedWaitUntil:
+          visible: ".*Updated at \\d\\d:\\d\\d.*"
+          timeout: 10000
+      - takeScreenshot: sync-banner-${SINCE_SYNC}

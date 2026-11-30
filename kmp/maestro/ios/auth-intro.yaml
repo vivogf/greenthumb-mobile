@@ -1,0 +1,29 @@
+# VAL-AUTH-001, VAL-AUTH-002: welcome carousel and "Get started".
+# Start from a fresh install with no key in the Keychain (see README.md).
+appId: com.greenthumbplantcare.debug
+name: iOS auth — welcome carousel
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Your plants, organized"
+    timeout: 30000
+- assertVisible: "Next"
+- takeScreenshot: intro-1
+- tapOn: "Next"
+- extendedWaitUntil:
+    visible: "Never let them down again"
+    timeout: 10000
+- takeScreenshot: intro-2
+- tapOn: "Next"
+- extendedWaitUntil:
+    visible: "On-time reminders"
+    timeout: 10000
+- assertVisible: "Get started"
+- takeScreenshot: intro-3
+- tapOn: "Get started"
+- extendedWaitUntil:
+    visible: "I Have a Key"
+    timeout: 10000
+- assertVisible: "GreenThumb"
+- assertVisible: "Create New Account"
+- takeScreenshot: login-choose

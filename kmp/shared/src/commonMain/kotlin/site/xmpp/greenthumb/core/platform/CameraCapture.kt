@@ -13,15 +13,33 @@ sealed interface CameraStatus {
 
     /**
      * The preview runs and the shutter works; [hasFlash] is false on devices without a flash unit. [maxZoom] is the
-     * largest zoom ratio the bound camera reports (1 when it cannot zoom).
+     * largest zoom ratio the bound camera reports (1 when it cannot zoom). [frameAspect] is the width to height of
+     * the upright frame the camera delivers; null when the platform does not know it, and the screen then takes
+     * the shape of its window.
      */
-    data class Ready(val hasFlash: Boolean, val maxZoom: Float = 1f) : CameraStatus
+    data class Ready(val hasFlash: Boolean, val maxZoom: Float = 1f, val frameAspect: Float? = null) : CameraStatus
 
     /** The camera permission was refused; [permanent] when the system no longer shows its dialog. */
     data class Denied(val permanent: Boolean) : CameraStatus
 
     /** No camera, or the camera could not start: the screen falls back to the gallery and the system camera. */
     data object Unavailable : CameraStatus
+}
+
+/**
+ * Width to height of the camera frame as it stands on the screen. The buffer of [bufferWidth] × [bufferHeight]
+ * lies along the long side of the sensor. [sensorDegrees] is the clockwise angle of the sensor against the
+ * natural orientation of the device (0, 90, 180 or 270; Android: `CameraInfo.sensorRotationDegrees`), and
+ * [displayRotation] counts the quarter turns of the display from that orientation (Android: `Display.rotation`,
+ * 0..3). The sensor of a tablet is not always mounted along the long side of its screen, so the window alone
+ * does not tell the shape. A buffer of unknown size counts as the sensor's usual 4:3.
+ */
+internal fun uprightFrameAspect(bufferWidth: Int, bufferHeight: Int, sensorDegrees: Int, displayRotation: Int): Float {
+    val known = bufferWidth > 0 && bufferHeight > 0
+    val long = if (known) bufferWidth.toFloat() else 4f
+    val short = if (known) bufferHeight.toFloat() else 3f
+    val turned = (sensorDegrees - displayRotation * 90).mod(180) != 0
+    return if (turned) short / long else long / short
 }
 
 /**

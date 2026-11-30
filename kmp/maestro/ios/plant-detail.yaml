@@ -1,0 +1,33 @@
+# VAL-PLANT-007: plant detail shows the saved values. Start signed in with "Ficus M1"
+# (every 5 days, watered yesterday, place "Kitchen", note "m1 note") and Seasonal watering "Off".
+# LINE is the expected watering line, e.g. "Water in 4 days". Ends on the plant detail.
+appId: com.greenthumbplantcare.debug
+name: iOS plants — plant detail
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- tapOn: "Open plant card Ficus M1.*"
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_name"
+    timeout: 20000
+- assertVisible:
+    id: "plantDetail_name"
+    text: ".*Ficus M1.*"
+# On iOS the place text is a sibling node of plantDetail_location, not part of its label.
+- assertVisible:
+    id: "plantDetail_location"
+- assertVisible: "Kitchen"
+- assertVisible:
+    id: "plantDetail_waterDue"
+    text: "${LINE}"
+- takeScreenshot: plant-detail
+- scrollUntilVisible:
+    element:
+      id: "plantDetail_notesEdit"
+    direction: DOWN
+- assertVisible: ".*m1 note.*"
+- takeScreenshot: plant-detail-notes

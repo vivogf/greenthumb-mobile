@@ -7,17 +7,30 @@ import android.os.Handler
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModelProvider
 import kotlin.math.floor
 import site.xmpp.greenthumb.App
 import site.xmpp.greenthumb.core.platform.AppActivityHolder
+import site.xmpp.greenthumb.data.export.AndroidDataFiles
+import site.xmpp.greenthumb.data.export.AndroidImportFiles
+import site.xmpp.greenthumb.data.export.DataTransfer
 import site.xmpp.greenthumb.core.platform.AppLocale
 import site.xmpp.greenthumb.core.platform.Connectivity
+import site.xmpp.greenthumb.core.platform.LocalHostRecreating
+import site.xmpp.greenthumb.core.platform.LocalRecreationKeep
+import site.xmpp.greenthumb.core.platform.RecreationKeep
 import site.xmpp.greenthumb.core.platform.WindowColors
 import site.xmpp.greenthumb.ui.screens.diagnosis.ApiPlantDiagnoser
 import site.xmpp.greenthumb.ui.screens.species.ApiSpeciesIdentifier
+
+/** Отложенный plant_id для нового `onCreate`: свежий запуск читает intent, пересоздание — только сохранённое. */
+internal fun pendingPlantIdOnCreate(isRecreate: Boolean, savedId: String?, idFromIntent: () -> String?): String? =
+    if (isRecreate) savedId else idFromIntent()
 
 class MainActivity : ComponentActivity() {
 
@@ -33,11 +46,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // До первого кадра: телефон остаётся в портрете манифеста, планшет получает свободный поворот.
+        applyOrientationPolicy()
         // Activity для activity-result'ов пикера фото (Stage 8 п.1): registry
         // живёт на Activity, Application-контекста недостаточно. Пишется до
         // setContent — pickImage вызывается уже из первого кадра экранов.
         AppActivityHolder.activity = this
-        // The last in-app Light/Dark choice, before the first frame (the manifest theme is dark).
+        // Последний выбор Light/Dark в приложении, до первого кадра (тема манифеста тёмная).
         WindowColors.applySaved(this)
         // Граф сессии и opener per-user баз — на процесс (Application, фикс M6
         // VAL-SHELL-003): пересоздание Activity конфигурацией (поворот, масштаб
@@ -50,34 +65,57 @@ class MainActivity : ComponentActivity() {
         connectivity = Connectivity(applicationContext)
         // Выбранная локаль приложения — в доставленную конфигурацию ДО dispatch
         // в Compose (M6b VAL-I18N-007): onConfigurationChanged переприменяет её
-        // на каждой доставке, Compose-проход конфигурацию не мутирует. Первый
-        // вызов до чтения DataStore — no-op (выбор ещё null; при settle
-        // provides() зафиксирует выбор — AppLocale.remember).
+        // на каждой доставке, Compose-проход конфигурацию не мутирует. До чтения
+        // DataStore выбор ещё null, и вызов вписывает системные локали; при
+        // settle provides() зафиксирует выбор — AppLocale.remember.
         AppLocale.applyToConfiguration(resources.configuration)
         // Deep-link пуша (Stage 9 п.7): plant_id читается при ХОЛОДНОМ старте
         // (тап по FCM-пуши убитого приложения — система кладёт data в extras
         // launch-intent'а). Пересоздание конфигурацией (savedInstanceState !=
-        // null) тот же intent НЕ перечитывает: id уже потреблён (или ещё ждёт
-        // входа в состоянии) — повторная навигация не повторяется.
-        if (savedInstanceState == null) {
-            launchPlantId = extractPlantId(intent)
-        }
+        // null) тот же intent НЕ перечитывает — повторная навигация не
+        // повторяется; ещё не потреблённый id берётся из сохранённого состояния.
+        // Без этого он терялся: планшет до Android 15 в альбомной ориентации
+        // пересоздаёт Activity сразу после запуска (портрет манифеста →
+        // FULL_USER), раньше чем вход успевает потребить id.
+        launchPlantId = pendingPlantIdOnCreate(
+            isRecreate = savedInstanceState != null,
+            savedId = savedInstanceState?.getString(STATE_PENDING_PLANT_ID),
+        ) { extractPlantId(intent) }
+        val recreationKeep = ViewModelProvider(this)[RecreationKeep::class.java]
         setContent {
-            App(
-                app.sessionGraph.manager,
-                connectivity,
-                app.plantGate,
-                app.sessionGraph.settings,
-                app.sessionGraph.push,
-                launchPlantId = launchPlantId,
-                onLaunchPlantIdConsumed = { launchPlantId = null },
-                // Kill-switch (Stage 12 п.1): вердикт на процесс — пересоздание
-                // Activity конфигурацией не перечитывает Remote Config.
-                killSwitch = app.sessionGraph.killSwitch,
-                apiClient = app.sessionGraph.client,
-                speciesIdentifier = ApiSpeciesIdentifier(app.sessionGraph.api),
-                plantDiagnoser = ApiPlantDiagnoser(app.sessionGraph.api),
-            )
+            // Поворот убирает контент с этим флагом: запуск экспорта, импорта или камеры
+            // оставляется для следующей Activity. Оставленное ждёт в ViewModel-store
+            // Activity; App() завершает его, если ни один экран его не забрал.
+            CompositionLocalProvider(
+                LocalHostRecreating provides { isChangingConfigurations },
+                LocalRecreationKeep provides recreationKeep,
+            ) {
+                App(
+                    app.sessionGraph.manager,
+                    connectivity,
+                    app.plantGate,
+                    app.sessionGraph.settings,
+                    app.sessionGraph.push,
+                    launchPlantId = launchPlantId,
+                    onLaunchPlantIdConsumed = { launchPlantId = null },
+                    // Kill-switch (Stage 12 п.1): вердикт на процесс — пересоздание
+                    // Activity конфигурацией не перечитывает Remote Config.
+                    killSwitch = app.sessionGraph.killSwitch,
+                    apiClient = app.sessionGraph.client,
+                    speciesIdentifier = ApiSpeciesIdentifier(app.sessionGraph.api),
+                    plantDiagnoser = ApiPlantDiagnoser(app.sessionGraph.api),
+                    // Один экземпляр на композицию: выбранный документ живёт в нём до открытия экрана импорта.
+                    // Запуск экспорта и импорта держит запись стека навигации, поворот его не пересоздаёт.
+                    dataTransfer = remember {
+                        DataTransfer(
+                            files = AndroidDataFiles(applicationContext),
+                            api = app.sessionGraph.api,
+                            appVersion = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty(),
+                            importFiles = AndroidImportFiles(applicationContext),
+                        )
+                    },
+                )
+            }
         }
     }
 
@@ -88,6 +126,11 @@ class MainActivity : ComponentActivity() {
         // (обычный запуск иконкой) pending id не сбрасывает — отложенный
         // переход остаётся в силе.
         extractPlantId(intent)?.let { launchPlantId = it }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(STATE_PENDING_PLANT_ID, launchPlantId)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -112,7 +155,8 @@ class MainActivity : ComponentActivity() {
         if (::connectivity.isInitialized) {
             connectivity.close()
         }
-        AppActivityHolder.activity = null
+        // Пересозданная Activity могла уже зарегистрироваться; очищается только текущая.
+        if (AppActivityHolder.activity === this) AppActivityHolder.activity = null
         super.onDestroy()
     }
 
@@ -145,5 +189,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** Ключ полезной нагрузки пуша (backend `data.plant_id`, RN-паритет) и строки виджета. */
         const val EXTRA_PLANT_ID = "plant_id"
+
+        private const val STATE_PENDING_PLANT_ID = "gt.pendingPlantId"
     }
 }

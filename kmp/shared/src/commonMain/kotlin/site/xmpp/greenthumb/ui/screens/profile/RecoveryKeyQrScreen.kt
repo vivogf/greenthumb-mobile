@@ -31,14 +31,20 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import org.jetbrains.compose.resources.stringResource
 import site.xmpp.greenthumb.core.platform.SecureWindow
+import site.xmpp.greenthumb.core.platform.platformBlocksScreenshots
+import site.xmpp.greenthumb.core.platform.rememberScreenCaptured
 import site.xmpp.greenthumb.core.storage.CurrentRecoveryKey
 import site.xmpp.greenthumb.core.storage.SessionManager
+import site.xmpp.greenthumb.ui.components.GtChevronDirection
 import site.xmpp.greenthumb.ui.components.GtChevronMark
 import site.xmpp.greenthumb.ui.components.GtQrCode
+import site.xmpp.greenthumb.ui.components.gtReadableWidth
 import site.xmpp.greenthumb.ui.res.Res
 import site.xmpp.greenthumb.ui.res.a11y_back
+import site.xmpp.greenthumb.ui.res.keyQr_hiddenWhileCaptured
 import site.xmpp.greenthumb.ui.res.keyQr_hint
 import site.xmpp.greenthumb.ui.res.keyQr_imageDescription
+import site.xmpp.greenthumb.ui.res.keyQr_screenshotAdvice
 import site.xmpp.greenthumb.ui.res.keyQr_screenshotsBlocked
 import site.xmpp.greenthumb.ui.res.keyQr_title
 import site.xmpp.greenthumb.ui.res.profile_keyChangeNotStored
@@ -51,7 +57,9 @@ import site.xmpp.greenthumb.ui.theme.Spacing
 /**
  * Recovery key as a QR code (architecture §5.3), opened from Profile. The QR
  * holds only the key. The window is secure while this screen is shown, so
- * screenshots and the recents thumbnail come out black.
+ * screenshots and the recents thumbnail come out black. iOS cannot block
+ * screenshots: there each code is replaced by a notice while the screen is
+ * recorded or shared, and the note advises against screenshots.
  */
 @Composable
 public fun RecoveryKeyQrScreen(
@@ -59,6 +67,7 @@ public fun RecoveryKeyQrScreen(
     onBack: () -> Unit,
 ) {
     SecureWindow()
+    val qrHidden = rememberScreenCaptured()
     val scheme = MaterialTheme.colorScheme
     val storedKey = rememberStoredRecoveryKey(session)
     // Same rule as Profile: during an unfinished change the QR holds the new key, with the note.
@@ -73,6 +82,7 @@ public fun RecoveryKeyQrScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
+            .gtReadableWidth()
             .padding(Spacing.xl)
             .testTag("keyQr_screen"),
     ) {
@@ -87,7 +97,11 @@ public fun RecoveryKeyQrScreen(
                 .semantics { contentDescription = backLabel },
             contentAlignment = Alignment.Center,
         ) {
-            GtChevronMark(tint = scheme.onSurface, modifier = Modifier.size(Spacing.lg))
+            GtChevronMark(
+                tint = scheme.onSurface,
+                modifier = Modifier.size(Spacing.lg),
+                direction = GtChevronDirection.Left,
+            )
         }
         Spacer(modifier = Modifier.height(Spacing.xl))
         Text(
@@ -119,6 +133,7 @@ public fun RecoveryKeyQrScreen(
         }
         Spacer(modifier = Modifier.height(Spacing.xl))
         when (storedKey) {
+            is StoredRecoveryKey.Present if qrHidden -> KeyQrCaptureNotice()
             is StoredRecoveryKey.Present -> GtQrCode(
                 text = storedKey.key,
                 contentDescription = stringResource(Res.string.keyQr_imageDescription),
@@ -145,6 +160,7 @@ public fun RecoveryKeyQrScreen(
                 color = scheme.onSurface,
             )
             Spacer(modifier = Modifier.height(Spacing.sm))
+            if (qrHidden) KeyQrCaptureNotice() else
             GtQrCode(
                 text = newKey,
                 contentDescription = stringResource(Res.string.keyQr_imageDescription),
@@ -157,11 +173,26 @@ public fun RecoveryKeyQrScreen(
         }
         Spacer(modifier = Modifier.height(Spacing.lg))
         Text(
-            text = stringResource(Res.string.keyQr_screenshotsBlocked),
+            text = stringResource(
+                if (platformBlocksScreenshots) Res.string.keyQr_screenshotsBlocked else Res.string.keyQr_screenshotAdvice,
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = scheme.onSurfaceVariant,
         )
     }
+}
+
+/** Takes the place of a QR code while the screen is recorded or shared (iOS only). */
+@Composable
+private fun KeyQrCaptureNotice() {
+    Text(
+        text = stringResource(Res.string.keyQr_hiddenWhileCaptured),
+        style = GtParagraph.of(MaterialTheme.typography.bodyMedium),
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("keyQr_captureNotice"),
+    )
 }
 
 /** The current account's recovery key, as [SessionManager.recoveryKey] holds it. */

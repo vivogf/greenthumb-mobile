@@ -51,8 +51,8 @@ class PlantJournalTest {
             box.repo.journal.refresh("p1")
             assertEquals(
                 listOf(
-                    "https://greenthumb.xmpp.site/api/plants/p1/events?limit=100",
-                    "https://greenthumb.xmpp.site/api/plants/p1/events?limit=100&before=c1",
+                    "https://greenthumb.xmpp.site/api/plants/p1/events?limit=100&include=postpone",
+                    "https://greenthumb.xmpp.site/api/plants/p1/events?limit=100&before=c1&include=postpone",
                 ),
                 urls,
             )

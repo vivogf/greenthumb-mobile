@@ -1,0 +1,39 @@
+# VAL-SHELL-007 rows 1-2 and VAL-SHELL-005 (m1-ios-ui-adaptation), signed-out part: the Welcome
+# slide and the Login choose screen show their controls, and the Login create and sign-in modes go
+# back to the choose screen with their visible Back control. Nothing is created.
+#
+# Start signed out with no stored key, English UI. clearState shows the Welcome slides again.
+# Key safety: no key is typed or shown.
+appId: com.greenthumbplantcare.debug
+name: iOS shell — signed-out Back controls (VAL-SHELL-007)
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Your plants, organized"
+    timeout: 30000
+- assertVisible: "Skip"
+- assertVisible: "Next"
+- takeScreenshot: safe-area-welcome
+- tapOn: "Skip"
+- extendedWaitUntil:
+    visible: "I Have a Key"
+    timeout: 10000
+- takeScreenshot: safe-area-login-choose
+- tapOn: "Create New Account"
+- extendedWaitUntil:
+    visible: "Anonymous account for your privacy"
+    timeout: 10000
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "I Have a Key"
+    timeout: 10000
+- tapOn: "I Have a Key"
+- extendedWaitUntil:
+    visible: "Welcome Back"
+    timeout: 10000
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Create New Account"
+    timeout: 10000
+- assertVisible: "I Have a Key"

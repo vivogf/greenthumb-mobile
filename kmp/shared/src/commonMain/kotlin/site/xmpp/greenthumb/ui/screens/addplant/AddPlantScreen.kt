@@ -131,6 +131,7 @@ import site.xmpp.greenthumb.ui.res.plantDetails_careIncrease
 import site.xmpp.greenthumb.ui.screens.plantdetail.CareType
 import site.xmpp.greenthumb.ui.screens.plantdetail.careUnitText
 import site.xmpp.greenthumb.ui.components.GtStepper
+import site.xmpp.greenthumb.ui.components.gtReadableWidth
 import site.xmpp.greenthumb.ui.theme.Sizes
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.style.TextAlign
@@ -299,6 +300,7 @@ public fun AddPlantScreen(
                     .fillMaxWidth()
                     .testTag("addPlant_form")
                     .verticalScroll(rememberScrollState())
+                    .gtReadableWidth()
                     .padding(start = Spacing.xl, end = Spacing.xl, top = Spacing.xl, bottom = Spacing.lg),
                 verticalArrangement = Arrangement.spacedBy(Spacing.lg),
             ) {
@@ -457,7 +459,7 @@ public fun AddPlantScreen(
 
                     SpeciesField(
                         fields = fields,
-                        chosenName = catalog?.byId(fields.speciesId)?.names?.forLanguage(locale),
+                        chosenName = catalog?.byId(fields.speciesId)?.nameFor(locale),
                         onPick = {
                             focusManager.clearFocus()
                             speciesPickerOpen = true
@@ -490,6 +492,7 @@ public fun AddPlantScreen(
                                 lastWateredPickerRequested = false
                                 scope.launch { lastWateredInView.bringIntoView() }
                             },
+                            fieldTestTag = "addPlant_lastWateredField",
                         )
                     }
 
@@ -570,6 +573,7 @@ public fun AddPlantScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(scheme.background)
+                    .gtReadableWidth()
                     .padding(horizontal = Spacing.xl, vertical = Spacing.sm),
             ) {
                 PrimaryButton(
@@ -699,7 +703,8 @@ private fun SpeciesField(fields: AddPlantFields, chosenName: String?, onPick: ()
         if (chosenName != null) {
             Text(
                 text = stringResource(Res.string.species_prefilledHint),
-                style = GtParagraph.of(MaterialTheme.typography.bodySmall),
+                // A two-line hint, not a paragraph: justified, its short lines got wide gaps (tr).
+                style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
             )
         }

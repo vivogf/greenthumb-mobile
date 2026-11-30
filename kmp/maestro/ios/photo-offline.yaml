@@ -1,0 +1,26 @@
+# VAL-PHOTO-014: the plant cover shows offline from the image cache. Before the flow: the plant NAME
+# and its cover were shown online (Dashboard and detail), then OFFLINE-LAUNCH:
+# `xcrun simctl launch --terminate-running-process <UDID> com.greenthumbplantcare.debug -GTBaseURL http://127.0.0.1:9`.
+# No launchApp here: it would drop the launch argument. The screenshots are the proof (cover, not the
+# leaf placeholder); compare them with detail-cover-changed.png.
+appId: com.greenthumbplantcare.debug
+name: iOS photos — covers offline from the cache (${NAME})
+---
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 15000
+- assertNotVisible: "I Have a Key"
+- scrollUntilVisible:
+    element:
+      text: ".*${NAME}.*"
+    direction: DOWN
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: offline-dashboard
+- tapOn: ".*${NAME}.*"
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_headerPhoto"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: offline-detail

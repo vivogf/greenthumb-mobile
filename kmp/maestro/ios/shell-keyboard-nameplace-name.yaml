@@ -1,0 +1,30 @@
+# VAL-SHELL-006 (m1-ios-ui-adaptation): the name field of the name/place sheet and the Save button
+# stay above the software keyboard, and typing shows the text in order (it once came out as "bca").
+# Start signed in with a plant named "Fern Alpha". Nothing is saved: the flow ends with the keyboard
+# up; read the frames with `axe describe-ui`, then tap namePlace_cancel.
+appId: com.greenthumbplantcare.debug
+name: iOS shell — name field and Save above the keyboard (VAL-SHELL-006)
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- tapOn: "Fern Alpha"
+- tapOn:
+    id: "plantDetail_name"
+- extendedWaitUntil:
+    visible:
+      id: "namePlace_title"
+    timeout: 10000
+- tapOn:
+    id: "namePlace_name"
+- waitForAnimationToEnd
+- eraseText: 20
+- inputText: "abc"
+- waitForAnimationToEnd
+- assertVisible:
+    id: "namePlace_name"
+    text: "abc"
+- assertVisible:
+    id: "namePlace_save"
+- takeScreenshot: nameplace-name-keyboard

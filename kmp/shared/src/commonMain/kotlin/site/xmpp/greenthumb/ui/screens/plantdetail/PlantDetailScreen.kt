@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,16 +32,20 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -78,8 +81,14 @@ import site.xmpp.greenthumb.core.platform.LocalAppLocale
 import site.xmpp.greenthumb.core.platform.PickSource
 import site.xmpp.greenthumb.core.platform.ScreenReader
 import site.xmpp.greenthumb.core.platform.photoDataUri
+import site.xmpp.greenthumb.core.platform.platformHasCamera
 import site.xmpp.greenthumb.data.PlantRepositoryOpener
 import site.xmpp.greenthumb.data.SaveOutcome
+import site.xmpp.greenthumb.data.SuggestionMark
+import site.xmpp.greenthumb.data.WateringSuggestion
+import site.xmpp.greenthumb.data.suggestWatering
+import site.xmpp.greenthumb.core.storage.AppPreferencesStore
+import site.xmpp.greenthumb.data.WateringStatus
 import site.xmpp.greenthumb.data.waterDue
 import site.xmpp.greenthumb.ui.components.DestructiveButton
 import site.xmpp.greenthumb.ui.components.GtAlertDialog
@@ -110,10 +119,14 @@ import site.xmpp.greenthumb.ui.components.GtWaterButton
 import site.xmpp.greenthumb.ui.components.GtWaterDueLine
 import site.xmpp.greenthumb.ui.components.PhotoPickerHost
 import site.xmpp.greenthumb.ui.components.borderHairline
+import site.xmpp.greenthumb.ui.components.keepAboveKeyboard
 import site.xmpp.greenthumb.ui.components.formatPickerDate
 import site.xmpp.greenthumb.ui.components.gtButtonWidth
 import site.xmpp.greenthumb.ui.components.pickerToday
+import site.xmpp.greenthumb.ui.components.gtPhotoHeader
+import site.xmpp.greenthumb.ui.components.gtReadableWidth
 import site.xmpp.greenthumb.ui.components.rememberPhotoPicker
+import site.xmpp.greenthumb.ui.nav.LocalGtPhotoHeaderMaxHeight
 import site.xmpp.greenthumb.ui.res.Res
 import site.xmpp.greenthumb.ui.res.a11y_back
 import site.xmpp.greenthumb.ui.res.a11y_changePhoto
@@ -175,7 +188,7 @@ import site.xmpp.greenthumb.ui.res.plantDetails_yesterday
 import site.xmpp.greenthumb.ui.res.species_change
 import site.xmpp.greenthumb.ui.res.species_choose
 import site.xmpp.greenthumb.ui.res.species_clear
-import site.xmpp.greenthumb.ui.res.species_light
+import site.xmpp.greenthumb.ui.res.species_lightLine
 import site.xmpp.greenthumb.ui.res.species_notSet
 import site.xmpp.greenthumb.ui.res.species_tip
 import site.xmpp.greenthumb.ui.res.species_title
@@ -280,6 +293,13 @@ public fun PlantDetailScreen(
      * A parameter, not a direct [ScreenReader] read, so the harness can test both paths.
      */
     screenReaderOn: () -> Boolean = ScreenReader::isOn,
+    /**
+     * Где запоминаются «Изменить» / «Не сейчас» подсказки полива для пары user + plant (переживает
+     * рестарт и выход из аккаунта). null — решение живёт, пока жив экран.
+     */
+    settings: AppPreferencesStore? = null,
+    /** Changes when another pane saved care on the server: the journal and the timeline reload. */
+    careSavedElsewhere: Int = 0,
 ) {
     val repo = remember(userId) { opener.open(userId) }
     // Наблюдение из кэша списка — pattern DashboardScreen: Flow один раз на
@@ -371,7 +391,7 @@ public fun PlantDetailScreen(
 
     // Локальное состояние RN (имя, заметки, модалки, алерт).
     // Open «Название и место» sheet; null when closed. Nothing is saved until its ✓.
-    var namePlaceForm by remember { mutableStateOf<NamePlaceForm?>(null) }
+    var namePlaceForm by rememberSaveable(stateSaver = NamePlaceForm.Saver) { mutableStateOf<NamePlaceForm?>(null) }
     var editingNotes by remember { mutableStateOf(false) }
     var editedNotes by remember { mutableStateOf("") }
     // Every dialog below clears focus on open and close; a focused note field would otherwise get
@@ -417,6 +437,13 @@ public fun PlantDetailScreen(
             val composerViewport = with(density) { detailScroll.viewportSize.toDp() }
             var scrollTarget by remember { mutableStateOf(0f) }
             var scrollTicket by remember { mutableIntStateOf(0) }
+
+            // Живая вставка строк журнала не сдвигает строку, которую пользователь читает (VAL-WIDGET-011).
+            val readingAnchor = remember(detailScroll) { JournalReadingAnchor(detailScroll) }
+            SideEffect { readingAnchor.enabled = !composerFocused }
+            LaunchedEffect(readingAnchor) {
+                snapshotFlow { detailScroll.value }.collect { readingAnchor.pick() }
+            }
 
             // The tail grows in the same frame as the focus, so the scroll waits one frame for the layout that makes
             // the field's top reachable: the scroll range is clamped, and a shorter page would leave the field below
@@ -540,13 +567,89 @@ public fun PlantDetailScreen(
                     }
                 }
             }
+            // Отсрочка с детали: тот же путь, что у полива (updateOrQueue-правило) — офлайн в очередь
+            // без диалога, отказ сервера — откат и тот же диалог ошибки. Флаг ставится до запуска
+            // корутины: второй быстрый тап по варианту второго запроса не шлёт.
+            var postponeSheetOpen by remember(plant.id) { mutableStateOf(false) }
+            var postponePending by remember(plant.id) { mutableStateOf(false) }
+            fun postponeNow(choice: PostponeChoice) {
+                if (postponePending) return
+                postponePending = true
+                postponeSheetOpen = false
+                scope.launch {
+                    try {
+                        val outcome = repo.postpone(plant.id, choice.days, choice.soilMoist)
+                        if (outcome is SaveOutcome.Saved) journalRefreshKey++
+                    } catch (cancellation: CancellationException) {
+                        throw cancellation
+                    } catch (error: Throwable) {
+                        errorDialogMessage = error.message ?: error.toString()
+                    } finally {
+                        postponePending = false
+                    }
+                }
+            }
+            // Подсказка частоты полива (architecture §3.4, §9): журнал из кэша Room + отметка решения.
+            // Пока отметка не прочитана, карточки нет — иначе она мелькнула бы у уже отклонённой подсказки.
+            val suggestionEvents by remember(repo, plant.id) { repo.journal.observe(plant.id).catch { emit(emptyList()) } }
+                .collectAsState(initial = null)
+            var suggestionMarkLoaded by remember(userId, plant.id) { mutableStateOf(false) }
+            var suggestionMark by remember(userId, plant.id) { mutableStateOf<SuggestionMark?>(null) }
+            var suggestionBusy by remember(userId, plant.id) { mutableStateOf(false) }
+            LaunchedEffect(settings, userId, plant.id) {
+                suggestionMark = SuggestionMark.decode(runCatching { settings?.getWateringSuggestionMark(userId, plant.id) }.getOrNull())
+                suggestionMarkLoaded = true
+            }
+            val suggestion = suggestionEvents?.takeIf { suggestionMarkLoaded }?.let { events ->
+                suggestWatering(plant.waterFrequencyDays, events, season, today, suggestionMark)
+            }
+            suspend fun storeSuggestionMark(mark: SuggestionMark?) {
+                // Пустая строка — «решения нет»: decode вернёт null.
+                runCatching { settings?.setWateringSuggestionMark(userId, plant.id, mark?.encode().orEmpty()) }
+            }
+            fun rememberSuggestionDecision(made: WateringSuggestion) {
+                suggestionMark = made.newestEvent
+                deleteScope.launch { storeSuggestionMark(made.newestEvent) }
+            }
+            // «Изменить» — то же сохранение частоты, что в настройках ухода: офлайн в очередь с тем же
+            // «Сохранено на телефоне», отказ сервера — диалог ошибки и карточка возвращается.
+            // Отметка ставится до запроса: оптимистичная запись новой частоты иначе на время запроса
+            // показала бы подсказку от новой базы. Запрос идёт в deleteScope, чтобы уход с экрана не
+            // отменил его между записью частоты и записью отметки.
+            // Отметка совпадает с этой подсказкой — решение по ней уже принято. suggestionBusy этого не
+            // покрывает: finally в deleteScope снимает его без кадра, и второе нажатие по ещё не
+            // перерисованной карточке отправило бы второй PATCH.
+            fun acceptSuggestion(made: WateringSuggestion) {
+                if (suggestionBusy || suggestionMark == made.newestEvent) return
+                suggestionBusy = true
+                val previous = suggestionMark
+                suggestionMark = made.newestEvent
+                deleteScope.launch {
+                    try {
+                        storeSuggestionMark(made.newestEvent)
+                        val patch = PatchPlantDto(waterFrequencyDays = Patch.Value(made.suggestedDays))
+                        when (repo.updateOrQueue(plant.id, patch)) {
+                            is SaveOutcome.Saved -> journalRefreshKey++
+                            is SaveOutcome.Queued -> careQueuedNotice = true
+                        }
+                    } catch (cancellation: CancellationException) {
+                        throw cancellation
+                    } catch (error: Throwable) {
+                        storeSuggestionMark(previous)
+                        suggestionMark = previous
+                        errorDialogMessage = error.message ?: error.toString()
+                    } finally {
+                        suggestionBusy = false
+                    }
+                }
+            }
             val countdowns = plantCareCountdowns(plant, today, season)
-            val waterDueState = waterDue(plant.lastWateredDate, plant.waterFrequencyDays, today, season)
+            val waterDueState = waterDue(plant.lastWateredDate, plant.waterFrequencyDays, today, season, plant.snoozedUntil)
             val winterMode = season.isAdjusted(plant.lastWateredDate)
             val wateredLabel = when (val label = wateredAgoLabel(plant.lastWateredDate, today)) {
                 WateredAgoLabel.Today -> todayText
                 WateredAgoLabel.Yesterday -> yesterdayText
-                is WateredAgoLabel.DaysAgo -> stringResource(Res.string.plantDetails_daysAgo, label.days)
+                is WateredAgoLabel.DaysAgo -> pluralStringResource(Res.plurals.plantDetails_daysAgo, label.days, label.days)
             }
 
             val headerScrim = headerNeedsScrim(
@@ -571,8 +674,7 @@ public fun PlantDetailScreen(
                     // ── Фото-шапка (RN photoHeight = round(width * 0.75)) ──
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(1f / 0.75f)
+                            .gtPhotoHeader(LocalGtPhotoHeaderMaxHeight.current)
                             .background(MaterialTheme.colorScheme.surfaceVariant),
                     ) {
                         GtPlantPhoto(
@@ -697,6 +799,8 @@ public fun PlantDetailScreen(
                                 viewportTop = coordinates.positionInWindow().y
                             }
                             .verticalScroll(detailScroll)
+                            .then(readingAnchor.content)
+                            .gtReadableWidth()
                             .navigationBarsPadding()
                             .padding(Spacing.xl),
                         verticalArrangement = Arrangement.spacedBy(Spacing.xl),
@@ -723,6 +827,23 @@ public fun PlantDetailScreen(
                                 label = waterPlantLabel,
                                 successLabel = wateredSuccessLabel,
                                 contentDescription = waterPlantA11yLabel,
+                            )
+                            if (waterDueState.status != WateringStatus.Healthy) {
+                                Spacer(modifier = Modifier.height(Spacing.sm))
+                                PostponeAction(onClick = {
+                                    focusManager.clearFocus()
+                                    if (!postponePending) postponeSheetOpen = true
+                                })
+                            }
+                        }
+
+                        suggestion?.let { made ->
+                            WateringSuggestionCard(
+                                plantName = plant.name,
+                                suggestion = made,
+                                busy = suggestionBusy,
+                                onChange = { acceptSuggestion(made) },
+                                onNotNow = { if (!suggestionBusy) rememberSuggestionDecision(made) },
                             )
                         }
 
@@ -860,15 +981,18 @@ public fun PlantDetailScreen(
                             }
                             Spacer(modifier = Modifier.height(Spacing.xs))
                             if (editingNotes) {
+                                var notesFocused by remember { mutableStateOf(false) }
                                 GtInputField(
                                     value = editedNotes,
                                     onValueChange = { editedNotes = it },
                                     placeholder = notesPlaceholder,
                                     singleLine = false,
-                                    modifier = Modifier.testTag("plantDetail_notesInput"),
+                                    modifier = Modifier
+                                        .onFocusChanged { notesFocused = it.hasFocus }
+                                        .testTag("plantDetail_notesInput"),
                                 )
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier.fillMaxWidth().keepAboveKeyboard(notesFocused),
                                     horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End),
                                 ) {
                                     Button(
@@ -912,7 +1036,7 @@ public fun PlantDetailScreen(
                             timeline = repo.timeline,
                             plantId = plant.id,
                             online = online,
-                            refreshKey = journalRefreshKey,
+                            refreshKey = journalRefreshKey + careSavedElsewhere,
                             locale = locale,
                             picker = timelinePicker,
                             pick = timelinePick,
@@ -924,8 +1048,10 @@ public fun PlantDetailScreen(
                             timeline = repo.timeline,
                             plantId = plant.id,
                             online = online,
-                            refreshKey = journalRefreshKey,
+                            refreshKey = journalRefreshKey + careSavedElsewhere,
                             locale = locale,
+                            modifier = readingAnchor.section,
+                            readingAnchor = readingAnchor,
                             // A journal refresh already in flight fetched the list before the delete; a new one follows it.
                             deleteCareEntry = { eventId ->
                                 repo.deleteCareEntry(plant.id, eventId).also {
@@ -1079,6 +1205,16 @@ public fun PlantDetailScreen(
                 )
             }
 
+            if (postponeSheetOpen) {
+                PostponeSheet(
+                    onChoice = ::postponeNow,
+                    onDismiss = {
+                        postponeSheetOpen = false
+                        focusManager.clearFocus()
+                    },
+                )
+            }
+
             // ── Модалка смены фото (RN bottom sheet) ──
             if (showPhotoSheet) {
                 val closePhotoSheet = {
@@ -1087,14 +1223,16 @@ public fun PlantDetailScreen(
                 }
                 GtModal(onDismissRequest = closePhotoSheet) {
                     GtSheetTitle(photoSheetTitle)
-                    GtSheetRow(
-                        label = photoNewText,
-                        icon = { GtCameraMark(it) },
-                        onClick = {
-                            closePhotoSheet()
-                            photoPicker.launch(scope, PickSource.Camera)
-                        },
-                    )
+                    if (platformHasCamera) {
+                        GtSheetRow(
+                            label = photoNewText,
+                            icon = { GtCameraMark(it) },
+                            onClick = {
+                                closePhotoSheet()
+                                photoPicker.launch(scope, PickSource.Camera)
+                            },
+                        )
+                    }
                     GtSheetRow(
                         label = photoGalleryText,
                         icon = { GtGalleryMark(it) },
@@ -1397,7 +1535,7 @@ internal fun SettingsSpeciesRow(
     onClear: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val name = catalog?.byId(form.speciesId)?.names?.forLanguage(locale) ?: form.speciesName
+    val name = catalog?.byId(form.speciesId)?.nameFor(locale) ?: form.speciesName
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
         Text(
             text = stringResource(Res.string.species_title),
@@ -1454,7 +1592,7 @@ private fun SpeciesCard(info: PlantSpeciesInfo, language: String) {
             is PlantSpeciesInfo.Catalog -> {
                 val entry = info.entry
                 Text(
-                    text = entry.names.forLanguage(language),
+                    text = entry.nameFor(language),
                     style = MaterialTheme.typography.bodyLarge,
                     color = scheme.onSurface,
                 )
@@ -1466,7 +1604,7 @@ private fun SpeciesCard(info: PlantSpeciesInfo, language: String) {
                 )
                 Spacer(modifier = Modifier.height(Spacing.sm))
                 Text(
-                    text = stringResource(Res.string.species_light) + ": " + speciesLightLabel(entry.light),
+                    text = stringResource(Res.string.species_lightLine, speciesLightLabel(entry.light)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = scheme.onSurface,
                 )

@@ -58,6 +58,7 @@ import site.xmpp.greenthumb.ui.components.GtCloudOffMark
 import site.xmpp.greenthumb.ui.components.GtLockMark
 import site.xmpp.greenthumb.ui.components.PrimaryButton
 import site.xmpp.greenthumb.ui.components.borderHairline
+import site.xmpp.greenthumb.ui.components.gtReadableWidth
 import site.xmpp.greenthumb.ui.res.Res
 import site.xmpp.greenthumb.ui.res.a11y_back
 import site.xmpp.greenthumb.ui.res.achievement_first_note_description
@@ -149,6 +150,7 @@ public fun ProgressScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
+            .gtReadableWidth()
             .padding(Spacing.xl)
             .testTag("progress_screen"),
     ) {

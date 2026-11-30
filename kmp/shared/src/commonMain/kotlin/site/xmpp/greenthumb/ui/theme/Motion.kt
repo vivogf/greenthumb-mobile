@@ -26,10 +26,8 @@ import androidx.compose.animation.core.Easing
  * - распад: `ANIM_DURATION = 1300`, частицы `Easing.out(Easing.cubic)`,
  *   затухание контента `delay + 250` и `duration * 0.75` с `Easing.in(Easing.quad)`,
  *   сдвиг по X до 450+200 мс — `components/ThanosSnap.tsx`
- * - ожидание массового полива 1150 мс и баннер успеха 2400 мс —
- *   `BULK_WATER_SNAP_MS` / `BULK_WATER_SUCCESS_BANNER_MS` в `app/(tabs)/index.tsx`.
- *   Связка «данные ждут анимацию» не переносится (Stage 4); числа остаются здесь,
- *   чтобы Stage 10 взял ту же длительность эффекта и баннера.
+ * - баннер успеха 2400 мс — `BULK_WATER_SUCCESS_BANNER_MS` в `app/(tabs)/index.tsx`;
+ *   хореография «Полить все» — вариант C (M5), токены `WaterAll*` ниже.
  *
  * `withTiming(0, 500, Easing.in)` из старого WaterFade в текущем `index.tsx` нет
  * (эффект заменён ThanosSnap). Токен 500 мс не заводится.
@@ -81,8 +79,26 @@ object Motion {
     const val GlowPulseMs = 2400
     const val GlowMinAlpha = 0.55f
 
-    const val BulkWaterSnapMs = 1150
+    /**
+     * «Полить все», вариант C «Тихие галочки» (M5, library/water-all-animation.md «Chosen variant»).
+     * Галочка строки i стартует через [WaterAllCheckStaggerMs]·i и рисуется [WaterAllCheckDrawMs];
+     * конец хореографии 60·(N−1)+400 мс — только тогда меняются данные, чип и пилюли (пилюли — с
+     * провалом прозрачности [WaterAllPillDipMs]). Прежние 1150 мс распада (RN BULK_WATER_SNAP_MS)
+     * не используются: строки больше не исчезают.
+     */
+    const val WaterAllCheckStaggerMs = 60
+    const val WaterAllCheckDrawMs = 400
+    const val WaterAllPillDipMs = 200
+
+    /** Смена содержимого слота кнопок (кнопки ↔ баннер). */
+    const val WaterAllSlotCrossfadeMs = 200
+
+    /** Уменьшение движения: один переход без лесенки. */
+    const val WaterAllReduceMotionMs = 200
+
+    /** «N полито» держится [BulkWaterSuccessBannerMs], затем гаснет [BulkWaterBannerFadeMs]; слот остаётся. */
     const val BulkWaterSuccessBannerMs = 2400
+    const val BulkWaterBannerFadeMs = 300
 
     /** `Easing.out(Easing.cubic)` — частицы полива и пыль ThanosSnap. */
     val OutCubic: Easing = Easing { t ->

@@ -128,13 +128,14 @@ class LocaleRuntimeSwitchTest {
     @Test
     fun language_wire_values_match_push_subscription_contract() {
         // M9: POST /api/push/subscribe-fcm {language} — значение берётся из
-        // AppSettings (AppLanguage.wire); контракт провода — строго 'ru'/'en'.
+        // AppSettings (AppLanguage.wire); контракт провода — BCP-47 коды 16 языков.
         assertEquals("ru", AppLanguage.Ru.wire)
         assertEquals("en", AppLanguage.En.wire)
         assertEquals(AppLanguage.Ru, AppLanguage.fromWire("ru"))
         assertEquals(AppLanguage.En, AppLanguage.fromWire("en"))
-        // Чужие языки не проходят в провод (RN-фолбэк ресурсов en решает UI).
-        assertNull(AppLanguage.fromWire("fr"))
+        // Языки вне 16 не проходят в провод (RN-фолбэк ресурсов en решает UI).
+        assertEquals("fr", AppLanguage.fromWire("fr")?.wire)
+        assertNull(AppLanguage.fromWire("sv"))
         assertNull(AppLanguage.fromWire(null))
     }
 }

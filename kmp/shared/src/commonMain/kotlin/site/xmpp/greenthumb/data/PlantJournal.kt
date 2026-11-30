@@ -121,6 +121,8 @@ internal fun CareEventDto.toEntity(): CareEventEntity = CareEventEntity(
     note = note,
     photoId = photoId,
     createdAt = createdAt,
+    postponeDays = postponeDays,
+    soilMoist = soilMoist,
 )
 
 internal fun CareEventEntity.toDto(): CareEventDto = CareEventDto(
@@ -132,4 +134,6 @@ internal fun CareEventEntity.toDto(): CareEventDto = CareEventDto(
     note = note,
     photoId = photoId,
     createdAt = createdAt,
+    postponeDays = postponeDays,
+    soilMoist = soilMoist,
 )

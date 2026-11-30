@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import site.xmpp.greenthumb.ui.theme.Spacing
 
 /**
@@ -81,6 +82,8 @@ fun GtAlertDialog(
     onDismissRequest: () -> Unit,
     message: String? = null,
     buttons: List<GtAlertButton> = listOf(GtAlertButton(text = "OK")),
+    /** What the dialog is about (the entry being deleted, for example): its own line between title and message. */
+    subject: String? = null,
 ) {
     val resolved = buttons.ifEmpty { listOf(GtAlertButton(text = "OK")) }
     val scheme = MaterialTheme.colorScheme
@@ -101,6 +104,17 @@ fun GtAlertDialog(
             style = MaterialTheme.typography.titleMedium,
             color = scheme.onSurface,
         )
+        if (!subject.isNullOrEmpty()) {
+            Text(
+                text = subject,
+                modifier = Modifier
+                    .padding(horizontal = Spacing.xl)
+                    .padding(bottom = Spacing.sm)
+                    .testTag("alert_subject"),
+                style = MaterialTheme.typography.bodyLarge,
+                color = scheme.onSurface,
+            )
+        }
         if (!message.isNullOrEmpty()) {
             Text(
                 text = message,

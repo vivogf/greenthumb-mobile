@@ -1,0 +1,21 @@
+# VAL-AUTH-018: after uninstall + install the app signs in by itself from the Keychain.
+# Before the flow: `xcrun simctl uninstall` + `install` of the same Debug app.
+# NSUserDefaults and the data container are wiped, so Welcome may show first.
+appId: com.greenthumbplantcare.debug
+name: iOS auth — reinstall signs in from the Keychain
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Your plants, organized|My Plants|I Have a Key"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "Your plants, organized"
+    commands:
+      - tapOn: "Skip"
+- assertNotVisible: "I Have a Key"
+- extendedWaitUntil:
+    visible: ".*AuthFlowFern.*"
+    timeout: 20000
+- assertVisible: "My Plants"
+- takeScreenshot: after-reinstall

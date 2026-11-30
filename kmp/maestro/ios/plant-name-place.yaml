@@ -1,0 +1,44 @@
+# VAL-PLANT-008: edit name and place in the name/place sheet.
+# Start on the detail of "Ficus M1" (after plant-detail.yaml). No launchApp.
+# Return closes the keyboard of the name field before the place field is used.
+appId: com.greenthumbplantcare.debug
+name: iOS plants — edit name and place
+---
+- scrollUntilVisible:
+    element:
+      id: "plantDetail_name"
+    direction: UP
+- tapOn:
+    id: "plantDetail_name"
+- extendedWaitUntil:
+    visible:
+      id: "namePlace_title"
+    timeout: 10000
+- tapOn:
+    id: "namePlace_name"
+    point: "95%,50%"
+- waitForAnimationToEnd
+- eraseText: 30
+- inputText: "Ficus M1b"
+- pressKey: Enter
+- waitForAnimationToEnd
+- tapOn:
+    id: "namePlace_chip_custom"
+- waitForAnimationToEnd
+- tapOn:
+    id: "namePlace_custom"
+- inputText: "Balcony"
+- waitForAnimationToEnd
+- tapOn:
+    id: "namePlace_save"
+- extendedWaitUntil:
+    notVisible:
+      id: "namePlace_title"
+    timeout: 15000
+- assertVisible:
+    id: "plantDetail_name"
+    text: ".*Ficus M1b.*"
+- assertVisible:
+    id: "plantDetail_location"
+- assertVisible: "Balcony"
+- takeScreenshot: after-nameplace

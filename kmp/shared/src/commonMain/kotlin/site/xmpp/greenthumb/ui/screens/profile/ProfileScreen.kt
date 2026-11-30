@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -59,7 +60,12 @@ import site.xmpp.greenthumb.core.platform.Haptics
 import site.xmpp.greenthumb.core.platform.OpenUrl
 import site.xmpp.greenthumb.core.platform.PushOutcome
 import site.xmpp.greenthumb.core.platform.PushTokens
+import site.xmpp.greenthumb.core.platform.canChooseSystemAppLanguage
+import site.xmpp.greenthumb.core.platform.chooseAppLanguage
+import site.xmpp.greenthumb.core.platform.platformPushIsLocalOnly
 import site.xmpp.greenthumb.core.platform.effectiveAppLanguage
+import site.xmpp.greenthumb.core.platform.platformNeedsVisibleBack
+import site.xmpp.greenthumb.core.platform.platformPadsTabBarForHomeIndicator
 import site.xmpp.greenthumb.core.storage.AppLanguage
 import site.xmpp.greenthumb.core.storage.AppPreferencesStore
 import site.xmpp.greenthumb.core.storage.KeyRotation
@@ -76,6 +82,7 @@ import site.xmpp.greenthumb.ui.components.GtCheckMark
 import site.xmpp.greenthumb.ui.components.GtChevronDirection
 import site.xmpp.greenthumb.ui.components.GtChevronMark
 import site.xmpp.greenthumb.ui.components.GtLeafMark
+import site.xmpp.greenthumb.ui.components.GtJournalMark
 import site.xmpp.greenthumb.ui.components.GtContrastMark
 import site.xmpp.greenthumb.ui.components.GtCopyMark
 import site.xmpp.greenthumb.ui.components.GtGlobeMark
@@ -94,10 +101,17 @@ import site.xmpp.greenthumb.ui.components.GtSunMark
 import site.xmpp.greenthumb.ui.components.GtSwitchIndicator
 import site.xmpp.greenthumb.ui.components.gtSwitchRow
 import site.xmpp.greenthumb.ui.components.borderHairline
+import site.xmpp.greenthumb.ui.components.gtReadableWidth
 import site.xmpp.greenthumb.ui.res.Res
 import site.xmpp.greenthumb.ui.screens.login.SaveKeyToPasswordManager
 import site.xmpp.greenthumb.ui.screens.login.rememberVaultSaver
 import site.xmpp.greenthumb.ui.res.common_cancel
+import site.xmpp.greenthumb.ui.res.data_exportContinue
+import site.xmpp.greenthumb.ui.res.data_exportWarningMessage
+import site.xmpp.greenthumb.ui.res.data_exportWarningTitle
+import site.xmpp.greenthumb.ui.res.profile_dataExport
+import site.xmpp.greenthumb.ui.res.profile_dataImport
+import site.xmpp.greenthumb.ui.res.profile_dataTitle
 import site.xmpp.greenthumb.ui.res.common_error
 import site.xmpp.greenthumb.ui.res.handoffModal_copy
 import site.xmpp.greenthumb.ui.res.privacy_aboutBody
@@ -115,8 +129,6 @@ import site.xmpp.greenthumb.ui.res.profile_hide
 import site.xmpp.greenthumb.ui.res.profile_keyRegenerated
 import site.xmpp.greenthumb.ui.res.profile_keyRegeneratedHint
 import site.xmpp.greenthumb.ui.res.profile_language
-import site.xmpp.greenthumb.ui.res.profile_languageEnglish
-import site.xmpp.greenthumb.ui.res.profile_languageRussian
 import site.xmpp.greenthumb.ui.res.profile_notificationTime
 import site.xmpp.greenthumb.ui.res.profile_notificationEveryDay
 import site.xmpp.greenthumb.ui.res.profile_notificationLocalTime
@@ -124,8 +136,12 @@ import site.xmpp.greenthumb.ui.res.profile_notificationTimeUpdated
 import site.xmpp.greenthumb.ui.res.profile_notifications
 import site.xmpp.greenthumb.ui.res.profile_notificationsDisabled
 import site.xmpp.greenthumb.ui.res.profile_notificationsDisabledHint
+import site.xmpp.greenthumb.ui.res.profile_notificationsDisabledHintLocalOnly
 import site.xmpp.greenthumb.ui.res.profile_notificationsEnabled
 import site.xmpp.greenthumb.ui.res.profile_notificationsEnabledHint
+import site.xmpp.greenthumb.ui.res.profile_notificationsEnabledHintLocalOnly
+import site.xmpp.greenthumb.ui.res.profile_iosPushNote
+import site.xmpp.greenthumb.ui.res.profile_pickerCancel
 import site.xmpp.greenthumb.ui.res.profile_pushPermissionDenied
 import site.xmpp.greenthumb.ui.res.profile_keyChangeNotStored
 import site.xmpp.greenthumb.ui.res.profile_keyChangeRetry
@@ -231,6 +247,10 @@ public fun ProfileScreen(
     onShowKeyQr: () -> Unit = {},
     /** Opens streaks and achievements; null hides the entry (no account). */
     onOpenProgress: (() -> Unit)? = null,
+    /** Экспорт аккаунта в файл (architecture §5); null скрывает раздел «Данные» (платформа не умеет). */
+    onExportData: (() -> Unit)? = null,
+    /** Импорт из файла экспорта; null скрывает его строку. */
+    onImportData: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
@@ -262,6 +282,7 @@ public fun ProfileScreen(
     var showThemePicker by remember { mutableStateOf(false) }
     var showRegenerateConfirm by remember { mutableStateOf(false) }
     var showSignOutConfirm by remember { mutableStateOf(false) }
+    var showExportWarning by remember { mutableStateOf(false) }
     // An unfinished key change at sign-out: the key to save before "Sign out anyway".
     var saveKeyBeforeSignOut by remember { mutableStateOf<SignOutCheck.SaveKeyFirst?>(null) }
     // A key change in flight lost its answer at sign-out (R2-5).
@@ -274,7 +295,8 @@ public fun ProfileScreen(
 
     val themePreference by settings.theme.collectAsState(initial = null)
     val languagePreference by settings.language.collectAsState(initial = null)
-    val shownLanguage = effectiveAppLanguage(languagePreference)
+    // Язык без перевода в сборке UI рисует ресурсами values/ (английский) — строка и чекмарк показывают его.
+    val shownLanguage = effectiveAppLanguage(languagePreference).takeIf { it in AppLanguage.shipped } ?: AppLanguage.En
 
     // Статус подписки на mount (RN profile.tsx:60-73); недоступен → off.
     LaunchedEffect(user?.id) {
@@ -300,9 +322,22 @@ public fun ProfileScreen(
     val testSentTitle = stringResource(Res.string.profile_testSent)
     val testSentHint = stringResource(Res.string.profile_testSentHint)
     val notificationsEnabledTitle = stringResource(Res.string.profile_notificationsEnabled)
-    val notificationsEnabledHint = stringResource(Res.string.profile_notificationsEnabledHint)
+    // Local-only notifications (iOS): the hints promise no watering reminders.
+    val notificationsEnabledHint = stringResource(
+        if (platformPushIsLocalOnly) {
+            Res.string.profile_notificationsEnabledHintLocalOnly
+        } else {
+            Res.string.profile_notificationsEnabledHint
+        },
+    )
     val notificationsDisabledTitle = stringResource(Res.string.profile_notificationsDisabled)
-    val notificationsDisabledHint = stringResource(Res.string.profile_notificationsDisabledHint)
+    val notificationsDisabledHint = stringResource(
+        if (platformPushIsLocalOnly) {
+            Res.string.profile_notificationsDisabledHintLocalOnly
+        } else {
+            Res.string.profile_notificationsDisabledHint
+        },
+    )
     val permissionDeniedText = stringResource(Res.string.profile_pushPermissionDenied)
     val cancelText = stringResource(Res.string.common_cancel)
     val generateTitle = stringResource(Res.string.profile_generateNewKey)
@@ -352,8 +387,10 @@ public fun ProfileScreen(
             .fillMaxSize()
             .background(scheme.background)
             .statusBarsPadding()
-            .navigationBarsPadding()
+            // Where the tab bar already sits above the home indicator, a second inset would leave a gap.
+            .then(if (platformPadsTabBarForHomeIndicator) Modifier else Modifier.navigationBarsPadding())
             .verticalScroll(rememberScrollState())
+            .gtReadableWidth()
             .padding(Spacing.xl),
     ) {
         Text(
@@ -392,9 +429,11 @@ public fun ProfileScreen(
                     )
                     Text(
                         text = stringResource(Res.string.profile_appDescription),
+                        modifier = Modifier.testTag("profile_appDescription"),
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant,
-                        maxLines = 1,
+                        // Три строки: на 360 dp при шрифте 2.0 ru/es/pt/fr не помещаются и в две.
+                        maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -517,6 +556,16 @@ public fun ProfileScreen(
                     },
                 )
             }
+            if (platformPushIsLocalOnly) {
+                Text(
+                    text = stringResource(Res.string.profile_iosPushNote),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .padding(start = ProfileRowTextStart, top = Spacing.xs)
+                        .testTag(ProfileRowTags.IOS_PUSH_NOTE),
+                )
+            }
         }
 
         // Язык (RN SectionCard 3).
@@ -525,10 +574,8 @@ public fun ProfileScreen(
                 icon = { GtGlobeMark(tint = scheme.secondary, modifier = it) },
                 chevron = true,
                 label = stringResource(Res.string.profile_language),
-                value = when (shownLanguage) {
-                    AppLanguage.Ru -> stringResource(Res.string.profile_languageRussian)
-                    AppLanguage.En -> stringResource(Res.string.profile_languageEnglish)
-                },
+                // Название языка — на самом языке (architecture §9 Q2), не на языке UI.
+                value = shownLanguage.nativeName,
                 onClick = { showLanguagePicker = true },
             )
         }
@@ -764,6 +811,38 @@ public fun ProfileScreen(
             }
         }
 
+        // «Данные»: экспорт и импорт файла (architecture §5, §9 Q7). Работает и без сети на входе:
+        // экран экспорта сам скажет, что нужен интернет.
+        if (onExportData != null || onImportData != null) {
+            SectionCard {
+                Text(
+                    text = stringResource(Res.string.profile_dataTitle),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = Spacing.xs),
+                )
+                if (onExportData != null) {
+                    ProfileRow(
+                        label = stringResource(Res.string.profile_dataExport),
+                        icon = { GtSendMark(tint = scheme.secondary, modifier = it) },
+                        chevron = true,
+                        tag = ProfileDataTags.EXPORT,
+                        onClick = { showExportWarning = true },
+                    )
+                }
+                if (onExportData != null && onImportData != null) RowDivider()
+                if (onImportData != null) {
+                    ProfileRow(
+                        label = stringResource(Res.string.profile_dataImport),
+                        icon = { GtJournalMark(tint = scheme.secondary, modifier = it) },
+                        chevron = true,
+                        tag = ProfileDataTags.IMPORT,
+                        onClick = { onImportData() },
+                    )
+                }
+            }
+        }
+
         // Сезонный полив (architecture §5.6; в RN нет).
         SectionCard {
             SeasonModeSection(session = session)
@@ -857,8 +936,10 @@ public fun ProfileScreen(
                 Spacer(modifier = Modifier.height(Spacing.sm))
                 // RN: ScrollView внутри maxHeight: '70%' экрана — 24 опции
                 // не помещаются в окно целиком.
+                // weight: на низком окне список уступает место заголовку и Cancel, а не сжимает их.
                 Column(
                     modifier = Modifier
+                        .weight(1f, fill = false)
                         .heightIn(max = TimePickerListHeight)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(Spacing.xs),
@@ -917,12 +998,13 @@ public fun ProfileScreen(
                         }
                     }
                 }
+                PickerCancelRow(tag = ProfilePickerTags.TIME_CANCEL) { showTimePicker = false }
             }
         }
     }
 
     // ------------------------------------------------------------------
-    // Пикер языка (RN Modal 2: en/ru, чекмарк, немедленное применение).
+    // Пикер языка (RN Modal 2: поставляемые языки, чекмарк, немедленное применение).
     // ------------------------------------------------------------------
 
     if (showLanguagePicker) {
@@ -935,22 +1017,35 @@ public fun ProfileScreen(
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = TextAlign.Center,
                 )
-                listOf(
-                    AppLanguage.En to stringResource(Res.string.profile_languageEnglish),
-                    AppLanguage.Ru to stringResource(Res.string.profile_languageRussian),
-                ).forEach { (language, label) ->
-                    val selected = shownLanguage == language
-                    OptionRow(
-                        label = label,
-                        selected = selected,
-                        onClick = {
-                            showLanguagePicker = false
-                            // RN impactAsync(Light) в handleSelectLanguage (profile.tsx:210).
-                            Haptics.light()
-                            scope.launch { settings.setLanguage(language) }
-                        },
-                    )
+                PickerOptions(tag = ProfilePickerTags.LANGUAGE_OPTIONS) {
+                    if (canChooseSystemAppLanguage) {
+                        OptionRow(
+                            label = stringResource(Res.string.profile_themeAuto),
+                            selected = languagePreference == null,
+                            onClick = {
+                                showLanguagePicker = false
+                                Haptics.light()
+                                scope.launch { chooseAppLanguage(settings, null) }
+                            },
+                        )
+                    }
+                    // Только языки с переводом в сборке (AppLanguage.shipped = locales_config.xml).
+                    AppLanguage.shipped.forEach { language ->
+                        val label = language.nativeName
+                        val selected = if (canChooseSystemAppLanguage) languagePreference == language else shownLanguage == language
+                        OptionRow(
+                            label = label,
+                            selected = selected,
+                            onClick = {
+                                showLanguagePicker = false
+                                // RN impactAsync(Light) в handleSelectLanguage (profile.tsx:210).
+                                Haptics.light()
+                                scope.launch { chooseAppLanguage(settings, language) }
+                            },
+                        )
+                    }
                 }
+                PickerCancelRow(tag = ProfilePickerTags.LANGUAGE_CANCEL) { showLanguagePicker = false }
             }
         }
     }
@@ -988,19 +1083,22 @@ public fun ProfileScreen(
                             { GtMoonMark(tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(Spacing.xl)) },
                         ),
                     )
-                themeOptions.forEach { (preference, label, icon) ->
-                    OptionRow(
-                        label = label,
-                        selected = resolvedTheme == preference,
-                        leadingIcon = icon,
-                        onClick = {
-                            showThemePicker = false
-                            // RN impactAsync(Light) в handleSelectTheme (profile.tsx:224).
-                            Haptics.light()
-                            scope.launch { settings.setTheme(preference) }
-                        },
-                    )
+                PickerOptions(tag = ProfilePickerTags.THEME_OPTIONS) {
+                    themeOptions.forEach { (preference, label, icon) ->
+                        OptionRow(
+                            label = label,
+                            selected = resolvedTheme == preference,
+                            leadingIcon = icon,
+                            onClick = {
+                                showThemePicker = false
+                                // RN impactAsync(Light) в handleSelectTheme (profile.tsx:224).
+                                Haptics.light()
+                                scope.launch { settings.setTheme(preference) }
+                            },
+                        )
+                    }
                 }
+                PickerCancelRow(tag = ProfilePickerTags.THEME_CANCEL) { showThemePicker = false }
             }
         }
     }
@@ -1080,6 +1178,28 @@ public fun ProfileScreen(
                 ),
             ),
             onDismissRequest = { showSignOutConfirm = false },
+        )
+    }
+
+    // Предупреждение до любого запроса и файла: файл не зашифрован, ключа в нём нет.
+    if (showExportWarning && onExportData != null) {
+        var confirmed by remember { mutableStateOf(false) }
+        GtAlertDialog(
+            title = stringResource(Res.string.data_exportWarningTitle),
+            message = stringResource(Res.string.data_exportWarningMessage),
+            buttons = listOf(
+                GtAlertButton(text = cancelText, style = GtAlertButtonStyle.Cancel),
+                GtAlertButton(
+                    text = stringResource(Res.string.data_exportContinue),
+                    onClick = {
+                        if (!confirmed) {
+                            confirmed = true
+                            onExportData()
+                        }
+                    },
+                ),
+            ),
+            onDismissRequest = { showExportWarning = false },
         )
     }
 
@@ -1176,6 +1296,15 @@ internal object ProfileRowTags {
     const val ROW = "profile_row"
     const val ICON = "profile_row_icon"
     const val LABEL = "profile_row_label"
+
+    /** Note under the notification rows where notifications are local only (iOS). */
+    const val IOS_PUSH_NOTE = "profile_iosPushNote"
+}
+
+/** Тестовые теги строк раздела «Данные». */
+public object ProfileDataTags {
+    public const val EXPORT: String = "profile_data_export"
+    public const val IMPORT: String = "profile_data_import"
 }
 
 /** Карточка секции: surface + cardBorder, радиус RN 14 → [Radii.lg] (12). */
@@ -1298,6 +1427,53 @@ private fun HorizontalHairline() {
 // ---------------------------------------------------------------------------
 // Пикеры-опции (общая строка опции с чекмарком — RN Pressable + checkmark-circle)
 // ---------------------------------------------------------------------------
+
+/** Test tags of the iOS-only Cancel rows of the Profile pickers. */
+internal object ProfilePickerTags {
+    const val TIME_CANCEL = "profile_timePicker_cancel"
+    const val LANGUAGE_CANCEL = "profile_languagePicker_cancel"
+    const val THEME_CANCEL = "profile_themePicker_cancel"
+    const val LANGUAGE_OPTIONS = "profile_languagePicker_options"
+    const val THEME_OPTIONS = "profile_themePicker_options"
+}
+
+/**
+ * Cancel row of a picker, shown only where the platform has no system Back
+ * ([platformNeedsVisibleBack]): closes the picker and keeps the current value.
+ */
+@Composable
+private fun PickerCancelRow(tag: String, onClick: () -> Unit) {
+    if (!platformNeedsVisibleBack) return
+    Text(
+        text = stringResource(Res.string.profile_pickerCancel),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = Spacing.xxl * 2)
+            .clickable(role = Role.Button, onClick = onClick)
+            .wrapContentHeight()
+            .testTag(tag),
+    )
+}
+
+/**
+ * Опции пикера между заголовком и Cancel. Когда они не помещаются в окно диалога (малый экран,
+ * крупный шрифт, больше языков), список прокручивается, а не сжимает последние строки до нуля;
+ * когда помещаются — выглядит как раньше.
+ */
+@Composable
+private fun ColumnScope.PickerOptions(tag: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier
+            .weight(1f, fill = false)
+            .verticalScroll(rememberScrollState())
+            .testTag(tag),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        content = content,
+    )
+}
 
 /** Строка опции пикера: лейбл (или иконка+лейбл) + чекмарк на выбранной. */
 @Composable

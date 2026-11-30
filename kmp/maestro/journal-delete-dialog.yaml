@@ -1,0 +1,109 @@
+# Journal delete dialog end to end on emulator-5554 (0.8.3, VAL-JDEL-010): the temporary account around journal.yaml.
+# Debug package only; never on a phone. English UI (elt_test runs en-US). STEP selects one stage; the caller runs:
+#   account          clearState → create a new keyless account (session-ended/create-account.yaml) → My Plants.
+#                    The recovery key is never read, printed or captured.
+#   plant            Add Plant: name PLANT, "More options" → fertilize every 14 days → Add → My Plants shows PLANT
+#   fertilize        open PLANT: the Fertilizing card asks for the last date → pick today in the picker → the
+#                    journal gets a Fertilized entry
+#   then journal.yaml add-note, delete-care, delete-note, lang-ru, delete-care, lang-en (same PLANT/NOTE/SHOT)
+#   delete-account   Profile → Delete Account → Delete my account → the choose screen ("I Have a Key")
+# Screenshot names are relative (Maestro 2.12.1 rejects absolute paths); pass --test-output-dir.
+appId: com.greenthumbplantcare.debug
+name: GreenThumb journal delete dialog e2e (${STEP})
+---
+- runFlow:
+    when:
+      true: ${STEP == 'account'}
+    commands:
+      - launchApp:
+          clearState: true
+      - runFlow: session-ended/create-account.yaml
+      - takeScreenshot: account-created
+
+- runFlow:
+    when:
+      true: ${STEP == 'plant'}
+    commands:
+      - launchApp
+      - extendedWaitUntil:
+          visible: "My Plants"
+          timeout: 30000
+      - tapOn: "Add Plant|Add a new plant"
+      - extendedWaitUntil:
+          visible: "Add New Plant"
+          timeout: 10000
+      - tapOn: "e.g., Monstera Deliciosa"
+      - inputText: ${PLANT}
+      - hideKeyboard
+      - tapOn: "More options"
+      - scrollUntilVisible:
+          element:
+            text: "Fertilize Every \\(days\\)"
+          direction: DOWN
+      - tapOn:
+          below: "Fertilize Every \\(days\\)"
+          point: "95%,50%"
+      - eraseText: 10
+      - inputText: "14"
+      - hideKeyboard
+      - takeScreenshot: plant-form
+      - tapOn: "Add"
+      - extendedWaitUntil:
+          visible: ${PLANT}
+          timeout: 40000
+      - takeScreenshot: plant-added
+
+- runFlow:
+    when:
+      true: ${STEP == 'fertilize'}
+    commands:
+      - launchApp:
+          stopApp: true
+      - extendedWaitUntil:
+          visible: ${PLANT}
+          timeout: 30000
+      - tapOn: ${PLANT}
+      - extendedWaitUntil:
+          visible: "Water Plant"
+          timeout: 10000
+      - scrollUntilVisible:
+          element: "Set the date"
+          direction: DOWN
+      - tapOn: "Set the date"
+      - extendedWaitUntil:
+          visible: "When was it last done\\?"
+          timeout: 10000
+      - takeScreenshot: fertilize-picker
+      - tapOn: ${TODAY}
+      - tapOn: "Done"
+      - scrollUntilVisible:
+          element: "Journal"
+          direction: DOWN
+      - scrollUntilVisible:
+          element: "Fertilized"
+          direction: DOWN
+      - takeScreenshot: fertilize-journal
+
+- runFlow:
+    when:
+      true: ${STEP == 'delete-account'}
+    commands:
+      - launchApp
+      - extendedWaitUntil:
+          visible: "Profile"
+          timeout: 30000
+      - tapOn: "Profile"
+      - scrollUntilVisible:
+          element:
+            text: "Delete Account"
+          direction: DOWN
+      - tapOn: "Delete Account"
+      - extendedWaitUntil:
+          visible: "Delete my account"
+          timeout: 20000
+      - takeScreenshot: delete-account-confirm
+      - tapOn: "Delete my account"
+      - extendedWaitUntil:
+          visible: "I Have a Key"
+          timeout: 30000
+      - takeScreenshot: account-deleted

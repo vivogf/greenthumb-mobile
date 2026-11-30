@@ -27,7 +27,13 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.ContinuationInterceptor
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
@@ -36,6 +42,15 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+
+/**
+ * Метка контекста вызывающего: его отмена отменяет и запрос в полёте. Без метки запрос
+ * доживает до ответа или таймаута, даже если вызывающий уже отменён (так ведут себя все
+ * прежние вызовы). Экспорт данных ставит метку, чтобы отмена не ждала загрузку фото.
+ */
+public object FollowCallerCancellation : AbstractCoroutineContextElement(FollowCallerCancellationKey)
+
+private object FollowCallerCancellationKey : CoroutineContext.Key<FollowCallerCancellation>
 
 /**
  * Базовый URL API; значение из RN `lib/constants.ts:1`.
@@ -156,20 +171,43 @@ class ApiClient(
         headers: Map<String, String> = emptyMap(),
     ): HttpResponse {
         val stamp = session.current()
-        return withContext(requests + CookieEpoch(stamp)) {
-            val first = try {
-                requestVia(client, method, path, body, timeoutMillis, headers)
-            } catch (cancellation: CancellationException) {
-                throw mapTransportException(cancellation)
-            } catch (cause: Throwable) {
-                throw mapTransportException(cause)
-            }
-            if (first.status.value != 401 || path == LOGIN_RECOVERY_PATH) return@withContext first
-
-            // Восстановление сессии (только на 401): re-login сохранённым ключом,
-            // затем повтор исходного запроса. Не retry — сетевые ошибки сюда не входят.
-            recoverAndRetry(method, path, body, timeoutMillis, headers) ?: first
+        val caller = currentCoroutineContext()
+        val context = requests + CookieEpoch(stamp)
+        if (caller[FollowCallerCancellationKey] == null) {
+            return withContext(context) { exchange(method, path, body, timeoutMillis, headers) }
         }
+        // Job запроса — ребёнок [requests], поэтому отмена вызывающего сама до него не доходит:
+        // вызывающий ждёт ответа отменяемо и при своей отмене отменяет запрос.
+        val call = CoroutineScope(context + (caller[ContinuationInterceptor] ?: EmptyCoroutineContext)).async {
+            exchange(method, path, body, timeoutMillis, headers)
+        }
+        try {
+            return call.await()
+        } catch (cancellation: CancellationException) {
+            call.cancel(cancellation)
+            throw cancellation
+        }
+    }
+
+    private suspend fun exchange(
+        method: HttpMethod,
+        path: String,
+        body: String?,
+        timeoutMillis: Long?,
+        headers: Map<String, String>,
+    ): HttpResponse {
+        val first = try {
+            requestVia(client, method, path, body, timeoutMillis, headers)
+        } catch (cancellation: CancellationException) {
+            throw mapTransportException(cancellation)
+        } catch (cause: Throwable) {
+            throw mapTransportException(cause)
+        }
+        if (first.status.value != 401 || path == LOGIN_RECOVERY_PATH) return first
+
+        // Восстановление сессии (только на 401): re-login сохранённым ключом,
+        // затем повтор исходного запроса. Не retry — сетевые ошибки сюда не входят.
+        return recoverAndRetry(method, path, body, timeoutMillis, headers) ?: first
     }
 
     /**

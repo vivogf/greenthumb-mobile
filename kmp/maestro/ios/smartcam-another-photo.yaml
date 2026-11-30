@@ -1,0 +1,184 @@
+# VAL-AI-003 with the gallery-only wording, and the smart camera rows of VAL-SHELL-011/012 (m2-ios-ui-sweep).
+# English UI, the account has plant PLANT. A picker step (photo-pick.sh) sits between two STEPs. STEP (-e):
+#   plant     continues smartcam-open.yaml (MODE=plant, ACTION=gallery) after picking F-PLANT: the after-shot
+#             shows "Identify species" and "Choose another photo" (no "Retake"); the result shows
+#             "Choose another photo" (no "Take another"); "Add to my plants" opens Add Plant (draft route), which
+#             replaces the smart camera, so its Back returns to the Dashboard
+#   disease   after smartcam-open.yaml (MODE=disease) and picking F-LEAF: "Check the plant", the question field
+#             and "Choose another photo"; that button returns to the gallery screen, which opens the picker again
+#   diagnose  after picking F-LEAF again: sends, then "Is this my plant?" opens the plant list and its Cancel closes it without a choice;
+#             "Check again" returns to the gallery screen and opens the picker again
+#   note      after picking F-LEAF again: types "abc" into the question field and ends with the keyboard up
+#             (read the frames of smartcam_note and smartcam_send with axe describe-ui)
+#   back      on the after-shot (sends it first) or on any result: smartcam_back returns to the Dashboard
+appId: com.greenthumbplantcare.debug
+name: iOS smart camera — another photo, routes and sheets (${STEP})
+---
+- runFlow:
+    when:
+      true: ${STEP == 'plant'}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "smartcam_aftershot"
+          timeout: 15000
+      - assertVisible:
+          id: "smartcam_send"
+          text: "Identify species"
+      - assertVisible:
+          id: "smartcam_reshoot"
+          text: "Choose another photo"
+      - assertNotVisible: "Retake"
+      - takeScreenshot: aftershot-plant
+      - tapOn:
+          id: "smartcam_send"
+      - extendedWaitUntil:
+          visible:
+            id: "smartcam_candidate_0"
+          timeout: 60000
+      - assertVisible:
+          id: "smartcam_back"
+      - scrollUntilVisible:
+          element:
+            id: "smartcam_retake"
+          direction: DOWN
+          centerElement: true
+          timeout: 20000
+      - assertVisible:
+          id: "smartcam_retake"
+          text: "Choose another photo"
+      - assertNotVisible: "Take another"
+      - takeScreenshot: result-plant
+      - tapOn:
+          id: "smartcam_addToMine"
+      - extendedWaitUntil:
+          visible:
+            id: "addPlant_form"
+          timeout: 15000
+      - takeScreenshot: route-addplant-draft
+      - scrollUntilVisible:
+          element: "Back"
+          direction: UP
+      # The draft replaces the smart camera in the back stack (as on Android), so Back lands on the
+      # Dashboard the smart camera was opened from.
+      - tapOn: "Back"
+      - extendedWaitUntil:
+          visible: "My Plants"
+          timeout: 10000
+      - assertNotVisible:
+          id: "addPlant_form"
+- runFlow:
+    when:
+      true: ${STEP == 'disease'}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "smartcam_aftershot"
+          timeout: 15000
+      - assertVisible:
+          id: "smartcam_send"
+          text: "Check the plant"
+      - assertVisible: "What worries you\\? \\(optional\\)"
+      - assertVisible:
+          id: "smartcam_reshoot"
+          text: "Choose another photo"
+      - assertNotVisible: "Retake"
+      - takeScreenshot: aftershot-disease
+      - tapOn:
+          id: "smartcam_reshoot"
+      - extendedWaitUntil:
+          visible:
+            id: "smartcam_gallery"
+          timeout: 10000
+      - assertVisible: "The sick spot close up, in focus"
+      - tapOn:
+          id: "smartcam_gallery"
+- runFlow:
+    when:
+      true: ${STEP == 'diagnose'}
+    commands:
+      - tapOn:
+          id: "smartcam_send"
+      - extendedWaitUntil:
+          visible:
+            id: "diagnosis_result"
+          timeout: 90000
+      - assertVisible:
+          id: "smartcam_back"
+      - assertNotVisible: "Take another"
+      - scrollUntilVisible:
+          element:
+            id: "smartcam_isMine"
+          direction: DOWN
+          centerElement: true
+          timeout: 20000
+      - tapOn:
+          id: "smartcam_isMine"
+      - extendedWaitUntil:
+          visible:
+            id: "smartcam_pickPlantCancel"
+          timeout: 10000
+      - assertVisible: ".*${PLANT}.*"
+      - takeScreenshot: sheet-pick-plant
+      - tapOn:
+          id: "smartcam_pickPlantCancel"
+      - extendedWaitUntil:
+          notVisible:
+            id: "smartcam_pickPlantTitle"
+          timeout: 5000
+      - assertVisible:
+          id: "smartcam_notInList"
+      - assertNotVisible:
+          id: "smartcam_chosenPlant"
+      - scrollUntilVisible:
+          element:
+            id: "diagnosis_new"
+          direction: DOWN
+          centerElement: true
+      - tapOn:
+          id: "diagnosis_new"
+      - extendedWaitUntil:
+          visible:
+            id: "smartcam_gallery"
+          timeout: 10000
+      - tapOn:
+          id: "smartcam_gallery"
+- runFlow:
+    when:
+      true: ${STEP == 'note'}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "smartcam_note"
+          timeout: 15000
+      - tapOn:
+          id: "smartcam_note"
+      - waitForAnimationToEnd
+      - inputText: "abc"
+      - waitForAnimationToEnd
+      - assertVisible: "abc"
+      - takeScreenshot: keyboard-smartcam-note
+- runFlow:
+    when:
+      true: ${STEP == 'back'}
+    commands:
+      - runFlow:
+          when:
+            visible:
+              id: "smartcam_send"
+          commands:
+            - tapOn:
+                id: "smartcam_send"
+      - extendedWaitUntil:
+          visible:
+            id: "smartcam_back"
+          timeout: 90000
+      - scrollUntilVisible:
+          element:
+            id: "smartcam_back"
+          direction: UP
+      - tapOn:
+          id: "smartcam_back"
+      - extendedWaitUntil:
+          visible: "My Plants"
+          timeout: 10000

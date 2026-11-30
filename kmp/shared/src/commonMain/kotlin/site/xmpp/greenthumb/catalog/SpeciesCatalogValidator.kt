@@ -6,12 +6,15 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonPrimitive
+import site.xmpp.greenthumb.core.storage.AppLanguage
 
 public const val SPECIES_TIP_MAX_LENGTH: Int = 200
 
 private val SLUG = Regex("^[a-z0-9]+(-[a-z0-9]+)*$")
 private val INTEGER = Regex("^-?[0-9]+$")
 private val LIGHT_VALUES = setOf("low", "medium", "bright_indirect", "direct")
+private val CATALOG_LANGUAGES = AppLanguage.entries.map { it.wire }.toSet()
 
 /**
  * Checks a catalog document against the §5.4 schema. Returns one message per
@@ -36,6 +39,7 @@ public fun validateSpeciesCatalog(text: String): List<String> {
     }
 
     val species = root["species"] as? JsonArray ?: return errors + "species is not an array"
+    val tipLanguages = requiredTipLanguages(species)
     val ids = mutableSetOf<String>()
     val scientificNames = mutableSetOf<String>()
     species.forEachIndexed { index, element ->
@@ -62,20 +66,27 @@ public fun validateSpeciesCatalog(text: String): List<String> {
         }
         if (!entry["synonyms"].isStringArray()) fail("synonyms is not a string array")
 
-        listOf("names", "tip").forEach { key ->
-            val block = entry[key] as? JsonObject
-            listOf("ru", "en").forEach { language ->
-                val value = block?.string(language)
-                if (value.isNullOrBlank()) {
-                    fail("$key.$language is missing or blank")
-                } else if (key == "tip" && value.length > SPECIES_TIP_MAX_LENGTH) {
-                    fail("tip.$language is ${value.length} characters (max $SPECIES_TIP_MAX_LENGTH)")
+        // names: English is required (the fallback), other languages are optional (fallback en → Latin).
+        // tip: required in every language of [requiredTipLanguages], at most SPECIES_TIP_MAX_LENGTH characters.
+        val names = entry["names"] as? JsonObject
+        val tip = entry["tip"] as? JsonObject
+        if (names?.string("en").isNullOrBlank()) fail("names.en is missing or blank")
+        tipLanguages.forEach { language ->
+            if (tip?.string(language).isNullOrBlank()) fail("tip.$language is missing or blank")
+        }
+        val aliases = entry["aliases"]
+        if (aliases != null && aliases !is JsonObject) fail("aliases is not an object")
+        listOf("names" to names, "tip" to tip, "aliases" to aliases as? JsonObject).forEach { (key, block) ->
+            block?.forEach { (language, value) ->
+                when {
+                    language !in CATALOG_LANGUAGES -> fail("$key.$language is not an app language code")
+                    key == "aliases" && !value.isStringArray() -> fail("aliases.$language is not a string array")
+                    key != "aliases" && (value !is JsonPrimitive || !value.isString) ->
+                        fail("$key.$language is not a string")
+                    key == "tip" && value.jsonPrimitive.content.length > SPECIES_TIP_MAX_LENGTH ->
+                        fail("tip.$language is ${value.jsonPrimitive.content.length} characters (max $SPECIES_TIP_MAX_LENGTH)")
                 }
             }
-        }
-        val aliases = entry["aliases"] as? JsonObject
-        listOf("ru", "en").forEach { language ->
-            if (!aliases?.get(language).isStringArray()) fail("aliases.$language is not a string array")
         }
 
         entry.checkInterval("waterIntervalDays", 2..60, nullable = false)?.let(::fail)
@@ -87,6 +98,18 @@ public fun validateSpeciesCatalog(text: String): List<String> {
     }
     return errors
 }
+
+/**
+ * Языки, в которых подсказка обязательна у каждой записи: базовая пара en, ru и любой язык, который есть
+ * в подсказке хотя бы одной записи (начатый перевод каталога должен быть полным). Поставляемый язык без
+ * перевода каталога показывает английскую подсказку (SpeciesText.forLanguage); каталог переводится
+ * отдельно от строк UI.
+ */
+private fun requiredTipLanguages(species: JsonArray): Set<String> =
+    BASE_TIP_LANGUAGES + species.flatMap { entry -> ((entry as? JsonObject)?.get("tip") as? JsonObject)?.keys.orEmpty() }
+        .filter { it in CATALOG_LANGUAGES }
+
+private val BASE_TIP_LANGUAGES = linkedSetOf(AppLanguage.En.wire, AppLanguage.Ru.wire)
 
 private fun JsonObject.string(key: String): String? =
     (get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content

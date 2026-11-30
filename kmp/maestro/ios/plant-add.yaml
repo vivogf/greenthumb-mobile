@@ -1,0 +1,109 @@
+# VAL-PLANT-003 (add without a photo) and VAL-PLANT-004 (last watered from the date picker).
+# Start signed in, any Dashboard. Parameters (-e):
+#   NAME      plant name (Latin)
+#   LESS      how many times to tap "Watering: decrease" from the default 7 (e.g. 2 → 5)
+#   WATER     the expected watering value after the taps (e.g. 5)
+#   DAY       the day cell label in the picker, e.g. "Friday, November 13, 2026" (macOS: date -v-1d '+%A, %B %-d, %Y')
+#   SHORT     the same day as the form shows it, e.g. "11/13/2026" (date -v-1d '+%m/%d/%Y')
+#   PREV      yes when DAY is in the previous month, else no
+#   LOCATION  place text, or none
+#   NOTES     notes text, or none
+# Text input comes last; "Add" is pinned above the keyboard. Return closes the keyboard of a one-line
+# field; without it the next field can sit under the keyboard while Maestro still reports it visible.
+appId: com.greenthumbplantcare.debug
+name: iOS plants — add a plant without a photo (${NAME})
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "No plants yet"
+    commands:
+      - tapOn: "Add Plant"
+- runFlow:
+    when:
+      notVisible:
+        id: "addPlant_form"
+    commands:
+      - tapOn: "Add a new plant"
+- extendedWaitUntil:
+    visible:
+      id: "addPlant_form"
+    timeout: 10000
+- repeat:
+    times: ${LESS}
+    commands:
+      - tapOn: "Watering: decrease"
+- assertVisible:
+    id: "addPlant_water_value"
+    text: ${WATER}
+- tapOn:
+    id: "addPlant_lastWateredSummary"
+- extendedWaitUntil:
+    visible: "Maximum .*"
+    timeout: 10000
+- runFlow:
+    when:
+      true: ${PREV == 'yes'}
+    commands:
+      - tapOn: "Change to previous month"
+      - waitForAnimationToEnd
+- tapOn: ${DAY}
+- tapOn: "Done"
+- extendedWaitUntil:
+    notVisible: "Maximum .*"
+    timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: "addPlant_lastWateredSummary"
+    direction: UP
+- assertVisible:
+    id: "addPlant_lastWateredSummary"
+    text: ".*${SHORT}.*"
+- assertNotVisible: "Today, .*"
+- tapOn: "e.g., Monstera Deliciosa"
+- inputText: ${NAME}
+- pressKey: Enter
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      true: ${LOCATION != 'none'}
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: "addPlant_location"
+          direction: DOWN
+      - tapOn:
+          id: "addPlant_location"
+      - waitForAnimationToEnd
+      - inputText: ${LOCATION}
+      - pressKey: Enter
+      - waitForAnimationToEnd
+- runFlow:
+    when:
+      true: ${NOTES != 'none'}
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: "addPlant_notes"
+          direction: DOWN
+      - tapOn:
+          id: "addPlant_notes"
+      - waitForAnimationToEnd
+      - inputText: ${NOTES}
+- tapOn:
+    id: "addPlant_submit"
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      text: ".*${NAME}.*"
+    direction: DOWN
+    speed: 80
+    timeout: 30000
+    waitToSettleTimeoutMs: 500
+- takeScreenshot: dashboard-after-add

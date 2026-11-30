@@ -20,8 +20,14 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.runDesktopComposeUiTest
+// v2, а не runDesktopComposeUiTest: тот создаёт DesktopComposeUiTest с useStandardTestDispatcherForComposition = false,
+// то есть композиция получает UnconfinedTestDispatcher. Тогда в CaptionDialog корутина rememberCoroutineScope после
+// upload (Ktor, Room) продолжается прямо на воркере IO, и onClose зовёт там clearFocus(), пока кадр рисуется на потоке
+// AWT: «Detected multithreaded access to SnapshotStateObserver» или потерянный сброс фокуса. v2 ставит продолжение в
+// очередь StandardTestDispatcher, и тестовые часы выполняют его на потоке AWT вместе с кадрами.
+import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandler
 import io.ktor.client.engine.mock.respond
@@ -190,12 +196,31 @@ class PlantDetailFocusTest {
         assertEquals(0, focused.fetchSemanticsNodes().size, "no field keeps focus after the dialog closed")
     }
 
+    /** VAL-TAB-020: a rotation recreates the Activity; the note being typed stays in the field. */
+    @Test
+    fun typedNote_survivesRecreation() {
+        val server = Server()
+        val repo = openRepo(server)
+        runSkikoComposeUiTest {
+            val recreation = site.xmpp.greenthumb.ui.Recreation(this)
+            recreation.setContent { TimelineAndJournal(repo, TimelinePick()) }
+            focusNote()
+            onNode(noteInput).performTextInput("Draft note")
+            waitForIdle()
+
+            recreation.recreate()
+
+            waitUntil(timeoutMillis = TIMEOUT) { onAllNodes(noteInput).fetchSemanticsNodes().isNotEmpty() }
+            onNode(noteInput).assertTextEquals("Draft note", includeEditableText = true)
+        }
+    }
+
     @Test
     fun captionSaveAndCancel_leaveNoFieldFocused_andNoteFieldStillTakesText() {
         val server = Server()
         val repo = openRepo(server)
         val pick = TimelinePick()
-        runDesktopComposeUiTest {
+        runSkikoComposeUiTest {
             setContent { TimelineAndJournal(repo, pick) }
 
             // Cancel path.
@@ -228,7 +253,7 @@ class PlantDetailFocusTest {
     fun photoViewerAndNoteDeleteConfirmation_leaveNoFieldFocused() {
         val server = Server()
         val repo = openRepo(server)
-        runDesktopComposeUiTest {
+        runSkikoComposeUiTest {
             setContent { TimelineAndJournal(repo, TimelinePick()) }
 
             // Full-screen photo with its delete confirmation, both cancelled.

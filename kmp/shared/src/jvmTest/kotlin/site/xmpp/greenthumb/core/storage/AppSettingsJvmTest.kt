@@ -1,8 +1,16 @@
 package site.xmpp.greenthumb.core.storage
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import site.xmpp.greenthumb.core.network.UserDto
+import site.xmpp.greenthumb.core.platform.AppLanguageMirror
+import site.xmpp.greenthumb.core.platform.SettledLanguage
+import site.xmpp.greenthumb.core.platform.rememberAppLanguageMirror
+import site.xmpp.greenthumb.core.platform.settledAppLanguage
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.deleteRecursively
@@ -84,6 +92,168 @@ class AppSettingsJvmTest {
     }
 
     @Test
+    fun push_language_sync_is_per_user_and_mirror_record_and_language_clear_persist() = runBlocking {
+        val writer = newStorage()
+        assertEquals(emptySet(), writer.pushLanguageSyncedUsers())
+        writer.setPushLanguageSent("90", "en")
+        writer.setPushLanguageSent("91", "ru")
+        writer.setLanguage(AppLanguage.Ru)
+        writer.setMirroredAppLanguage("ru")
+        writer.close()
+        activeStores.remove(writer)
+
+        val reader = newStorage()
+        assertEquals("en", reader.getPushLanguageSent("90"))
+        assertEquals("ru", reader.getPushLanguageSent("91"))
+        assertNull(reader.getPushLanguageSent("92"))
+        assertEquals(setOf("90", "91"), reader.pushLanguageSyncedUsers())
+        assertEquals("ru", reader.getMirroredAppLanguage())
+        reader.clearLanguage()
+        reader.setMirroredAppLanguage(null)
+        assertNull(reader.getLanguage())
+        assertNull(reader.language.first())
+        assertNull(reader.getMirroredAppLanguage())
+        assertEquals("en", reader.getPushLanguageSent("90"), "сброс языка не трогает сверки пушей")
+    }
+
+    @Test
+    fun interrupted_system_reset_does_not_readopt_the_old_android_override() = runBlocking {
+        val writer = newStorage()
+        writer.setLanguage(AppLanguage.Ru)
+        writer.setMirroredAppLanguage("ru")
+        writer.requestAppLanguageMirror(null, "ru")
+        rememberAppLanguageMirror(writer, null) { false }
+        writer.close()
+        activeStores.remove(writer)
+
+        val reader = newStorage()
+        assertEquals("ru", reader.getAppLanguageMirrorBaseline())
+        assertEquals("ru", reader.getMirroredAppLanguage())
+        assertEquals(SettledLanguage(null, null), settledAppLanguage(reader, "ru").first())
+        rememberAppLanguageMirror(reader, null) { true }
+        assertNull(reader.getAppLanguageMirrorBaseline())
+        assertNull(reader.getMirroredAppLanguage())
+        assertEquals(SettledLanguage(null, null), settledAppLanguage(reader, null).first())
+    }
+
+    @Test
+    fun explicit_language_supersedes_a_pending_reset() = runBlocking {
+        val storage = newStorage()
+        storage.setLanguage(AppLanguage.Ru)
+        storage.setMirroredAppLanguage("ru")
+        storage.requestAppLanguageMirror(null, "ru")
+        storage.requestAppLanguageMirror(AppLanguage.En, "ru")
+        assertEquals(SettledLanguage(AppLanguage.En, AppLanguage.En), settledAppLanguage(storage, "ru").first())
+        rememberAppLanguageMirror(storage, "en") { true }
+        storage.finishAppLanguageMirror(null)
+        assertNull(storage.getAppLanguageMirrorBaseline())
+        assertEquals(AppLanguage.En, storage.getLanguage())
+        assertEquals("en", storage.getMirroredAppLanguage())
+    }
+
+    @Test
+    fun android_settings_choice_supersedes_a_pending_system_reset() = runBlocking {
+        val storage = newStorage()
+        storage.setLanguage(AppLanguage.Ru)
+        storage.setMirroredAppLanguage("ru")
+        storage.requestAppLanguageMirror(null, "ru")
+        assertEquals(SettledLanguage(AppLanguage.En, null), settledAppLanguage(storage, "en").first())
+        assertNull(storage.getAppLanguageMirrorBaseline())
+    }
+
+    @Test
+    fun reselecting_system_retries_a_rejected_setter_without_a_new_language_emission() = runBlocking {
+        val storage = newStorage()
+        storage.setLanguage(AppLanguage.Ru)
+        storage.setMirroredAppLanguage("ru")
+        var os: String? = "ru"
+        var calls = 0
+        val mirror = AppLanguageMirror({ os }) { tag ->
+            if (++calls == 1) false else {
+                os = tag
+                true
+            }
+        }
+        mirror.choose(storage, null)
+        assertEquals("ru", os)
+        assertEquals("ru", storage.getMirroredAppLanguage())
+        mirror.choose(storage, null)
+        assertEquals(2, calls)
+        assertNull(os)
+        assertNull(storage.getMirroredAppLanguage())
+        assertNull(storage.getAppLanguageMirrorBaseline())
+    }
+
+    @Test
+    fun overlapping_choices_write_android_before_the_next_choice_captures_its_baseline() = runBlocking {
+        val storage = newStorage()
+        storage.setLanguage(AppLanguage.Ru)
+        storage.setMirroredAppLanguage("ru")
+        val firstSaved = CompletableDeferred<Unit>()
+        val completeFirst = CompletableDeferred<Unit>()
+        val delayedStore = object : AppPreferencesStore by storage {
+            override suspend fun requestAppLanguageMirror(language: AppLanguage?, systemOverride: String?) {
+                storage.requestAppLanguageMirror(language, systemOverride)
+                if (language == null) {
+                    firstSaved.complete(Unit)
+                    completeFirst.await()
+                }
+            }
+        }
+        var os: String? = "ru"
+        val mirror = AppLanguageMirror({ os }) { tag ->
+            if (tag == "en") false else {
+                os = tag
+                true
+            }
+        }
+        val reset = launch { mirror.choose(delayedStore, null) }
+        firstSaved.await()
+        val english = launch(start = CoroutineStart.UNDISPATCHED) { mirror.choose(delayedStore, AppLanguage.En) }
+        val whileResetInFlight = storage.getLanguage()
+        completeFirst.complete(Unit)
+        reset.join()
+        english.join()
+        assertNull(whileResetInFlight)
+        assertNull(os)
+        assertEquals("", storage.getAppLanguageMirrorBaseline())
+        assertEquals(SettledLanguage(AppLanguage.En, AppLanguage.En), settledAppLanguage(storage, os).first())
+    }
+
+    @Test
+    fun recreated_activity_reads_android_only_after_the_in_flight_picker_write() = runBlocking {
+        val storage = newStorage()
+        storage.setLanguage(AppLanguage.Ru)
+        storage.setMirroredAppLanguage("ru")
+        val pickerSaved = CompletableDeferred<Unit>()
+        val finishPicker = CompletableDeferred<Unit>()
+        val delayedStore = object : AppPreferencesStore by storage {
+            override suspend fun requestAppLanguageMirror(language: AppLanguage?, systemOverride: String?) {
+                storage.requestAppLanguageMirror(language, systemOverride)
+                pickerSaved.complete(Unit)
+                finishPicker.await()
+            }
+        }
+        var os: String? = "ru"
+        val reads = mutableListOf<String?>()
+        val mirror = AppLanguageMirror({ os.also { reads += it } }) { tag ->
+            os = tag
+            true
+        }
+        val picker = launch { mirror.choose(delayedStore, AppLanguage.En) }
+        pickerSaved.await()
+        val recreated = async(start = CoroutineStart.UNDISPATCHED) { mirror.settle(storage) }
+        val readsWhilePickerWasWaiting = reads.toList()
+        finishPicker.complete(Unit)
+        picker.join()
+        assertEquals(AppLanguage.En, recreated.await())
+        assertEquals(listOf<String?>("ru"), readsWhilePickerWasWaiting)
+        assertEquals(listOf<String?>("ru", "en"), reads.toList())
+        assertEquals(AppLanguage.En, storage.getLanguage())
+        assertEquals("en", os)
+    }
+
+    @Test
     fun set_then_read_roundtrip_all_fields() = runBlocking {
         val storage = newStorage()
 
@@ -144,6 +314,24 @@ class AppSettingsJvmTest {
     }
 
     @Test
+    fun non_shipped_saved_language_reads_as_absent() = runBlocking {
+        val storage = newStorage()
+        storage.setLanguage(AppLanguage.Ar)
+
+        assertNull(storage.getLanguage())
+        assertNull(storage.language.first())
+
+        storage.applyLegacyHandoffValues(
+            language = AppLanguage.Ar,
+            theme = null,
+            layoutMode = null,
+            introSeen = null,
+        )
+        assertNull(storage.getLanguage())
+        assertNull(storage.language.first())
+    }
+
+    @Test
     fun clear_cached_user_keeps_other_settings() = runBlocking {
         val storage = newStorage()
         storage.setLanguage(AppLanguage.Ru)
@@ -182,8 +370,11 @@ class AppSettingsJvmTest {
     @Test
     fun fromWire_unknown_values_are_null() {
         assertNull(AppLanguage.fromWire(null))
-        assertNull(AppLanguage.fromWire("fr"))
-        assertNull(AppLanguage.fromWire("RU"))
+        assertNull(AppLanguage.fromWire("sv"))
+        assertNull(AppLanguage.fromWire("xx"))
+        assertNull(AppLanguage.fromWire(""))
+        assertEquals(AppLanguage.Fr, AppLanguage.fromWire("fr"))
+        assertEquals(AppLanguage.Ru, AppLanguage.fromWire("RU"))
         assertEquals(AppLanguage.En, AppLanguage.fromWire("en"))
         assertEquals(AppLanguage.Ru, AppLanguage.fromWire("ru"))
 
@@ -237,5 +428,23 @@ class AppSettingsJvmTest {
         assertEquals(ThemePreference.Dark, reader.getTheme())
         assertEquals(LayoutMode.Grid, reader.getLayoutMode())
         assertTrue(reader.isIntroSeen())
+    }
+
+    @Test
+    fun watering_suggestion_marks_are_per_user_and_plant_and_survive_restart_and_sign_out() = runBlocking {
+        val first = newStorage()
+        assertNull(first.getWateringSuggestionMark("24", "p1"))
+        first.setWateringSuggestionMark("24", "p1", "2026-11-16T09:00:00.000Z e5")
+        first.setCachedUser(testUser())
+        first.clearCachedUser()
+        assertNull(first.getWateringSuggestionMark("24", "p2"))
+        assertNull(first.getWateringSuggestionMark("25", "p1"))
+        first.close()
+        activeStores.remove(first)
+
+        val second = newStorage()
+        assertEquals("2026-11-16T09:00:00.000Z e5", second.getWateringSuggestionMark("24", "p1"))
+        second.setWateringSuggestionMark("24", "p1", "2026-11-20T09:00:00.000Z e9")
+        assertEquals("2026-11-20T09:00:00.000Z e9", second.getWateringSuggestionMark("24", "p1"))
     }
 }

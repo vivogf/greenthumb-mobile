@@ -69,7 +69,7 @@ name: GreenThumb language row with nothing saved
 - assertVisible:
     checked: true
     containsDescendants:
-      - text: "Русский"
+      - text: "Как в системе"
 - assertNotVisible:
     checked: true
     containsDescendants:

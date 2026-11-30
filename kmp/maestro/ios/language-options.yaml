@@ -1,0 +1,12 @@
+# The open "Choose Language" picker: exactly English and Русский, no "system" entry (architecture §11).
+# Used by language-pick.yaml and language-dashboard.yaml.
+appId: com.greenthumbplantcare.debug
+name: iOS language — picker options
+---
+- assertVisible:
+    text: "English"
+    below: "(Choose Language|Выберите язык)"
+- assertVisible:
+    text: "Русский"
+    below: "(Choose Language|Выберите язык)"
+- assertNotVisible: "(?i).*(system|device|automatic|как в системе|систем|устройств).*"

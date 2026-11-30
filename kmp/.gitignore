@@ -3,3 +3,14 @@ build/
 .kotlin/
 local.properties
 .DS_Store
+hs_err_pid*.log
+
+# iOS: the Xcode project is generated from iosApp/project.yml (xcodegen generate);
+# DerivedData and SwiftPM checkouts live in iosApp/build.
+iosApp/GreenThumb.xcodeproj/
+iosApp/build/
+
+# The repository root ignores every ios/ folder (legacy Expo prebuild); these ios/
+# folders are source: the Kotlin package site.xmpp.greenthumb.ios and the iOS Maestro flows.
+!shared/src/ios*/kotlin/site/xmpp/greenthumb/ios/
+!maestro/ios/

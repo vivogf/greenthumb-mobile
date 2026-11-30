@@ -1,0 +1,33 @@
+# VAL-SHELL-006 (m1-ios-ui-adaptation): the plant notes field and its Save button stay above the
+# software keyboard. Start signed in with a plant named "Fern Alpha" (any account), English UI.
+# The flow ends with the keyboard up; read the frames with `axe describe-ui` and check that
+# plantDetail_notesInput and plantDetail_notesSave end above the keyboard top (y ≈ 546 on iPhone 17).
+# The simulator needs the software keyboard (HardwareKeyboardLastSeen = NO, see README).
+appId: com.greenthumbplantcare.debug
+name: iOS shell — notes field and Save above the keyboard (VAL-SHELL-006)
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- tapOn: "Fern Alpha"
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_name"
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      id: "plantDetail_notesEdit"
+    direction: DOWN
+- tapOn:
+    id: "plantDetail_notesEdit"
+- tapOn:
+    id: "plantDetail_notesInput"
+- inputText: "abc"
+- waitForAnimationToEnd
+- assertVisible:
+    id: "plantDetail_notesInput"
+    text: "abc"
+- assertVisible:
+    id: "plantDetail_notesSave"
+- takeScreenshot: notes-keyboard

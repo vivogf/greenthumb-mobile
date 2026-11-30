@@ -26,7 +26,18 @@ public object MutationType {
 
     /** A care journal entry; payload [DeleteEventPayload], snapshot the plant. */
     public const val DELETE_EVENT: String = "delete_event"
+
+    /** Перенос полива одного растения; payload [PostponePayload], снимок — растение. */
+    public const val POSTPONE: String = "postpone"
 }
+
+/** Тело досылки `postpone`: [on] — дата нажатия, досылка её не меняет. */
+@Serializable
+public data class PostponePayload(
+    val days: Int,
+    @SerialName("soil_moist") val soilMoist: Boolean?,
+    val on: String,
+)
 
 /** Тело досылки `water`: PATCH той же даты, что уже записана локально. */
 @Serializable
@@ -63,6 +74,7 @@ public fun PlantDto.toEntity(): PlantEntity = PlantEntity(
     createdAt = createdAt,
     speciesId = speciesId,
     speciesName = speciesName,
+    snoozedUntil = snoozedUntil,
 )
 
 public fun PlantEntity.toDto(): PlantDto = PlantDto(
@@ -83,6 +95,7 @@ public fun PlantEntity.toDto(): PlantDto = PlantDto(
     createdAt = createdAt,
     speciesId = speciesId,
     speciesName = speciesName,
+    snoozedUntil = snoozedUntil,
 )
 
 public fun InsertPlantDto.toOptimisticEntity(
@@ -113,8 +126,12 @@ public fun InsertPlantDto.toOptimisticEntity(
  * Локальное применение PATCH. Обязательные колонки не принимают [Patch.Null]
  * (в Room они NOT NULL) — такое поле остаётся как было. Nullable-уход
  * сбрасывается в null.
+ *
+ * Отсрочка полива снимается только когда дата полива сдвигается вперёд —
+ * как на сервере; исправление даты назад отсрочку сохраняет.
  */
 public fun PlantEntity.applying(patch: PatchPlantDto): PlantEntity = copy(
+    snoozedUntil = snoozeAfterWatering(lastWateredDate, patch.lastWateredDate.keepRequired(lastWateredDate), snoozedUntil),
     name = patch.name.keepRequired(name),
     location = patch.location.keepRequired(location),
     photoUrl = patch.photoUrl.keepRequired(photoUrl),
@@ -141,3 +158,9 @@ private fun <T> Patch<T>.keepNullable(current: T?): T? = when (this) {
     is Patch.Null -> null
     is Patch.Absent -> current
 }
+
+/** Snooze после смены даты полива [last] → [next]: снимается, только когда дата сдвинулась вперёд. */
+public fun snoozeAfterWatering(last: String, next: String, snoozedUntil: String?): String? =
+    if (next.take(DATE_PREFIX) > last.take(DATE_PREFIX)) null else snoozedUntil
+
+private const val DATE_PREFIX = 10

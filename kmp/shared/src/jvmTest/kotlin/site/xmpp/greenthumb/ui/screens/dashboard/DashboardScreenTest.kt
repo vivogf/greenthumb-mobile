@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -27,6 +28,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
@@ -239,6 +241,13 @@ class DashboardScreenTest {
 
         var waterAllCount = 0
         var postponeAllCount = 0
+
+        /** Days since the fixture's Fern and Monstera were watered; a test moves them to edit the server row. */
+        @Volatile var fernWateredAgo = 10L
+        @Volatile var monsteraWateredAgo = 1L
+
+        /** Пока флаг стоит, POST /api/plants/postpone-all отвечает 500. */
+        @Volatile var failPostponeAll = false
         val bulkRequests = mutableListOf<String>()
 
         private val JSON_HEADERS = headersOf("Content-Type", "application/json")
@@ -279,9 +288,9 @@ class DashboardScreenTest {
                     """"photo_url":"","water_frequency_days":7,"last_watered_date":"$lastWatered",""" +
                     """"notes":"","created_at":"2026-09-01T10:00:00.000Z"}"""
             return "[" + listOf(
-                plant("fern", "Fern", "Living Room", daysAgo(10)), // −3 дня → overdue
+                plant("fern", "Fern", "Living Room", daysAgo(fernWateredAgo)), // −3 дня → overdue
                 plant("basil", "Basil", "Kitchen", daysAgo(7)), // 0 → water today
-                plant("monstera", "Monstera", "Balcony", daysAgo(1)), // +6 → healthy
+                plant("monstera", "Monstera", "Balcony", daysAgo(monsteraWateredAgo)), // +6 → healthy
             ).joinToString(separator = ",") + "]"
         }
 
@@ -312,7 +321,11 @@ class DashboardScreenTest {
                     if (path.endsWith("water-all")) waterAllCount++ else postponeAllCount++
                     val body = (request.body as? TextContent)?.text.orEmpty()
                     bulkRequests += "${request.method.value} $path body=[$body]"
-                    respond("""{"success":true,"count":2}""", HttpStatusCode.OK, JSON_HEADERS)
+                    if (failPostponeAll && path.endsWith("postpone-all")) {
+                        respond("""{"error":"postpone failed"}""", HttpStatusCode.InternalServerError, JSON_HEADERS)
+                    } else {
+                        respond("""{"success":true,"count":2}""", HttpStatusCode.OK, JSON_HEADERS)
+                    }
                 }
                 path.startsWith("/api/plants/") && request.method == HttpMethod.Patch -> {
                     patchCount++
@@ -427,11 +440,17 @@ class DashboardScreenTest {
 
     /**
      * One pull-down gesture in the content area below the header, search and
-     * chips (the desktop test window is 1024×768).
+     * chips (the desktop test window is 1024×768, so the dashboard is two-pane
+     * and the list is the left pane).
      */
     private fun androidx.compose.ui.test.ComposeUiTest.pullDownOnce() {
         onRoot().performTouchInput {
-            swipeDown(startY = height * 0.45f, endY = height * 0.85f, durationMillis = 400)
+            val x = width * 0.15f
+            swipe(
+                start = androidx.compose.ui.geometry.Offset(x, height * 0.45f),
+                end = androidx.compose.ui.geometry.Offset(x, height * 0.85f),
+                durationMillis = 400,
+            )
         }
     }
 
@@ -562,6 +581,36 @@ class DashboardScreenTest {
             // у Fern больше нет.
             waitUntilAtLeastOneExists(hasText("7 days left"), TIMEOUT)
             waitUntilDoesNotExist(hasContentDescription("Water plant Fern"), TIMEOUT)
+
+            runOnIdle { graph.close() }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Правка на сервере без смены класса статуса: открытый список обновляет пилюлю
+    // ------------------------------------------------------------------
+
+    @Test
+    fun server_edit_within_the_same_status_class_updates_the_open_cards_pills() {
+        val graph = newHarness()
+        presetEnglishSignedOut()
+        runDesktopComposeUiTest {
+            setContent { App(graph.session, graph.connectivity, graph.opener, graph.settings, graph.push) }
+            openDashboard()
+            waitUntilAtLeastOneExists(hasSubText("3 days overdue"), TIMEOUT)
+            waitUntilAtLeastOneExists(hasText("6 days left"), TIMEOUT)
+
+            // overdue → overdue and healthy → healthy: same keys, same classes, new day counts.
+            graph.server.fernWateredAgo = 14
+            graph.server.monsteraWateredAgo = 3
+            val before = graph.server.getCount
+            pullDownOnce()
+            assertOneRefresh(before)
+
+            waitUntilAtLeastOneExists(hasSubText("7 days overdue"), TIMEOUT)
+            waitUntilAtLeastOneExists(hasText("4 days left"), TIMEOUT)
+            waitUntilDoesNotExist(hasSubText("3 days overdue"), TIMEOUT)
+            waitUntilDoesNotExist(hasText("6 days left"), TIMEOUT)
 
             runOnIdle { graph.close() }
         }
@@ -846,6 +895,11 @@ class DashboardScreenTest {
             openDashboard(firstVisible = names.first())
             runBlocking { graph.settings.setLanguage(language) }
             waitForIdle()
+            // Смена языка пересоздаёт дерево под key(locale): сетка может вернуться не в том же кадре.
+            waitUntil(timeoutMillis = TIMEOUT) {
+                onAllNodesWithTag("dashboard_grid_name_word${names.lastIndex}", useUnmergedTree = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
             for ((index, name) in names.withIndex()) {
                 val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
                 onNodeWithTag("dashboard_grid_name_word$index", useUnmergedTree = true)
@@ -1095,11 +1149,12 @@ class DashboardScreenTest {
                 .joinToString(" ") { it.text }
             assertTrue(scope.contains("every plant that needs water"), scope)
             assertTrue(scope.contains("hidden by search"), scope)
-            assertTrue(scope.contains("last watering to yesterday"), scope)
+            assertTrue(scope.contains("reminds you about them tomorrow"), scope)
+            assertTrue(scope.contains("keeps their watering date"), scope)
             assertTrue(!scope.contains("day later") && !scope.contains("by one day"), "no one-day shift promise: $scope")
             assertTrue(scope.none { it.isDigit() }, "no local count claim: $scope")
 
-            // Requests are unchanged: one bare POST each, the server chooses the plants.
+            // Один POST на кнопку, набор растений выбирает сервер; перенос просит snooze.
             clickAt(hasClickAction() and hasText("Postpone All"))
             waitUntil(timeoutMillis = TIMEOUT) { graph.server.postponeAllCount == 1 }
             waitForIdle()
@@ -1108,15 +1163,59 @@ class DashboardScreenTest {
             waitUntil(timeoutMillis = TIMEOUT) { graph.server.waterAllCount == 1 }
             waitForIdle()
             assertEquals(
-                listOf("POST /api/plants/postpone-all body=[]", "POST /api/plants/water-all body=[]"),
+                listOf("""POST /api/plants/postpone-all body=[{"mode":"snooze"}]""", "POST /api/plants/water-all body=[]"),
                 graph.server.bulkRequests.toList(),
             )
 
             runOnIdle { graph.close() }
         }
     }
+
+    @Test
+    fun postpone_all_offline_says_network_needed_and_sends_nothing() {
+        val graph = newHarness()
+        presetEnglishSignedOut()
+        runDesktopComposeUiTest {
+            setContent { App(graph.session, graph.connectivity, graph.opener, graph.settings, graph.push) }
+            openDashboard()
+            clickAt(hasClickAction() and hasText("Water (2)"))
+            waitUntilAtLeastOneExists(hasText("Postpone All"), TIMEOUT)
+            graph.connectivity.setOnline(false)
+            waitForIdle()
+            clickAt(hasClickAction() and hasText("Postpone All"))
+            waitUntilAtLeastOneExists(hasText(POSTPONE_OFFLINE_EN), TIMEOUT)
+            assertEquals(0, graph.server.postponeAllCount)
+            assertTrue(graph.server.bulkRequests.isEmpty())
+            onNodeWithText("Fern").assertExists()
+            onNodeWithText("Basil").assertExists()
+            runOnIdle { graph.close() }
+        }
+    }
+
+    @Test
+    fun postpone_all_server_error_shows_the_error_and_keeps_the_list() {
+        val graph = newHarness()
+        graph.server.failPostponeAll = true
+        presetEnglishSignedOut()
+        runDesktopComposeUiTest {
+            setContent { App(graph.session, graph.connectivity, graph.opener, graph.settings, graph.push) }
+            openDashboard()
+            clickAt(hasClickAction() and hasText("Water (2)"))
+            waitUntilAtLeastOneExists(hasText("Postpone All"), TIMEOUT)
+            clickAt(hasClickAction() and hasText("Postpone All"))
+            waitUntil(timeoutMillis = TIMEOUT) { graph.server.postponeAllCount == 1 }
+            waitUntilAtLeastOneExists(hasText("postpone failed", substring = true), TIMEOUT)
+            onNodeWithText("Fern").assertExists()
+            onNodeWithText("Basil").assertExists()
+            runOnIdle { graph.close() }
+        }
+    }
+
     private companion object {
         const val TIMEOUT: Long = 10_000L
+
+        const val POSTPONE_OFFLINE_EN: String =
+            "Postpone needs a network connection. Nothing was postponed. Try again when you are online."
 
         const val LOAD_FAILED_EN: String = "Could not load your plants. Check your connection and try again."
 

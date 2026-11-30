@@ -1,0 +1,66 @@
+# VAL-CATALOG-001/002/003: search the bundled species catalog from Add Plant → «Ещё параметры» →
+# "or choose a species from the list". Works in either UI language. No launchApp: run it right
+# after OFFLINE-LAUNCH (`simctl launch … -GTBaseURL http://127.0.0.1:9`) or a plain launch.
+# Start signed in on the Dashboard. Parameters (-e):
+#   QUERY   text typed into the search field (Cyrillic works with inputText on iOS)
+#   EXPECT  a scientific name that must show, or "none" for the no-match message
+#   SHOT    screenshot name
+# Ends with the species dialog open and the keyboard up; relaunch before the next flow.
+appId: com.greenthumbplantcare.debug
+name: iOS species catalog — search ${QUERY}
+---
+- extendedWaitUntil:
+    visible: "(My Plants|Мои растения)"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "(No plants yet|Пока нет растений)"
+    commands:
+      - tapOn: "(Add Plant|Добавить растение)"
+- runFlow:
+    when:
+      notVisible:
+        id: "addPlant_form"
+    commands:
+      - tapOn: "(Add a new plant|Добавить новое растение)"
+- extendedWaitUntil:
+    visible:
+      id: "addPlant_form"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: "addPlant_more"
+    direction: DOWN
+- tapOn:
+    id: "addPlant_more"
+- scrollUntilVisible:
+    element:
+      id: "addPlant_pickSpecies"
+    direction: DOWN
+- tapOn:
+    id: "addPlant_pickSpecies"
+- extendedWaitUntil:
+    visible: "(Name or scientific name|Название или латинское имя)"
+    timeout: 10000
+- assertVisible: "(Choose species|Выбрать вид)"
+- assertNotVisible: ".*([Oo]ffline|[Nn]etwork|[Nn]o connection|сеть|сети|связи).*"
+- tapOn: "(Name or scientific name|Название или латинское имя)"
+- waitForAnimationToEnd
+- inputText: ${QUERY}
+- runFlow:
+    when:
+      true: ${EXPECT != 'none'}
+    commands:
+      - extendedWaitUntil:
+          visible: ${EXPECT}
+          timeout: 5000
+      - assertNotVisible: "(No species found|Ничего не найдено)"
+- runFlow:
+    when:
+      true: ${EXPECT == 'none'}
+    commands:
+      - extendedWaitUntil:
+          visible: "(No species found|Ничего не найдено)"
+          timeout: 5000
+- assertNotVisible: ".*([Oo]ffline|[Nn]etwork|[Nn]o connection|сеть|сети|связи).*"
+- takeScreenshot: ${SHOT}

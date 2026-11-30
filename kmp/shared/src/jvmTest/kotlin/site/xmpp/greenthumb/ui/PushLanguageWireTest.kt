@@ -99,7 +99,8 @@ class PushLanguageWireTest {
     }
 
     private class FakeSettings : AppPreferencesStore {
-        val map = mutableMapOf<String, String>()
+        // Пишет scope фолловера, читает поток теста (waitUntil).
+        val map = java.util.concurrent.ConcurrentHashMap<String, String>()
         private val languageState = MutableStateFlow<AppLanguage?>(null)
         private val themeState = MutableStateFlow<ThemePreference?>(null)
         private val layoutState = MutableStateFlow<LayoutMode?>(null)
@@ -137,6 +138,17 @@ class PushLanguageWireTest {
             map[AppSettingsKeys.INTRO_SEEN] = "1"
             introState.value = true
         }
+
+        override suspend fun getPushLanguageSent(userId: String): String? =
+            map[AppSettingsKeys.pushLanguageSent(userId)]
+
+        override suspend fun setPushLanguageSent(userId: String, language: String) {
+            map[AppSettingsKeys.pushLanguageSent(userId)] = language
+        }
+
+        override suspend fun pushLanguageSyncedUsers(): Set<String> =
+            map.keys.filter { it.startsWith(AppSettingsKeys.PUSH_LANGUAGE_SENT_PREFIX) }
+                .map { it.removePrefix(AppSettingsKeys.PUSH_LANGUAGE_SENT_PREFIX) }.toSet()
 
         override suspend fun getCachedUser(): UserDto? = cachedUserState.value
 
@@ -375,6 +387,60 @@ class PushLanguageWireTest {
                 "тело POST subscribe-fcm при en: $enBody",
             )
 
+            runOnIdle { graph.close() }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Смена языка при включённых пушах переподписывает без тумблера (VAL-I18N-011, §9 Q3)
+    // ------------------------------------------------------------------
+
+    @Test
+    fun languageSwitchWithPushOnResubscribesWithTheNewCode() {
+        val graph = newHarness()
+        runBlocking { graph.settings.setLanguage(AppLanguage.Ru) }
+        graph.push.statusValue = true
+        runDesktopComposeUiTest {
+            setContent { App(graph.session, graph.connectivity, graph.opener, graph.settings, graph.push) }
+            waitUntilAtLeastOneExists(hasText("Растения"), TIMEOUT)
+            // Старт с тем же языком — без лишней переподписки.
+            waitForIdle()
+            assertEquals(0, graph.server.postsToSubscribeFcm().size)
+
+            runBlocking { graph.settings.setLanguage(AppLanguage.En) }
+            waitUntil(timeoutMillis = TIMEOUT) { graph.server.postsToSubscribeFcm().size == 1 }
+            assertTrue(graph.server.postsToSubscribeFcm().single().body!!.contains("\"language\":\"en\""))
+
+            // Пуши выключены — смена языка подписку не создаёт. Follower записывает сверку ru только после
+            // ответа о статусе подписки: дождаться записи, затем считать запросы.
+            graph.push.statusValue = false
+            runBlocking { graph.settings.setLanguage(AppLanguage.Ru) }
+            waitUntilAtLeastOneExists(hasText("Растения"), TIMEOUT)
+            waitUntil(timeoutMillis = TIMEOUT) { graph.settings.map[AppSettingsKeys.pushLanguageSent("91")] == "ru" }
+            waitForIdle()
+            assertEquals(1, graph.server.postsToSubscribeFcm().size)
+
+            runOnIdle { graph.close() }
+        }
+    }
+
+    @Test
+    fun secondAccountOnTheDeviceMovesItsSubscriptionOnce() {
+        // Аккаунт 90 сверил en на этом устройстве; в пикере сохранён en. Входит аккаунт 91 с включёнными пушами.
+        val graph = newHarness()
+        runBlocking {
+            graph.settings.setLanguage(AppLanguage.En)
+            graph.settings.setPushLanguageSent("90", "en")
+        }
+        graph.push.statusValue = true
+        runDesktopComposeUiTest {
+            setContent { App(graph.session, graph.connectivity, graph.opener, graph.settings, graph.push) }
+            waitUntilAtLeastOneExists(hasText("Plants"), TIMEOUT)
+            waitUntil(timeoutMillis = TIMEOUT) { graph.server.postsToSubscribeFcm().size == 1 }
+            assertTrue(graph.server.postsToSubscribeFcm().single().body!!.contains("\"language\":\"en\""))
+            waitUntil(timeoutMillis = TIMEOUT) { graph.settings.map[AppSettingsKeys.pushLanguageSent("91")] == "en" }
+            waitForIdle()
+            assertEquals(1, graph.server.postsToSubscribeFcm().size, "один переезд")
             runOnIdle { graph.close() }
         }
     }

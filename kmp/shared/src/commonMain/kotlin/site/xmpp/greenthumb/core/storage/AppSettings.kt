@@ -15,6 +15,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import site.xmpp.greenthumb.core.network.UserDto
 
+private val appLanguageMirrorBaselineKey = stringPreferencesKey("app_language_mirror_baseline")
+
 /**
  * Кроссплатформенное хранилище настроек поверх androidx.datastore-preferences
  * 1.2.1 — architecture.md §6, VAL-STOR-002.
@@ -62,13 +64,17 @@ import site.xmpp.greenthumb.core.network.UserDto
  * - androidMain: filesDir/greenthumb_settings.preferences_pb (domain "file").
  *   Файл исключён из Auto Backup, cloud-backup и device-transfer: старые
  *   сборки писали в cached_user plaintext recovery_key, а cached_user —
- *   данные аккаунта. На устройстве файл остаётся и переживает рестарт процесса.
+ *   данные аккаунта. На устройстве файл остаётся и переживает рестарт процесса;
+ * - iosMain: Application Support/settings/greenthumb_settings.preferences_pb,
+ *   файл и каталог исключены из iCloud-бэкапа (NSURLIsExcludedFromBackupKey).
  */
 public expect class AppSettings(appContext: Any) : AppPreferencesStore {
-    /** Язык интерфейса или null (не задан). */
+    /** Поставляемый язык интерфейса или null (не задан либо сохранено скрытое/неизвестное значение). */
     override suspend fun getLanguage(): AppLanguage?
 
     override suspend fun setLanguage(language: AppLanguage)
+
+    override suspend fun clearLanguage()
 
     /** Режим отображения дашборда или null (не задан; RN-дефолт list). */
     override suspend fun getLayoutMode(): LayoutMode?
@@ -97,6 +103,21 @@ public expect class AppSettings(appContext: Any) : AppPreferencesStore {
     override suspend fun isSessionEnded(): Boolean
 
     override suspend fun setSessionEnded(ended: Boolean)
+
+    /** Отметка решения по подсказке полива для user + plant или null. */
+    override suspend fun getWateringSuggestionMark(userId: String, plantId: String): String?
+
+    override suspend fun setWateringSuggestionMark(userId: String, plantId: String, mark: String)
+
+    override suspend fun getPushLanguageSent(userId: String): String?
+
+    override suspend fun setPushLanguageSent(userId: String, language: String)
+
+    override suspend fun pushLanguageSyncedUsers(): Set<String>
+
+    override suspend fun getMirroredAppLanguage(): String?
+
+    override suspend fun setMirroredAppLanguage(tag: String?)
 
     /** Реактивное чтение (null = не задано) — без перезапуска процесса. */
     override val language: Flow<AppLanguage?>
@@ -143,20 +164,86 @@ public object AppSettingsKeys {
      * Не INTRO_SEEN: тот флаг ставит и handoff из Expo.
      */
     public const val SESSION_ENDED: String = "session_ended"
+
+    /** Префикс ключа языка последней сверки подписки на пуши (PushLanguageFollower), за ним — id пользователя. */
+    public const val PUSH_LANGUAGE_SENT_PREFIX: String = "push_language_sent:"
+
+    /** Язык последней сверки подписки на пуши пользователя [userId] на этом устройстве. */
+    public fun pushLanguageSent(userId: String): String = PUSH_LANGUAGE_SENT_PREFIX + userId
+
+    /** Последний язык, записанный приложением в системный выбор языка приложения (LocaleManager). */
+    public const val MIRRORED_APP_LANGUAGE: String = "app_language_mirrored"
+
+    /** Отметка решения по подсказке полива одного растения одного пользователя. */
+    public fun wateringSuggestionMark(userId: String, plantId: String): String =
+        "watering_suggestion_mark:$userId:$plantId"
 }
 
 /**
- * Язык интерфейса. Нейминг значений — язык провода handoff-схемы Stage 0
- * (lib/storage.ts) и подписки пушей (subscribe language = 'ru'/'en').
+ * Язык интерфейса. [wire] — код BCP-47: значение `greenthumb_language`, поле `language` подписки пушей и
+ * диагностики, `lang` распознавания. Старые сохранённые значения 0.8.2 (`en`, `ru`) читаются как прежде.
+ * [nativeName] — подпись в пикере на самом языке (не переводится на язык UI).
  */
-public enum class AppLanguage(public val wire: String) {
-    En("en"),
-    Ru("ru");
+public enum class AppLanguage(public val wire: String, public val nativeName: String) {
+    En("en", "English"),
+    Ru("ru", "Русский"),
+    Es("es", "Español"),
+    PtBr("pt-BR", "Português (Brasil)"),
+    De("de", "Deutsch"),
+    Fr("fr", "Français"),
+    It("it", "Italiano"),
+    Tr("tr", "Türkçe"),
+    Pl("pl", "Polski"),
+    Uk("uk", "Українська"),
+    Id("id", "Bahasa Indonesia"),
+    Ja("ja", "日本語"),
+    Ko("ko", "한국어"),
+    ZhHans("zh-Hans", "简体中文"),
+    Hi("hi", "हिन्दी"),
+    Ar("ar", "العربية");
+
+    /** Справа налево (LocalLayoutDirection в AppEnvironment). */
+    public val isRtl: Boolean get() = this == Ar
+
+    /**
+     * Суффиксы папок ресурсов (`values-<суффикс>`, composeResources и androidApp res); у en — основная `values`.
+     * pt-BR лежит в `pt` (иначе pt-PT получит английский), zh-Hans — в `zh`, id — в `in` и `id` (одинаковые).
+     */
+    public val resourceFolders: List<String>
+        get() = when (this) {
+            En -> emptyList()
+            PtBr -> listOf("pt")
+            ZhHans -> listOf("zh")
+            Id -> listOf("in", "id")
+            else -> listOf(wire)
+        }
 
     public companion object {
-        /** Из строки провода; неизвестное/несуществующее значение — null. */
-        public fun fromWire(value: String?): AppLanguage? =
-            entries.firstOrNull { it.wire == value }
+        /**
+         * Языки, у которых есть перевод в сборке. Единственный список: по нему строится пикер профиля, а
+         * `androidApp/src/main/res/xml/locales_config.xml` обязан перечислять ровно эти коды
+         * (I18nPlumbingTest.localesConfigListsExactlyTheShippedLanguages и kmp/scripts/i18n_check.py). Непереведённый язык не предлагается.
+         */
+        public val shipped: List<AppLanguage> = listOf(En, Ru, Es, PtBr, De, Fr, It, Tr, Pl, Uk, Id, Ja, Ko, ZhHans, Hi)
+
+        /**
+         * Терпимый разбор: регистр и `_` не важны, регион и скрипт отбрасываются (`ru-RU` → ru, `en_US` → en),
+         * `pt*` → pt-BR, `zh*` → zh-Hans, устаревший андроидный `in` → id. Неизвестное или пустое — null.
+         */
+        public fun fromWire(value: String?): AppLanguage? {
+            val tag = value?.trim()?.replace('_', '-')?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
+            entries.firstOrNull { it.wire.lowercase() == tag }?.let { return it }
+            val primary = tag.substringBefore('-')
+            if (primary == "in") return Id
+            return entries.firstOrNull { it.wire.lowercase().substringBefore('-') == primary }
+        }
+
+        /**
+         * Терпимый разбор только языков, переведённых в этой сборке. Скрытый код (ar)
+         * остаётся в [entries] и [fromWire], но пользовательские пути обязаны идти через этот фильтр.
+         */
+        public fun shippedFromWire(value: String?): AppLanguage? =
+            fromWire(value)?.takeIf { it in shipped }
     }
 }
 
@@ -230,10 +317,41 @@ public abstract class PreferencesAppSettingsCore : AppPreferencesStore {
     // ------------------------------------------------------------------
 
     public override suspend fun getLanguage(): AppLanguage? =
-        AppLanguage.fromWire(readString(AppSettingsKeys.LANGUAGE))
+        AppLanguage.shippedFromWire(readString(AppSettingsKeys.LANGUAGE))
 
     public override suspend fun setLanguage(language: AppLanguage) {
-        writeString(AppSettingsKeys.LANGUAGE, language.wire)
+        writeLanguageChoice(language, mirrorBaseline = null)
+    }
+
+    public override suspend fun clearLanguage() {
+        writeLanguageChoice(null, mirrorBaseline = null)
+    }
+
+    public override suspend fun requestAppLanguageMirror(language: AppLanguage?, systemOverride: String?) {
+        writeLanguageChoice(language, mirrorBaseline = systemOverride.orEmpty())
+    }
+
+    private suspend fun writeLanguageChoice(language: AppLanguage?, mirrorBaseline: String?) {
+        val languageKey = stringPreferencesKey(AppSettingsKeys.LANGUAGE)
+        dataStore.edit { prefs ->
+            if (language == null) prefs.remove(languageKey) else prefs[languageKey] = language.wire
+            if (mirrorBaseline == null) prefs.remove(appLanguageMirrorBaselineKey)
+            else prefs[appLanguageMirrorBaselineKey] = mirrorBaseline
+        }
+    }
+
+    public override suspend fun getAppLanguageMirrorBaseline(): String? = dataStore.data.first()[appLanguageMirrorBaselineKey]
+
+    public override suspend fun finishAppLanguageMirror(tag: String?) {
+        val languageKey = stringPreferencesKey(AppSettingsKeys.LANGUAGE)
+        val mirrorKey = stringPreferencesKey(AppSettingsKeys.MIRRORED_APP_LANGUAGE)
+        dataStore.edit { prefs ->
+            // Новый выбор мог заменить запрос, пока LocaleManager пересоздавал Activity.
+            if (AppLanguage.shippedFromWire(prefs[languageKey])?.wire == tag) {
+                if (tag == null) prefs.remove(mirrorKey) else prefs[mirrorKey] = tag
+                prefs.remove(appLanguageMirrorBaselineKey)
+            }
+        }
     }
 
     public override suspend fun getLayoutMode(): LayoutMode? =
@@ -283,6 +401,33 @@ public abstract class PreferencesAppSettingsCore : AppPreferencesStore {
         }
     }
 
+    public override suspend fun getWateringSuggestionMark(userId: String, plantId: String): String? =
+        readString(AppSettingsKeys.wateringSuggestionMark(userId, plantId))
+
+    public override suspend fun getPushLanguageSent(userId: String): String? =
+        readString(AppSettingsKeys.pushLanguageSent(userId))
+
+    public override suspend fun setPushLanguageSent(userId: String, language: String) {
+        writeString(AppSettingsKeys.pushLanguageSent(userId), language)
+    }
+
+    public override suspend fun pushLanguageSyncedUsers(): Set<String> =
+        dataStore.data.first().asMap().keys.map { it.name }
+            .filter { it.startsWith(AppSettingsKeys.PUSH_LANGUAGE_SENT_PREFIX) }
+            .map { it.removePrefix(AppSettingsKeys.PUSH_LANGUAGE_SENT_PREFIX) }
+            .toSet()
+
+    public override suspend fun getMirroredAppLanguage(): String? = readString(AppSettingsKeys.MIRRORED_APP_LANGUAGE)
+
+    public override suspend fun setMirroredAppLanguage(tag: String?) {
+        if (tag == null) removeString(AppSettingsKeys.MIRRORED_APP_LANGUAGE)
+        else writeString(AppSettingsKeys.MIRRORED_APP_LANGUAGE, tag)
+    }
+
+    public override suspend fun setWateringSuggestionMark(userId: String, plantId: String, mark: String) {
+        writeString(AppSettingsKeys.wateringSuggestionMark(userId, plantId), mark)
+    }
+
     // ------------------------------------------------------------------
     // Flow (реактивность — обновление значения без перезапуска процесса)
     // by lazy: property-инициализатор базового класса не должен форсировать
@@ -290,7 +435,7 @@ public abstract class PreferencesAppSettingsCore : AppPreferencesStore {
     // ------------------------------------------------------------------
 
     public override val language: Flow<AppLanguage?> by lazy {
-        dataStore.data.map { AppLanguage.fromWire(it[stringPreferencesKey(AppSettingsKeys.LANGUAGE)]) }
+        dataStore.data.map { AppLanguage.shippedFromWire(it[stringPreferencesKey(AppSettingsKeys.LANGUAGE)]) }
             .distinctUntilChanged()
     }
 
@@ -329,7 +474,8 @@ public abstract class PreferencesAppSettingsCore : AppPreferencesStore {
         introSeen: Boolean?,
     ) {
         dataStore.edit { prefs ->
-            language?.let { prefs[stringPreferencesKey(AppSettingsKeys.LANGUAGE)] = it.wire }
+            language?.takeIf { it in AppLanguage.shipped }
+                ?.let { prefs[stringPreferencesKey(AppSettingsKeys.LANGUAGE)] = it.wire }
             theme?.let { prefs[stringPreferencesKey(AppSettingsKeys.THEME)] = it.wire }
             layoutMode?.let { prefs[stringPreferencesKey(AppSettingsKeys.LAYOUT_MODE)] = it.wire }
             // Уже увиденное интро не даунгрейдится (false в handoff не стирает).
@@ -349,6 +495,12 @@ public abstract class PreferencesAppSettingsCore : AppPreferencesStore {
     private suspend fun writeString(key: String, value: String) {
         writeMutex.withLock {
             dataStore.edit { prefs -> prefs[stringPreferencesKey(key)] = value }
+        }
+    }
+
+    private suspend fun removeString(key: String) {
+        writeMutex.withLock {
+            dataStore.edit { prefs -> prefs.remove(stringPreferencesKey(key)) }
         }
     }
 

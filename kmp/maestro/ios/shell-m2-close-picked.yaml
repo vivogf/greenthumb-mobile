@@ -1,0 +1,47 @@
+# VAL-SHELL-012 (m2-ios-ui-sweep): the Milestone 2 dialogs that need a picked photo close with their visible
+# control and save nothing. English UI. SHEET (-e):
+#   caption   continues shell-m2-keyboard.yaml FIELD=caption (dialog "New photo" open, "abc" typed):
+#             modal_header_leading ("Cancel") closes it; no new tile with "abc" (check the photo count on the server)
+#   identify  continues photo-add-open.yaml (ACTION=gallery) after photo-pick.sh of F-PLANT and
+#             addplant-identify.yaml: identify_close closes the species dialog; the form keeps its empty name
+appId: com.greenthumbplantcare.debug
+name: iOS shell — Milestone 2 dialogs close (${SHEET})
+---
+- runFlow:
+    when:
+      true: ${SHEET == 'caption'}
+    commands:
+      - assertVisible:
+          id: "modal_header_leading"
+          text: "Cancel"
+      - tapOn:
+          id: "modal_header_leading"
+      - extendedWaitUntil:
+          notVisible:
+            id: "timeline_captionDialog"
+          timeout: 5000
+      - assertNotVisible: "abc"
+      - takeScreenshot: sheet-caption-closed
+- runFlow:
+    when:
+      true: ${SHEET == 'identify'}
+    commands:
+      - assertVisible:
+          id: "identify_close"
+      - tapOn:
+          id: "identify_close"
+      - extendedWaitUntil:
+          notVisible:
+            id: "identify_dialog"
+          timeout: 5000
+      - assertVisible:
+          id: "addPlant_form"
+      - assertNotVisible: ".*from species.*"
+      - takeScreenshot: sheet-identify-closed
+      - scrollUntilVisible:
+          element: "Back"
+          direction: UP
+      - tapOn: "Back"
+      - extendedWaitUntil:
+          visible: "My Plants"
+          timeout: 10000

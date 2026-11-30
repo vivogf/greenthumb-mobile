@@ -6,4 +6,8 @@
     <cache-path
         name="gt_pick"
         path="gt-pick/" />
+    <!-- Архив экспорта данных (architecture §5): только cacheDir/gt-export. -->
+    <cache-path
+        name="gt_export"
+        path="gt-export/" />
 </paths>

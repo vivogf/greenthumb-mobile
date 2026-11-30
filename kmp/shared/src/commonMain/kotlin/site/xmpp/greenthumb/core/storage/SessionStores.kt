@@ -85,6 +85,52 @@ public interface AppPreferencesStore {
 
     public suspend fun setSessionEnded(ended: Boolean) {}
 
+    /**
+     * Отметка решения по подсказке полива (`SuggestionMark.encode`) для пары user + plant; null — решения
+     * не было. Лежит в настройках, а не в базе аккаунта: база стирается при выходе, а отметка должна
+     * пережить выход и вход тем же аккаунтом. Тела по умолчанию — для тестовых двойников.
+     */
+    public suspend fun getWateringSuggestionMark(userId: String, plantId: String): String? = null
+
+    public suspend fun setWateringSuggestionMark(userId: String, plantId: String, mark: String) {}
+
+    /** Сброс выбора языка: приложение следует системе. Тело по умолчанию — для тестовых двойников. */
+    public suspend fun clearLanguage() {}
+
+    /** Сохранить выбор из пикера и текущее значение LocaleManager до подтверждения зеркала. */
+    public suspend fun requestAppLanguageMirror(language: AppLanguage?, systemOverride: String?) {
+        if (language == null) clearLanguage() else setLanguage(language)
+    }
+
+    /** Значение LocaleManager до незавершённой записи; пустая строка — override не был задан. */
+    public suspend fun getAppLanguageMirrorBaseline(): String? = null
+
+    /** Записать подтверждённое зеркало и завершить запрос, если выбор ещё актуален. */
+    public suspend fun finishAppLanguageMirror(tag: String?) { setMirroredAppLanguage(tag) }
+
+    /**
+     * Язык, с которым подписка пользователя [userId] на этом устройстве последний раз сверена (или выключенные
+     * пуши сверены), либо null: сверки для него ещё не было. Ключ на пользователя: подписка живёт на сервере
+     * у аккаунта, и сверка одного аккаунта ничего не говорит о подписке другого, вошедшего на том же устройстве.
+     * Тела по умолчанию — для тестовых двойников.
+     */
+    public suspend fun getPushLanguageSent(userId: String): String? = null
+
+    public suspend fun setPushLanguageSent(userId: String, language: String) {}
+
+    /** Пользователи, для которых на устройстве записана сверка языка пушей. */
+    public suspend fun pushLanguageSyncedUsers(): Set<String> = emptySet()
+
+    /**
+     * Последний язык, который приложение записало в системный выбор языка приложения (LocaleManager,
+     * Android 13+), либо null. Пустой системный выбор при записанном зеркале значит, что пользователь выбрал
+     * «по умолчанию системы» в системных настройках. Тела по умолчанию — для тестовых двойников.
+     */
+    public suspend fun getMirroredAppLanguage(): String? = null
+
+    /** null стирает запись. */
+    public suspend fun setMirroredAppLanguage(tag: String?) {}
+
     public val language: Flow<AppLanguage?>
     public val layoutMode: Flow<LayoutMode?>
     public val theme: Flow<ThemePreference?>

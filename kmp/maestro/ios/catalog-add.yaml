@@ -1,0 +1,76 @@
+# VAL-CATALOG-004/005: pick «Monstera deliciosa» into an empty Add Plant form, check the prefill,
+# save the plant and see the species card on its detail. Online, signed in, Dashboard, en or ru UI.
+# No launchApp (run after a plain `simctl launch`). Afterwards check GET /api/plants: species_id
+# monstera-deliciosa. Prefill values come from species_catalog.json (water 8 days).
+appId: com.greenthumbplantcare.debug
+name: iOS species catalog — add a plant with a species
+---
+- extendedWaitUntil:
+    visible: "(My Plants|Мои растения)"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "(No plants yet|Пока нет растений)"
+    commands:
+      - tapOn: "(Add Plant|Добавить растение)"
+- runFlow:
+    when:
+      notVisible:
+        id: "addPlant_form"
+    commands:
+      - tapOn: "(Add a new plant|Добавить новое растение)"
+- extendedWaitUntil:
+    visible:
+      id: "addPlant_form"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: "addPlant_more"
+    direction: DOWN
+- tapOn:
+    id: "addPlant_more"
+- scrollUntilVisible:
+    element:
+      id: "addPlant_pickSpecies"
+    direction: DOWN
+- tapOn:
+    id: "addPlant_pickSpecies"
+- extendedWaitUntil:
+    visible: "(Name or scientific name|Название или латинское имя)"
+    timeout: 10000
+- tapOn: "(Name or scientific name|Название или латинское имя)"
+- waitForAnimationToEnd
+- inputText: "Swiss cheese"
+- extendedWaitUntil:
+    visible: "Monstera deliciosa"
+    timeout: 5000
+- tapOn: "Monstera deliciosa"
+- extendedWaitUntil:
+    notVisible: "(Choose species|Выбрать вид)"
+    timeout: 5000
+- waitForAnimationToEnd
+- assertVisible: "(Care intervals are filled in from the species. You can change them.|Интервалы ухода заполнены по виду. Их можно изменить.)"
+- scrollUntilVisible:
+    element:
+      id: "addPlant_water_value"
+    direction: UP
+- assertVisible:
+    id: "addPlant_water_value"
+    text: "8"
+- assertVisible: "(Swiss cheese plant|Монстера деликатесная)"
+- takeScreenshot: catalog-prefilled
+- tapOn:
+    id: "addPlant_submit"
+- extendedWaitUntil:
+    visible: "(My Plants|Мои растения)"
+    timeout: 30000
+- tapOn: "(Open plant card|Открыть карточку растения) (Swiss cheese plant|Монстера деликатесная).*"
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_waterDue"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "(Light: Bright indirect light|Освещение: Яркий рассеянный свет)"
+    direction: DOWN
+- assertVisible: "Monstera deliciosa"
+- takeScreenshot: detail-species

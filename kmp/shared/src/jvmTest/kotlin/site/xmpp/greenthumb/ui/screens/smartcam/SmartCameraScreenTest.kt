@@ -158,7 +158,8 @@ class SmartCameraScreenTest {
         assertTrue(small.isEmpty(), "targets below 48 dp: ${small.map { it.config }}")
     }
 
-    private fun viewfinderLayout(locale: String, plant: String, disease: String) = runDesktopComposeUiTest {
+    // A phone window: wider than tall is the tablet landscape layout (SmartCameraLandscapeScreenTest).
+    private fun viewfinderLayout(locale: String, plant: String, disease: String) = runDesktopComposeUiTest(width = 384, height = 800) {
         val h = Harness()
         show(h, locale)
         waitUntilAtLeastOneExists(hasTestTag("smartcam_shutter"), TIMEOUT)

@@ -164,7 +164,7 @@ public object AddPlantForm {
      */
     public fun applySpecies(fields: AddPlantFields, species: SpeciesEntry, language: String): AddPlantFields {
         val nameIsAuto = fields.name.isBlank() || fields.name == fields.speciesAutoName
-        val speciesName = species.names.forLanguage(language)
+        val speciesName = species.nameFor(language)
         return fields.copy(
             name = if (nameIsAuto) speciesName else fields.name,
             speciesAutoName = if (nameIsAuto) speciesName else null,

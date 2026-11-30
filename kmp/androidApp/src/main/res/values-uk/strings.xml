@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="widget_name">GreenThumb: полив</string>
+    <string name="widget_description">Рослини, які потрібно полити сьогодні</string>
+    <string name="widget_title">Полити сьогодні</string>
+    <string name="widget_all_watered">Усі рослини полито</string>
+    <string name="widget_no_plants">Додайте свою першу рослину</string>
+    <string name="widget_signed_out">Відкрити застосунок</string>
+    <string name="widget_due_today">Сьогодні</string>
+    <string name="widget_overdue">Прострочено на %1$d дн.</string>
+    <string name="widget_more">ще %1$d</string>
+    <string name="widget_water">Полито</string>
+    <string name="widget_water_description">Позначити %1$s як политу</string>
+</resources>

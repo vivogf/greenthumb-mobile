@@ -46,6 +46,10 @@ android {
     // CMP 1.12.0 (androidx-маппировка compose-артефактов) требует compileSdk 37.
     compileSdk = 37
 
+    // AGP 9 по умолчанию выключает resValue; он нужен debug-override базового URL.
+    buildFeatures {
+        resValues = true
+    }
 
     defaultConfig {
         applicationId = "com.greenthumbplantcare"
@@ -53,8 +57,8 @@ android {
         targetSdk = 36
         // Выше всех активных треков Expo (store versionCode 5) — Stage 1 п.8 плана
         // миграции: KMP-сборка всегда ставится обновлением поверх установленной базы.
-        versionCode = 9
-        versionName = "0.8.2"
+        versionCode = 11
+        versionName = "0.9.0"
         manifestPlaceholders["appLabel"] = "GreenThumb"
     }
 
@@ -78,6 +82,9 @@ android {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
             manifestPlaceholders["appLabel"] = "GreenThumb Debug"
+            // Локальный staging: -PgtBaseUrl=http://10.0.2.2:5100. Пусто — прод-URL.
+            // Только debug: release ресурс не получает (architecture.md §2).
+            resValue("string", "gt_base_url_override", providers.gradleProperty("gtBaseUrl").orElse("").get())
         }
         // Crashlytics-символы (M12 release-rollout-prep, VAL-REL-006).
         // mappingFileUploadEnabled задан ЯВНО: AGP 9.3.1 сам не регистрирует

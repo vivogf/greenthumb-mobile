@@ -12,6 +12,7 @@
     <string name="intro_skip">Пропустить</string>
     <string name="enableNotifications_title">Включить напоминания?</string>
     <string name="enableNotifications_body">Пришлём уведомление, когда растениям нужен полив. Время можно выбрать позже в настройках.</string>
+    <string name="enableNotifications_bodyLocalOnly">Тестовые уведомления на iPhone уже работают. Напоминания о поливе на iOS появятся в следующей версии.</string>
     <string name="enableNotifications_enable">Включить уведомления</string>
     <string name="enableNotifications_later">Позже</string>
     <string name="privacy_loginHint">Без рекламы, аналитики и журналов посещений. Ключ входа хранится у вас — сервер помнит только его отпечаток, по которому ключ не восстановить. Отчёты о сбоях анонимные.</string>
@@ -68,6 +69,7 @@
     <string name="dashboard_noPlantsFound">Растения не найдены</string>
     <string name="dashboard_tryDifferentSearch">Попробуйте другой запрос</string>
     <string name="dashboard_tryDifferentFilter">Попробуйте другой фильтр</string>
+    <string name="dashboard_selectPlant">Выберите растение</string>
     <string name="dashboard_waterAll">Полить все</string>
     <string name="dashboard_wateringNow">Поливаем...</string>
     <plurals name="dashboard_wateringAllPending">
@@ -87,9 +89,10 @@
     <string name="dashboard_plantsPostponed">растений отложено</string>
     <string name="dashboard_refreshFailed">Не удалось обновить — показаны сохранённые данные</string>
     <string name="dashboard_unsaved">не сохранено</string>
+    <string name="dashboard_waterAllOffline">Нет сети. Полив сохранён на телефоне и отправится, когда сеть появится.</string>
     <string name="dashboard_databaseError">Ошибка чтения локальной базы</string>
     <string name="dashboard_loadFailed">Не удалось загрузить растения. Проверьте подключение и попробуйте снова.</string>
-    <string name="dashboard_bulkScope">Обе кнопки действуют на все растения, которым нужен полив, включая скрытые поиском. «Отложить все» записывает последний полив вчерашним днём.</string>
+    <string name="dashboard_bulkScope">Обе кнопки действуют на все растения, которым нужен полив, включая скрытые поиском. «Отложить все» напомнит о них завтра, дата полива не меняется.</string>
     <string name="plant_water">Полить</string>
     <string name="plant_watered">Полито!</string>
     <string name="plant_needsWater">Нужен полив</string>
@@ -288,7 +291,12 @@
     <string name="plantDetails_notesSaved">Заметки сохранены</string>
     <string name="plantDetails_today">Сегодня</string>
     <string name="plantDetails_yesterday">Вчера</string>
-    <string name="plantDetails_daysAgo">%1$d дн. назад</string>
+    <plurals name="plantDetails_daysAgo">
+        <item quantity="one">%1$d день назад</item>
+        <item quantity="few">%1$d дня назад</item>
+        <item quantity="many">%1$d дней назад</item>
+        <item quantity="other">%1$d дня назад</item>
+    </plurals>
     <string name="plantDetails_careNotSet">Не настроено</string>
     <string name="plantDetails_careSetDate">Укажите дату</string>
     <string name="plantDetails_careLastDoneTitle">Когда это делали последний раз?</string>
@@ -337,6 +345,9 @@
     <string name="profile_notificationsEnabledHint">Вы будете получать напоминания о поливе.</string>
     <string name="profile_notificationsDisabled">Уведомления отключены</string>
     <string name="profile_notificationsDisabledHint">Вы больше не будете получать напоминания о поливе.</string>
+    <string name="profile_notificationsEnabledHintLocalOnly">Тестовые уведомления работают. Напоминания о поливе на iOS появятся в следующей версии.</string>
+    <string name="profile_notificationsDisabledHintLocalOnly">GreenThumb не будет показывать уведомления на этом iPhone.</string>
+    <string name="profile_iosPushNote">Напоминания о поливе на iOS появятся в следующей версии. Пока можно отправить тестовое уведомление.</string>
     <string name="profile_settingsSaved">Настройки сохранены</string>
     <string name="profile_notificationTimeUpdated">Время уведомлений обновлено.</string>
     <string name="profile_keyRegenerated">Ключ обновлён</string>
@@ -363,6 +374,7 @@
     <string name="profile_themeLight">Светлая</string>
     <string name="profile_themeDark">Тёмная</string>
     <string name="profile_chooseTheme">Выберите тему</string>
+    <string name="profile_pickerCancel">Отмена</string>
     <string name="profile_version">Версия</string>
     <string name="profile_pushPermissionDenied">Включите уведомления в настройках телефона.</string>
     <string name="profile_pushPermissionDeniedIOS">Включите уведомления: Настройки → GreenThumb → Уведомления.</string>
@@ -427,6 +439,7 @@
     <string name="updateRequired_title">Обновите приложение</string>
     <string name="updateRequired_body">Эта версия GreenThumb больше не поддерживается. Обновите приложение, чтобы продолжить уход за растениями.</string>
     <string name="updateRequired_openStore">Обновить в Google Play</string>
+    <string name="updateRequired_openAppStore">Обновить в App Store</string>
     <string name="profile_deleteAccount">Удалить аккаунт</string>
     <string name="deleteAccount_title">Удаление аккаунта</string>
     <string name="deleteAccount_body">Это навсегда удалит ваш аккаунт GreenThumb на сервере. Действие нельзя отменить.</string>
@@ -450,13 +463,15 @@
     <string name="keyQr_hint">В коде только ваш ключ восстановления. Отсканируйте его, чтобы перенести ключ на другое устройство. Никому его не показывайте.</string>
     <string name="keyQr_imageDescription">QR-код с вашим ключом восстановления</string>
     <string name="keyQr_screenshotsBlocked">Снимки экрана на этом экране запрещены.</string>
+    <string name="keyQr_screenshotAdvice">Не делайте снимков этого экрана.</string>
+    <string name="keyQr_hiddenWhileCaptured">Код скрыт, пока экран записывается или транслируется.</string>
     <string name="species_choose">Выбрать вид</string>
     <string name="species_change">Сменить</string>
     <string name="species_clear">Убрать</string>
     <string name="species_title">Вид</string>
     <string name="species_searchHint">Название или латинское имя</string>
     <string name="species_noResults">Ничего не найдено</string>
-    <string name="species_light">Освещение</string>
+    <string name="species_lightLine">Освещение: %1$s</string>
     <string name="species_lightLow">Тень</string>
     <string name="species_lightMedium">Полутень</string>
     <string name="species_lightBrightIndirect">Яркий рассеянный свет</string>
@@ -542,9 +557,10 @@
     <string name="diagnosis_savedToJournal">Сохранено в журнал</string>
     <string name="diagnosis_saveFailed">Не удалось сохранить. Попробуйте ещё раз.</string>
     <string name="diagnosis_done">Готово</string>
-    <string name="diagnosis_journalCaptionPrefix">Что с растением?</string>
+    <string name="diagnosis_journalCaption">Что с растением?: %1$s</string>
     <string name="diagnosis_photoLoading">Загружаем фото растения…</string>
     <string name="diagnosis_photoLoadFailed">Не удалось загрузить фото. Снимите новое.</string>
+    <string name="diagnosis_photoLoadFailedGallery">Не удалось загрузить фото. Выберите другое фото.</string>
     <!-- progress.* + achievement.* — streaks and achievements (architecture §5.8). -->
     <string name="progress_entry">Прогресс и достижения</string>
     <string name="progress_title">Прогресс</string>
@@ -585,6 +601,7 @@
     <string name="smartcam_hintPlant">Растение целиком, при дневном свете</string>
     <string name="smartcam_hintDisease">Больное место крупно, в фокусе</string>
     <string name="smartcam_close">Закрыть камеру</string>
+    <string name="smartcam_closeGallery">Закрыть</string>
     <string name="smartcam_flashOn">Вспышка включена</string>
     <string name="smartcam_flashOff">Вспышка выключена</string>
     <string name="smartcam_shutterPlant">Снять растение</string>
@@ -602,6 +619,7 @@
     <string name="smartcam_addToMine">Добавить к моим растениям</string>
     <string name="smartcam_justLook">Просто узнать</string>
     <string name="smartcam_retake">Снять ещё раз</string>
+    <string name="smartcam_chooseAnother">Выбрать другое фото</string>
     <string name="smartcam_backToPhoto">Вернуться к фото</string>
     <string name="smartcam_noMatch">Вид не распознан. Попробуйте другое фото.</string>
     <string name="smartcam_notInList">Растение не из вашего списка, поэтому результат не сохранён.</string>
@@ -612,4 +630,117 @@
     <string name="smartcam_plantCare">Учтём уход за «%1$s»</string>
     <string name="smartcam_zoomReset">Увеличение %1$s. Нажмите, чтобы вернуть 1×</string>
     <string name="a11y_smartCamera">Умная камера</string>
+    <!-- Перенос полива (0.9 M4): одно растение, записи журнала, «Отложить все» без сети. -->
+    <string name="plantDetails_postpone">Отложить</string>
+    <string name="plantDetails_postponeA11y">Отложить полив</string>
+    <string name="plantDetails_postponeTitle">Почва ещё влажная?</string>
+    <string name="plantDetails_postponeMoist">Да, отложить на 2 дня</string>
+    <string name="plantDetails_postponeTomorrow">Нет, напомнить завтра</string>
+    <string name="journal_typePostpone">Отложили</string>
+    <plurals name="journal_postponed">
+        <item quantity="one">Отложили на %1$d день</item>
+        <item quantity="few">Отложили на %1$d дня</item>
+        <item quantity="many">Отложили на %1$d дней</item>
+        <item quantity="other">Отложили на %1$d дня</item>
+    </plurals>
+    <string name="journal_postponeSoilMoist">почва влажная</string>
+    <string name="journal_deletePostponeMessage">Дата полива вернётся к прежней.</string>
+    <string name="dashboard_postponeAllNetworkRequired">Для переноса нужна сеть. Ничего не отложено. Попробуйте снова, когда появится подключение.</string>
+    <!-- Подсказка частоты полива на детали (0.9 M4). -->
+    <string name="plantDetails_suggestionText">Похоже, %1$s можно поливать %2$s вместо %3$s.</string>
+    <plurals name="plantDetails_suggestionEvery">
+        <item quantity="one">раз в %1$d дн.</item>
+        <item quantity="few">раз в %1$d дн.</item>
+        <item quantity="many">раз в %1$d дн.</item>
+        <item quantity="other">раз в %1$d дн.</item>
+    </plurals>
+    <plurals name="plantDetails_suggestionInstead">
+        <item quantity="one">%1$d</item>
+        <item quantity="few">%1$d</item>
+        <item quantity="many">%1$d</item>
+        <item quantity="other">%1$d</item>
+    </plurals>
+    <string name="plantDetails_suggestionChange">Изменить</string>
+    <string name="plantDetails_suggestionNotNow">Не сейчас</string>
+    <!-- Home Screen widget (iOS snapshot): the Android widget wording, see data/WidgetStrings.kt. -->
+    <string name="widget_title">Полить сегодня</string>
+    <string name="widget_all_watered">Все растения политы</string>
+    <string name="widget_no_plants">Добавьте первое растение</string>
+    <string name="widget_signed_out">Откройте приложение</string>
+    <string name="widget_due_today">Сегодня</string>
+    <string name="widget_overdue">Просрочено: %1$d дн.</string>
+    <string name="widget_more">ещё %1$d</string>
+    <!-- Экспорт M6 (architecture §5): раздел Profile «Данные» и экран экспорта. -->
+    <string name="profile_dataTitle">Данные</string>
+    <string name="profile_dataExport">Экспорт данных</string>
+    <string name="profile_dataImport">Импорт данных</string>
+    <string name="data_exportWarningTitle">Экспортировать данные?</string>
+    <string name="data_exportWarningMessage">В файле будут ваши растения, журнал и фото. Файл не зашифрован: его может прочитать любой, у кого он окажется. В файле нет ключа восстановления, поэтому для входа ключ по-прежнему нужен.</string>
+    <string name="data_exportContinue">Продолжить</string>
+    <string name="data_exportTitle">Экспорт данных</string>
+    <string name="data_exportStepPlants">Читаем растения…</string>
+    <string name="data_exportStepJournal">Читаем журнал: растение %1$d из %2$d</string>
+    <string name="data_exportStepPhotos">Загружаем фото: %1$d из %2$d</string>
+    <string name="data_exportStepWriting">Записываем файл…</string>
+    <string name="data_exportCancel">Отменить экспорт</string>
+    <string name="data_exportAbortTitle">Прервать экспорт?</string>
+    <string name="data_exportAbortMessage">Файл не будет создан.</string>
+    <string name="data_exportAbortContinue">Продолжить экспорт</string>
+    <string name="data_exportAbortStop">Прервать</string>
+    <string name="data_exportReady">Файл готов: %1$s</string>
+    <string name="data_exportShare">Поделиться</string>
+    <string name="data_exportSave">Сохранить в файл</string>
+    <string name="data_exportSaved">Файл сохранён</string>
+    <string name="data_exportSaveFailed">Не удалось сохранить файл. Попробуйте ещё раз.</string>
+    <string name="data_exportShareFailed">Не удалось открыть «Поделиться». Попробуйте ещё раз или сохраните файл.</string>
+    <string name="data_exportOffline">Нет подключения. Для экспорта нужен интернет: подключитесь и попробуйте снова.</string>
+    <string name="data_exportFailed">Экспорт не удался, файл не создан. Попробуйте ещё раз.</string>
+    <string name="data_exportRetry">Попробовать снова</string>
+    <string name="data_importTitle">Импорт данных</string>
+    <string name="data_importChecking">Проверяем файл…</string>
+    <string name="data_importPreview">В файле %1$s, %2$s, %3$s.</string>
+    <string name="data_importPreviewNote">Растения, записи и фото, которые уже есть в аккаунте, пропускаются: ничего не добавится дважды.</string>
+    <string name="data_importConfirm">Импортировать</string>
+    <string name="data_importStepEntries">Добавляем растения и журнал: часть %1$d из %2$d</string>
+    <string name="data_importStepPhotos">Загружаем фото: %1$d из %2$d</string>
+    <string name="data_importStop">Прервать импорт</string>
+    <string name="data_importAbortTitle">Прервать импорт?</string>
+    <string name="data_importAbortMessage">Уже добавленное останется. Чтобы добавить остальное, импортируйте этот файл ещё раз.</string>
+    <string name="data_importAbortContinue">Продолжить</string>
+    <string name="data_importAbortStop">Прервать</string>
+    <string name="data_importDoneTitle">Импорт завершён</string>
+    <string name="data_importPartialTitle">Импортировано не всё</string>
+    <string name="data_importSummaryPlants">Растения: добавлено %1$d, уже были %2$d, не удалось %3$d</string>
+    <string name="data_importSummaryEntries">Записи журнала: добавлено %1$d, уже были %2$d, не удалось %3$d</string>
+    <string name="data_importSummaryPhotos">Фото: добавлено %1$d, уже были %2$d, не удалось %3$d</string>
+    <string name="data_importStoppedNote">Импорт прерван. Импортируйте этот файл ещё раз, чтобы добавить остальное: ничего не добавится дважды.</string>
+    <string name="data_importOfflineNote">Связь пропала. Подключитесь и импортируйте этот файл ещё раз, чтобы добавить остальное: ничего не добавится дважды.</string>
+    <string name="data_importFailedNote">Часть данных не удалось импортировать. Импортируйте этот файл ещё раз, чтобы повторить: ничего не добавится дважды.</string>
+    <string name="data_importDone">Готово</string>
+    <string name="data_importClose">Закрыть</string>
+    <string name="data_importErrorNotZip">Этот файл не экспорт GreenThumb: это не zip-архив. Ничего не импортировано.</string>
+    <string name="data_importErrorNoManifest">Этот zip-файл не экспорт GreenThumb: в нём нет manifest.json. Ничего не импортировано.</string>
+    <string name="data_importErrorDamaged">Файл экспорта повреждён, импортировать его нельзя. Ничего не импортировано.</string>
+    <string name="data_importErrorNotExport">Этот файл не экспорт GreenThumb. Ничего не импортировано.</string>
+    <string name="data_importErrorNewer">Файл сделан более новой версией GreenThumb. Обновите приложение и попробуйте снова. Ничего не импортировано.</string>
+    <string name="data_importErrorMissingPhoto">Файл экспорта неполный: в нём нет фото, которое указано в списке. Ничего не импортировано.</string>
+    <string name="data_importErrorUnreadable">Не удалось прочитать файл. Попробуйте ещё раз или выберите другой файл. Ничего не импортировано.</string>
+    <plurals name="data_importPlants">
+        <item quantity="one">%1$d растение</item>
+        <item quantity="few">%1$d растения</item>
+        <item quantity="many">%1$d растений</item>
+        <item quantity="other">%1$d растения</item>
+    </plurals>
+    <plurals name="data_importEntries">
+        <item quantity="one">%1$d запись</item>
+        <item quantity="few">%1$d записи</item>
+        <item quantity="many">%1$d записей</item>
+        <item quantity="other">%1$d записи</item>
+    </plurals>
+    <plurals name="data_importPhotos">
+        <item quantity="one">%1$d фото</item>
+        <item quantity="few">%1$d фото</item>
+        <item quantity="many">%1$d фото</item>
+        <item quantity="other">%1$d фото</item>
+    </plurals>
 </resources>

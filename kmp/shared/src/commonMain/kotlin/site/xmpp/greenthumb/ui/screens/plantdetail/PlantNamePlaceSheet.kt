@@ -129,18 +129,29 @@ internal fun PlantNamePlaceSheet(
             }
         }
 
+        // Takes what the header and the button leave: in a short window (landscape with the keyboard open) only
+        // the fields scroll, and the button under them is never cut by the window edge.
         Column(
             modifier = Modifier
+                .weight(1f, fill = false)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(Spacing.lg),
+                .padding(start = Spacing.lg, end = Spacing.lg, top = Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.lg),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 FieldLabel(stringResource(Res.string.plantDetails_nameLabel))
+                // The field shows its own copy of the text: the form round-trips through the screen
+                // behind the dialog, and on iOS that copy arrives a keystroke late, which moved the caret.
+                // Not re-synced from form: while the sheet is open only this field writes form.name.
+                var nameText by remember { mutableStateOf(form.name) }
                 GtInputField(
-                    value = form.name,
-                    onValueChange = { onFormChange(form.withName(it)) },
+                    value = nameText,
+                    onValueChange = {
+                        val next = form.withName(it)
+                        nameText = next.name
+                        onFormChange(next)
+                    },
                     modifier = Modifier.testTag(NamePlaceTags.NAME),
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Sentences,
@@ -150,18 +161,22 @@ internal fun PlantNamePlaceSheet(
                 )
             }
 
-            PlaceChooser(form = form, onFormChange = onFormChange, onDone = { modalFocus.clearFocus() })
-
-            PrimaryButton(
-                text = saveText,
-                onClick = save,
-                enabled = form.isValid,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = Sizes.sheetRow)
-                    .testTag(NamePlaceTags.SAVE),
+            PlaceChooser(
+                form = form,
+                onFormChange = onFormChange,
+                onDone = { modalFocus.clearFocus() },
             )
         }
+        PrimaryButton(
+            text = saveText,
+            onClick = save,
+            enabled = form.isValid,
+            modifier = Modifier
+                .padding(Spacing.lg)
+                .fillMaxWidth()
+                .heightIn(min = Sizes.sheetRow)
+                .testTag(NamePlaceTags.SAVE),
+        )
     }
 }
 
@@ -214,9 +229,15 @@ private fun PlaceChooser(
             )
         }
         if (form.custom) {
+            // Own copy of the text, as for the name field above.
+            var customText by remember { mutableStateOf(form.customText) }
             GtInputField(
-                value = form.customText,
-                onValueChange = { onFormChange(form.withCustomText(it)) },
+                value = customText,
+                onValueChange = {
+                    val next = form.withCustomText(it)
+                    customText = next.customText
+                    onFormChange(next)
+                },
                 modifier = Modifier
                     .padding(top = Spacing.xs)
                     .focusRequester(customRequester)

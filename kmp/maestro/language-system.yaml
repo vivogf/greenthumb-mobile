@@ -1,0 +1,69 @@
+# Start signed in on en-US with push enabled (push-enable.yaml). Run GT_LOCALE_STAGE=ru,
+# then system, then cold after each of two adb force-stops. Between stages, check
+# `adb shell cmd locale get-app-locales com.greenthumbplantcare.debug` and the staging subscription.
+appId: com.greenthumbplantcare.debug
+name: GreenThumb Android language reset
+---
+- launchApp:
+    stopApp: false
+- runFlow:
+    when:
+      true: ${GT_LOCALE_STAGE == 'ru'}
+    commands:
+      - runFlow:
+          when:
+            visible: "Notifications enabled"
+          commands:
+            - tapOn: "OK"
+      - extendedWaitUntil:
+          visible: "My Profile|My Plants"
+          timeout: 20000
+      - tapOn: "Profile"
+      - scrollUntilVisible:
+          element: "Language"
+          direction: DOWN
+          centerElement: true
+      - tapOn: "Language"
+      - tapOn: "Русский"
+      - extendedWaitUntil:
+          visible: "Мой профиль|Мои растения"
+          timeout: 20000
+      - takeScreenshot: russian
+- runFlow:
+    when:
+      true: ${GT_LOCALE_STAGE == 'system'}
+    commands:
+      - extendedWaitUntil:
+          visible: "Мой профиль|Мои растения"
+          timeout: 20000
+      - tapOn: "Профиль"
+      - scrollUntilVisible:
+          element: "Язык"
+          direction: DOWN
+          centerElement: true
+      - tapOn: "Язык"
+      - tapOn: "Как в системе"
+      - extendedWaitUntil:
+          visible: "My Profile|My Plants"
+          timeout: 20000
+      - tapOn: "Profile"
+      - scrollUntilVisible:
+          element: "Language"
+          direction: DOWN
+          centerElement: true
+      - tapOn: "Language"
+      - assertVisible:
+          checked: true
+          containsDescendants:
+            - text: "Automatic"
+      - takeScreenshot: system-selected
+      - back
+- runFlow:
+    when:
+      true: ${GT_LOCALE_STAGE == 'cold'}
+    commands:
+      - extendedWaitUntil:
+          visible: "My Plants"
+          timeout: 20000
+      - assertNotVisible: "Мои растения"
+      - takeScreenshot: cold-start

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">GreenThumb: Gießen</string>
+    <string name="widget_description">Pflanzen, die heute Wasser brauchen</string>
+    <string name="widget_title">Heute gießen</string>
+    <string name="widget_all_watered">Alle Pflanzen sind gegossen</string>
+    <string name="widget_no_plants">Füge deine erste Pflanze hinzu</string>
+    <string name="widget_signed_out">App öffnen</string>
+    <string name="widget_due_today">Heute</string>
+    <string name="widget_overdue">%1$d T. überfällig</string>
+    <string name="widget_more">+%1$d weitere</string>
+    <string name="widget_water">Gegossen</string>
+    <string name="widget_water_description">Gießen markieren: %1$s</string>
+</resources>

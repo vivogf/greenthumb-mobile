@@ -1,0 +1,61 @@
+# VAL-PLANT-018: the "Seasonal watering" options in Profile; tap season_${OPTION}.
+# With CHECK=yes the flow only asserts that season_${OPTION} is selected (run it after
+# `xcrun simctl terminate` + `launch`). OPTION: auto | north | south | off.
+# season_explanation shows only while "Auto" is selected (a new account starts there).
+appId: com.greenthumbplantcare.debug
+name: iOS plants — seasonal watering (${OPTION})
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- tapOn: "Profile"
+- scrollUntilVisible:
+    element:
+      id: "season_off"
+    direction: DOWN
+    centerElement: true
+- assertVisible: "Seasonal watering"
+- assertVisible:
+    id: "season_auto"
+- assertVisible:
+    id: "season_north"
+- assertVisible:
+    id: "season_south"
+- assertVisible:
+    id: "season_off"
+- runFlow:
+    when:
+      visible:
+        id: "season_auto"
+        selected: true
+    commands:
+      - assertVisible:
+          id: "season_explanation"
+- runFlow:
+    when:
+      true: ${CHECK != 'yes'}
+    commands:
+      - tapOn:
+          id: "season_${OPTION}"
+- extendedWaitUntil:
+    visible:
+      id: "season_${OPTION}"
+      selected: true
+    timeout: 15000
+- runFlow:
+    when:
+      true: ${OPTION == 'auto'}
+    commands:
+      - assertVisible:
+          id: "season_explanation"
+- runFlow:
+    when:
+      true: ${OPTION != 'auto'}
+    commands:
+      - assertNotVisible:
+          id: "season_explanation"
+- assertNotVisible:
+    id: "season_error"
+- takeScreenshot: season-${OPTION}

@@ -1,0 +1,148 @@
+# Импорт файла экспорта из Profile «Данные» на staging (architecture §5; VAL-XPORT-012..021, 031, CROSS-002).
+# Без ключа: сначала вход через photos-signin.yaml и render-smoke.sh, затем maestro test -e STAGE=… -e SHOT=….
+#   STAGE open     — Профиль → «Импорт данных» → системный диалог выбора файла, снимок
+#   STAGE dismiss  — закрыть диалог кнопкой Back: снова Профиль, без сообщения
+#   STAGE pick     — FILE=<имя>: выбрать файл в «Загрузках» (через меню корней, если его нет в недавних)
+#   STAGE preview  — дождаться предпросмотра со счётчиками, снимок
+#   STAGE problem  — дождаться сообщения о негодном файле («Nothing was imported»), снимок, «Закрыть»
+#   STAGE cancel   — «Отмена» на предпросмотре: снова Профиль
+#   STAGE confirm  — «Импортировать» и дождаться итога, снимок
+#   STAGE start    — «Импортировать» и дождаться загрузки фото (импорт ещё идёт), снимок
+#   STAGE back     — системный Back во время импорта: вопрос «Прервать импорт?», снимок
+#   STAGE keep     — «Продолжить»: вопрос закрыт, импорт идёт
+#   STAGE stop     — «Прервать»: итог «Импортировано не всё», снимок
+#   STAGE done     — «Готово» на итоге: список растений без обновления вручную, снимок
+appId: com.greenthumbplantcare.debug
+name: GreenThumb import (${STAGE})
+---
+- runFlow:
+    when:
+      true: ${STAGE == 'open'}
+    commands:
+      - launchApp:
+          stopApp: false
+      - extendedWaitUntil:
+          visible: "Profile|Профиль"
+          timeout: 30000
+      - tapOn: "Profile|Профиль"
+      - scrollUntilVisible:
+          element: "Import data|Импорт данных"
+          direction: DOWN
+          centerElement: true
+      - tapOn: "Import data|Импорт данных"
+      - waitForAnimationToEnd
+      - takeScreenshot: ${SHOT}-picker
+- runFlow:
+    when:
+      true: ${STAGE == 'dismiss'}
+    commands:
+      - back
+      - extendedWaitUntil:
+          visible: "Import data|Импорт данных"
+          timeout: 10000
+      - assertNotVisible: ".*(Nothing was imported|Ничего не импортировано).*"
+      - takeScreenshot: ${SHOT}-dismissed
+- runFlow:
+    when:
+      true: ${STAGE == 'pick'}
+    commands:
+      - runFlow:
+          when:
+            notVisible: "${FILE}"
+          commands:
+            - tapOn:
+                id: "com.google.android.documentsui:id/sub_menu_list|com.android.documentsui:id/sub_menu_list"
+                optional: true
+            - tapOn: "Show roots"
+            - tapOn: "Downloads"
+            - waitForAnimationToEnd
+      - scrollUntilVisible:
+          element: "${FILE}"
+          direction: DOWN
+      - tapOn: "${FILE}"
+- runFlow:
+    when:
+      true: ${STAGE == 'preview'}
+    commands:
+      - extendedWaitUntil:
+          visible: ".*(The file holds|В файле).*"
+          timeout: 60000
+      - takeScreenshot: ${SHOT}-preview
+- runFlow:
+    when:
+      true: ${STAGE == 'problem'}
+    commands:
+      - extendedWaitUntil:
+          visible: ".*(Nothing was imported|Ничего не импортировано).*"
+          timeout: 60000
+      - takeScreenshot: ${SHOT}-problem
+      - tapOn: "Close|Закрыть"
+      - extendedWaitUntil:
+          visible: "Import data|Импорт данных"
+          timeout: 10000
+- runFlow:
+    when:
+      true: ${STAGE == 'cancel'}
+    commands:
+      - tapOn: "Cancel|Отмена"
+      - extendedWaitUntil:
+          visible: "Import data|Импорт данных"
+          timeout: 10000
+- runFlow:
+    when:
+      true: ${STAGE == 'confirm'}
+    commands:
+      - tapOn: "Import|Импортировать"
+      - extendedWaitUntil:
+          visible: "Import finished|Not everything was imported|Импорт завершён|Импортировано не всё"
+          timeout: 300000
+      - takeScreenshot: ${SHOT}-summary
+- runFlow:
+    when:
+      true: ${STAGE == 'start'}
+    commands:
+      - tapOn: "Import|Импортировать"
+      - extendedWaitUntil:
+          visible: ".*(Uploading photos|Загружаем фото).*"
+          timeout: 120000
+      - takeScreenshot: ${SHOT}-progress
+- runFlow:
+    when:
+      true: ${STAGE == 'back'}
+    commands:
+      - back
+      - extendedWaitUntil:
+          visible: "Stop the import\\?|Прервать импорт\\?"
+          timeout: 10000
+      - takeScreenshot: ${SHOT}-abort
+- runFlow:
+    when:
+      true: ${STAGE == 'keep'}
+    commands:
+      - tapOn: "Keep importing|Продолжить"
+      - extendedWaitUntil:
+          notVisible: "Stop the import\\?|Прервать импорт\\?"
+          timeout: 10000
+      - assertVisible: "Stop import|Прервать импорт"
+- runFlow:
+    when:
+      true: ${STAGE == 'stop'}
+    commands:
+      - tapOn: "^(Stop|Прервать)$"
+      - extendedWaitUntil:
+          visible: "Not everything was imported|Импортировано не всё"
+          timeout: 30000
+      - takeScreenshot: ${SHOT}-stopped
+- runFlow:
+    when:
+      true: ${STAGE == 'done'}
+    commands:
+      - tapOn: "Done|Готово"
+      - extendedWaitUntil:
+          visible: "Import data|Импорт данных"
+          timeout: 10000
+      - tapOn: "Plants|Растения"
+      - extendedWaitUntil:
+          visible: "My Plants|Мои растения"
+          timeout: 10000
+      - takeScreenshot: ${SHOT}-dashboard

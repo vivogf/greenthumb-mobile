@@ -1,0 +1,47 @@
+# VAL-LOCALE-006: in Russian UI the photo diary tile shows its date as dd.MM.yyyy and the viewer
+# shows «Закрыть» and «Удалить фото». Start: Russian UI, the app just launched, plant NAME with one
+# diary photo captioned CAPTION. No launchApp. Ends on the plant screen with the viewer closed.
+appId: com.greenthumbplantcare.debug
+name: iOS language — photo diary in Russian (${NAME})
+---
+- extendedWaitUntil:
+    visible: "Мои растения"
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      text: ".*${NAME}.*"
+    direction: DOWN
+    timeout: 30000
+- tapOn: ".*${NAME}.*"
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_headerPhoto"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: "timeline_photo_.*"
+    direction: DOWN
+    centerElement: true
+- assertVisible: ${CAPTION}
+- assertVisible:
+    text: "\\d\\d\\.\\d\\d\\.\\d{4}"
+    below: "Фотодневник"
+- assertNotVisible: "\\d\\d/\\d\\d/\\d{4}"
+- takeScreenshot: timeline-ru
+- tapOn:
+    id: "timeline_photo_.*"
+- extendedWaitUntil:
+    visible:
+      id: "timeline_viewer"
+    timeout: 10000
+- assertVisible: "Закрыть"
+- assertVisible: "Удалить фото"
+- assertVisible: "\\d\\d\\.\\d\\d\\.\\d{4}"
+- assertNotVisible: "Close"
+- assertNotVisible: "Delete photo"
+- takeScreenshot: timeline-viewer-ru
+- tapOn: "Закрыть"
+- extendedWaitUntil:
+    notVisible:
+      id: "timeline_viewer"
+    timeout: 5000

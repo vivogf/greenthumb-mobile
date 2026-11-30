@@ -1,0 +1,51 @@
+# VAL-LOCALE-002 / 003: switch the app language on Profile and see it at once, without a relaunch.
+# Start signed in on the Dashboard in the other language. No launchApp. TO (-e): ru | en.
+# The picker has only English and Русский (no "system" entry, architecture §11).
+# KEY-SAFE: no screenshot on Profile (the masked key card is there).
+appId: com.greenthumbplantcare.debug
+name: iOS language — switch to ${TO}
+---
+- extendedWaitUntil:
+    visible: "(My Plants|Мои растения)"
+    timeout: 30000
+- tapOn: "(Profile|Профиль)"
+- extendedWaitUntil:
+    visible: "(My Profile|Мой профиль)"
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      text: "(Language|Язык)"
+    direction: DOWN
+- tapOn: "(Language|Язык)"
+- extendedWaitUntil:
+    visible: "(Choose Language|Выберите язык)"
+    timeout: 10000
+- runFlow: language-options.yaml
+- runFlow:
+    when:
+      true: ${TO == 'ru'}
+    commands:
+      - tapOn:
+          text: "Русский"
+          below: "Choose Language"
+      - extendedWaitUntil:
+          visible: "Мой профиль"
+          timeout: 5000
+      - assertVisible: "Растения"
+      - assertVisible: "Профиль"
+      - assertVisible: "Язык"
+      - assertNotVisible: "My Profile"
+- runFlow:
+    when:
+      true: ${TO == 'en'}
+    commands:
+      - tapOn:
+          text: "English"
+          below: "Выберите язык"
+      - extendedWaitUntil:
+          visible: "My Profile"
+          timeout: 5000
+      - assertVisible: "Plants"
+      - assertVisible: "Profile"
+      - assertVisible: "Language"
+      - assertNotVisible: "Мой профиль"

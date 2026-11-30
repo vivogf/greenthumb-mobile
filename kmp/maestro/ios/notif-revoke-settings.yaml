@@ -1,0 +1,37 @@
+# Revoke the notification permission of GreenThumb Debug in iOS Settings (Apps → GreenThumb Debug →
+# Notifications → Allow Notifications off). Used by the "permission revoked while Profile is open" check:
+# notif-profile.yaml STEP=on first, then this flow, then `xcrun simctl launch <UDID> com.greenthumbplantcare.debug`
+# (the app resumes on Profile), `axe tap --label "Send Test Notification"` and
+# `axe describe-ui`: the error dialog shows profile_pushPermissionDeniedIOS, never "Test sent". Device language English.
+appId: com.apple.Preferences
+name: iOS Settings — turn off notifications of GreenThumb Debug
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      text: "Apps"
+    direction: DOWN
+- tapOn: "Apps"
+- extendedWaitUntil:
+    visible: "Search Apps"
+    timeout: 10000
+- tapOn: "Search Apps"
+- inputText: "GreenThumb"
+- extendedWaitUntil:
+    visible: "GreenThumb Debug"
+    timeout: 10000
+- tapOn: "GreenThumb Debug"
+- scrollUntilVisible:
+    element:
+      text: "Notifications"
+    direction: DOWN
+- tapOn: "Notifications"
+- extendedWaitUntil:
+    visible: "Allow Notifications"
+    timeout: 10000
+# The switch has no accessibility element of its own and a tap on its label does nothing: after the
+# flow, tap the switch with AXe: `axe tap -x 337 -y 160 --udid <UDID>` (402×874 pt screen).

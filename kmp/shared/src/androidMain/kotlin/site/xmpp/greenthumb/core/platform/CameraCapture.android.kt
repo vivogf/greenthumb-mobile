@@ -4,7 +4,10 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.hardware.display.DisplayManager
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.util.Size
 import androidx.camera.compose.CameraXViewfinder
@@ -54,7 +57,9 @@ import kotlinx.coroutines.suspendCancellableCoroutine
  * [pickImageKeepingCapture], so [deleteCaptureFile] and [deleteStaleCaptures] cover them.
  *
  * Preview and capture both use the sensor's 4:3 (3:4 in portrait), and the viewfinder fits the preview into
- * [modifier] without cropping, so the frame on screen is the frame of the shot.
+ * [modifier] without cropping, so the frame on screen is the frame of the shot. Both take the rotation of the
+ * display as their target rotation and follow it, so a tablet in landscape shows and stores an upright photo; the
+ * shape of that upright frame goes out with [CameraStatus.Ready].
  *
  * Speed of the shot (M11c item 2): the capture asks for about 1600×1200 instead of the full sensor (the app keeps
  * 800 px anyway, so a 12 MP JPEG only costs encode, write and decode time), and uses zero shutter lag where the
@@ -104,9 +109,28 @@ actual fun CameraCapture(shutter: CameraShutter, onStatus: (CameraStatus) -> Uni
             val sensorFrame = ResolutionSelector.Builder()
                 .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
                 .build()
-            val preview = Preview.Builder().setResolutionSelector(sensorFrame).build()
+            // The frame and the EXIF orientation of the shot follow the screen. A turn by 180° recreates nothing,
+            // so the rotation is also set again on every display change.
+            val display = ContextCompat.getDisplayOrDefault(context)
+            val preview = Preview.Builder()
+                .setResolutionSelector(sensorFrame)
+                .setTargetRotation(display.rotation)
+                .build()
             preview.setSurfaceProvider { request -> surfaceRequest = request }
             var imageCapture: ImageCapture? = null
+            val displays = context.getSystemService(DisplayManager::class.java)
+            val displayListener = object : DisplayManager.DisplayListener {
+                override fun onDisplayAdded(displayId: Int) = Unit
+
+                override fun onDisplayRemoved(displayId: Int) = Unit
+
+                override fun onDisplayChanged(displayId: Int) {
+                    if (displayId != display.displayId) return
+                    preview.targetRotation = display.rotation
+                    imageCapture?.targetRotation = display.rotation
+                }
+            }
+            displays.registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
             val take: suspend (Boolean) -> PickResult = { flash ->
                 imageCapture?.let { takePicture(context, it, flash) } ?: PickResult.Cancelled
             }
@@ -115,6 +139,7 @@ actual fun CameraCapture(shutter: CameraShutter, onStatus: (CameraStatus) -> Uni
             var zoomState: LiveData<ZoomState>? = null
             var hasFlash = false
             var maxZoom = 1f
+            var frameAspect: Float? = null
             var failed = false
             val stateObserver = Observer<CameraState> { state ->
                 if (state.error?.type == CameraState.ErrorType.CRITICAL) {
@@ -126,7 +151,7 @@ actual fun CameraCapture(shutter: CameraShutter, onStatus: (CameraStatus) -> Uni
             val zoomObserver = Observer<ZoomState> { state ->
                 if (!failed && state.maxZoomRatio != maxZoom) {
                     maxZoom = state.maxZoomRatio
-                    report(CameraStatus.Ready(hasFlash = hasFlash, maxZoom = maxZoom))
+                    report(CameraStatus.Ready(hasFlash = hasFlash, maxZoom = maxZoom, frameAspect = frameAspect))
                 }
             }
             var disposed = false
@@ -143,6 +168,7 @@ actual fun CameraCapture(shutter: CameraShutter, onStatus: (CameraStatus) -> Uni
                         val capture = ImageCapture.Builder()
                             .setCaptureMode(captureModeFor(cameras.getCameraInfo(CameraSelector.DEFAULT_BACK_CAMERA)))
                             .setResolutionSelector(captureSize)
+                            .setTargetRotation(display.rotation)
                             .build()
                         imageCapture = capture
                         val camera = cameras.bindToLifecycle(
@@ -157,7 +183,8 @@ actual fun CameraCapture(shutter: CameraShutter, onStatus: (CameraStatus) -> Uni
                         shutter.attach(take)
                         hasFlash = camera.cameraInfo.hasFlashUnit()
                         maxZoom = camera.cameraInfo.zoomState.value?.maxZoomRatio ?: 1f
-                        report(CameraStatus.Ready(hasFlash = hasFlash, maxZoom = maxZoom))
+                        frameAspect = uprightFrameAspect(preview, camera.cameraInfo, display.rotation)
+                        report(CameraStatus.Ready(hasFlash = hasFlash, maxZoom = maxZoom, frameAspect = frameAspect))
                         zoomState = camera.cameraInfo.zoomState.also { it.observe(lifecycleOwner, zoomObserver) }
                     } catch (_: Exception) {
                         // No camera hardware, CameraX init failure or a bind error: the gallery fallback takes over.
@@ -168,6 +195,7 @@ actual fun CameraCapture(shutter: CameraShutter, onStatus: (CameraStatus) -> Uni
             )
             onDispose {
                 disposed = true
+                displays.unregisterDisplayListener(displayListener)
                 cameraState?.removeObserver(stateObserver)
                 zoomState?.removeObserver(zoomObserver)
                 shutter.detach(take)
@@ -204,6 +232,17 @@ private val captureSize: ResolutionSelector = ResolutionSelector.Builder()
         ResolutionStrategy(Size(1600, 1200), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER),
     )
     .build()
+
+/** Width to height of the preview frame as it stands on a display turned by [displayRotation] (`Surface.ROTATION_*`). */
+private fun uprightFrameAspect(preview: Preview, info: CameraInfo, displayRotation: Int): Float {
+    val size = preview.resolutionInfo?.resolution
+    return uprightFrameAspect(
+        bufferWidth = size?.width ?: 0,
+        bufferHeight = size?.height ?: 0,
+        sensorDegrees = info.sensorRotationDegrees,
+        displayRotation = displayRotation,
+    )
+}
 
 private fun captureModeFor(info: CameraInfo): Int =
     if (info.isZslSupported) ImageCapture.CAPTURE_MODE_ZERO_SHUTTER_LAG else ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY

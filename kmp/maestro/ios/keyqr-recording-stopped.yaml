@@ -1,0 +1,14 @@
+# VAL-QR-006: right after the recording of keyqr-recording.yaml stops (SIGINT to recordVideo), the code
+# comes back within 5 s and the notice is gone. No launchApp: continues on the open QR screen.
+# KEY-SAFE: assertions only, no screenshot (the QR is visible now).
+appId: com.greenthumbplantcare.debug
+name: iOS QR — code returns when the recording stops
+---
+- extendedWaitUntil:
+    visible:
+      id: "keyQr_code"
+    timeout: 5000
+- assertNotVisible:
+    id: "keyQr_captureNotice"
+- assertVisible:
+    id: "keyQr_screen"

@@ -28,6 +28,7 @@ import site.xmpp.greenthumb.ui.res.session_retryOtherKey
 import site.xmpp.greenthumb.ui.components.PrimaryButton
 import site.xmpp.greenthumb.ui.components.SecondaryButton
 import site.xmpp.greenthumb.ui.components.gtButtonWidth
+import site.xmpp.greenthumb.ui.components.gtReadableWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import site.xmpp.greenthumb.core.platform.LocalRecoveryKeyVault
@@ -170,6 +171,7 @@ private fun SessionSurface(content: @Composable () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .gtReadableWidth()
                 .padding(Spacing.lg),
             verticalArrangement = Arrangement.Center,
         ) {

@@ -1,0 +1,51 @@
+# VAL-SHELL-008 (m1-ios-ui-adaptation): the Choose Language and Choose Theme pickers on Profile
+# close with their visible iOS-only Cancel row and keep the current value.
+#
+# Start signed in (any account), English UI. Key safety: no screenshot on Profile (the recovery key
+# card is on that screen).
+#
+#   maestro --udid <UDID> test --test-output-dir /tmp/<dir> kmp/maestro/ios/shell-profile-pickers.yaml
+appId: com.greenthumbplantcare.debug
+name: iOS shell — Profile pickers close with Cancel (VAL-SHELL-008)
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- tapOn: "Profile"
+- extendedWaitUntil:
+    visible: "My Profile"
+    timeout: 20000
+
+# 1. Choose Language → Cancel.
+- scrollUntilVisible:
+    element:
+      text: "Language"
+    direction: DOWN
+- tapOn: "Language"
+- extendedWaitUntil:
+    visible: "Choose Language"
+    timeout: 10000
+- assertVisible:
+    id: "profile_languagePicker_cancel"
+- assertVisible: "Cancel"
+- tapOn:
+    id: "profile_languagePicker_cancel"
+- assertNotVisible: "Choose Language"
+- assertVisible: "Language"
+
+# 2. Choose Theme → Cancel.
+- scrollUntilVisible:
+    element:
+      text: "Theme"
+    direction: DOWN
+- tapOn: "Theme"
+- extendedWaitUntil:
+    visible: "Choose Theme"
+    timeout: 10000
+- assertVisible:
+    id: "profile_themePicker_cancel"
+- tapOn:
+    id: "profile_themePicker_cancel"
+- assertNotVisible: "Choose Theme"
+- assertVisible: "My Profile"

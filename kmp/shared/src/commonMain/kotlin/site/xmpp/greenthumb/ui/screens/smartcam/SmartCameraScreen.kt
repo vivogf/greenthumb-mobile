@@ -9,11 +9,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -22,6 +25,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -32,12 +36,16 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +55,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -57,6 +67,13 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.isSpecified
+import androidx.lifecycle.ViewModelStoreOwner
+import kotlin.coroutines.ContinuationInterceptor
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.jetbrains.compose.resources.stringResource
@@ -70,6 +87,7 @@ import site.xmpp.greenthumb.core.platform.deleteCaptureFile
 import site.xmpp.greenthumb.core.platform.deleteStaleCaptures
 import site.xmpp.greenthumb.core.platform.openAppSettings
 import site.xmpp.greenthumb.core.platform.pickImageKeepingCapture
+import site.xmpp.greenthumb.core.platform.platformHasCamera
 import site.xmpp.greenthumb.ui.components.GtAlertDialog
 import site.xmpp.greenthumb.ui.components.GtCard
 import site.xmpp.greenthumb.ui.components.GtChevronDirection
@@ -90,6 +108,7 @@ import site.xmpp.greenthumb.ui.components.PrimaryButton
 import site.xmpp.greenthumb.ui.components.SecondaryButton
 import site.xmpp.greenthumb.ui.components.gtButtonWidth
 import site.xmpp.greenthumb.ui.components.pickErrorText
+import site.xmpp.greenthumb.ui.nav.GtWidthClass
 import site.xmpp.greenthumb.ui.res.Res
 import site.xmpp.greenthumb.ui.res.a11y_back
 import site.xmpp.greenthumb.ui.res.common_cameraPermissionDenied
@@ -97,19 +116,22 @@ import site.xmpp.greenthumb.ui.res.common_cancel
 import site.xmpp.greenthumb.ui.res.common_error
 import site.xmpp.greenthumb.ui.res.common_galleryPermissionDenied
 import site.xmpp.greenthumb.ui.res.common_permissionDeniedTitle
-import site.xmpp.greenthumb.ui.res.diagnosis_journalCaptionPrefix
+import site.xmpp.greenthumb.ui.res.diagnosis_journalCaption
 import site.xmpp.greenthumb.ui.res.diagnosis_loading
 import site.xmpp.greenthumb.ui.res.diagnosis_notePlaceholder
 import site.xmpp.greenthumb.ui.res.diagnosis_photoLoadFailed
+import site.xmpp.greenthumb.ui.res.diagnosis_photoLoadFailedGallery
 import site.xmpp.greenthumb.ui.res.diagnosis_photoLoading
 import site.xmpp.greenthumb.ui.res.diagnosis_photoPreview
 import site.xmpp.greenthumb.ui.res.smartcam_addToMine
 import site.xmpp.greenthumb.ui.res.smartcam_backToPhoto
 import site.xmpp.greenthumb.ui.res.smartcam_cameraDenied
 import site.xmpp.greenthumb.ui.res.smartcam_cameraUnavailable
+import site.xmpp.greenthumb.ui.res.smartcam_chooseAnother
 import site.xmpp.greenthumb.ui.res.smartcam_choosePhoto
 import site.xmpp.greenthumb.ui.res.smartcam_chosenPlant
 import site.xmpp.greenthumb.ui.res.smartcam_close
+import site.xmpp.greenthumb.ui.res.smartcam_closeGallery
 import site.xmpp.greenthumb.ui.res.smartcam_flashOff
 import site.xmpp.greenthumb.ui.res.smartcam_flashOn
 import site.xmpp.greenthumb.ui.res.smartcam_hintDisease
@@ -160,8 +182,15 @@ import site.xmpp.greenthumb.ui.theme.Radii
 import site.xmpp.greenthumb.ui.theme.Sizes
 import site.xmpp.greenthumb.ui.theme.Spacing
 
-/** The camera frame on screen: the sensor's 4:3 held in portrait. */
+/** The camera frame on screen: the sensor's 4:3 held in portrait, and lying down in a window wider than tall. */
 private const val CAMERA_FRAME_ASPECT = 3f / 4f
+private const val CAMERA_FRAME_ASPECT_WIDE = 4f / 3f
+
+/** Share of a tablet or landscape window's height a photo may take, so the buttons under it stay on screen. */
+private const val WIDE_PHOTO_HEIGHT_SHARE = 0.5f
+
+/** Height limit of [PhotoPreview]; unspecified on a phone in portrait, where the photo is as wide as the page. */
+private val LocalPhotoMaxHeight = compositionLocalOf { Dp.Unspecified }
 
 /** A gallery photo keeps its aspect on screen within these bounds; outside them it is fitted, never stretched. */
 private const val PREVIEW_ASPECT_MIN = 9f / 16f
@@ -189,6 +218,13 @@ public typealias SmartCameraView = @Composable (CameraShutter, (CameraStatus) ->
  * From a plant («Что с растением?», «Проверить на болезни») [plant] puts that plant's chip on top of «Болезнь»:
  * the check goes through [plantDiagnoser] and its result is saved to that plant's journal directly. [initialPhoto]
  * (the plant cover) starts on the after-shot screen instead of the viewfinder.
+ *
+ * [galleryOnly] (no in-app camera, iOS) replaces the viewfinder with [GalleryOnlyStart]: the same modes and chip with
+ * a gallery button, and [camera] is never composed. The after-shot and result screens are the same, except that
+ * «Переснять» and «Снять ещё раз» read «Выбрать другое фото» and ✕ reads «Закрыть», not «Закрыть камеру».
+ *
+ * With [owner] a tablet rotation keeps the shot, the note and the result, and a request that is on its way is not
+ * sent again ([SmartCameraHolder]).
  */
 @Composable
 public fun SmartCameraScreen(
@@ -207,49 +243,77 @@ public fun SmartCameraScreen(
     plant: SmartCameraPlant? = null,
     plantDiagnoser: PlantDiagnoser? = null,
     initialPhoto: (suspend () -> ByteArray)? = null,
+    galleryOnly: Boolean = !platformHasCamera,
+    /** The navigation entry of this screen: its ViewModel store keeps the camera state across an Activity recreation. */
+    owner: ViewModelStoreOwner? = null,
+    /** Whether that entry is still the top of the back stack; asked when the screen leaves the composition. */
+    stillOnTop: () -> Boolean = { true },
 ) {
     val catalog = rememberSpeciesCatalog()
-    val currentCatalog by rememberUpdatedState(catalog)
-    val currentModeChange by rememberUpdatedState(onModeChange)
-    val shutter = remember { CameraShutter() }
-    val controller = remember(identifier, diagnoser, journal, plantDiagnoser, plant?.id) {
-        // Shots left behind by a killed process; this screen does not own any yet.
-        deleteStaleCaptures()
-        SmartCameraController(
-            initialMode = initialMode,
-            identifier = identifier,
-            diagnoser = diagnoser,
-            pick = pick,
-            preparePlant = SmartCameraPhoto::prepare,
-            prepareDisease = SmartCameraPhoto::prepare,
-            catalog = { currentCatalog },
-            capture = { flash -> shutter.take(flash) },
-            workContext = Dispatchers.Default,
-            journal = journal,
-            deleteCapture = deleteCapture,
-            onModeChange = { currentModeChange(it) },
-            plantDiagnoser = plantDiagnoser,
-            plant = plant,
-            initialPhoto = initialPhoto,
-            applyZoom = { shutter.zoomRatio = it },
-        )
+    val holder = rememberSmartCameraHolder(owner, stillOnTop)
+    SideEffect {
+        holder.catalog = catalog
+        holder.onModeChange = onModeChange
     }
-    DisposableEffect(controller) { onDispose { controller.close() } }
-    val loadScope = rememberCoroutineScope()
-    LaunchedEffect(controller) { controller.loadInitialPhoto(loadScope) }
+    val shutter = holder.shutter
+    val uiDispatcher = rememberCoroutineScope().coroutineContext[ContinuationInterceptor] ?: EmptyCoroutineContext
+    val seams = SmartCameraSeams(
+        plantId = plant?.id,
+        identify = identifier != null,
+        diagnose = diagnoser != null,
+        plantDiagnose = plantDiagnoser != null,
+        journal = journal != null,
+        presetPhoto = initialPhoto != null,
+    )
+    val controller = remember(holder, seams) {
+        holder.controller(seams, uiDispatcher) {
+            // Shots left behind by a killed process; this screen does not own any yet.
+            deleteStaleCaptures()
+            SmartCameraController(
+                initialMode = initialMode,
+                identifier = identifier,
+                diagnoser = diagnoser,
+                pick = pick,
+                preparePlant = SmartCameraPhoto::prepare,
+                prepareDisease = SmartCameraPhoto::prepare,
+                catalog = { holder.catalog },
+                capture = { flash -> shutter.take(flash) },
+                workContext = Dispatchers.Default,
+                journal = journal,
+                deleteCapture = deleteCapture,
+                onModeChange = { holder.onModeChange(it) },
+                plantDiagnoser = plantDiagnoser,
+                plant = plant,
+                initialPhoto = initialPhoto,
+                applyZoom = { shutter.zoomRatio = it },
+            )
+        }
+    }
+    // Requests and the gallery pick run in the holder's scope and outlive this composition across a rotation: the
+    // system picker stays open over the recreated Activity and its photo arrives there. A shot runs in the
+    // composition's scope: the camera belongs to this Activity.
+    val requestScope = remember(controller) { holder.requestScope() }
+    LaunchedEffect(controller) { controller.loadInitialPhoto(requestScope) }
     SmartCameraContent(
         controller = controller,
         onClose = onClose,
         onAddToMine = onAddToMine,
         myPlants = myPlants,
+        galleryOnly = galleryOnly,
+        requestScope = requestScope,
         viewfinder = {
-            Viewfinder(
-                controller = controller,
-                shutter = shutter,
-                camera = camera,
-                onClose = onClose,
-                openSettings = openSettings,
-            )
+            if (galleryOnly) {
+                GalleryOnlyStart(controller = controller, onClose = onClose, pickScope = requestScope)
+            } else {
+                Viewfinder(
+                    controller = controller,
+                    holder = holder,
+                    camera = camera,
+                    onClose = onClose,
+                    openSettings = openSettings,
+                    pickScope = requestScope,
+                )
+            }
         },
     )
 }
@@ -260,16 +324,28 @@ internal fun SmartCameraContent(
     onClose: () -> Unit,
     onAddToMine: (AddPlantDraft) -> Unit,
     myPlants: List<SmartCameraPlant> = emptyList(),
+    galleryOnly: Boolean = !platformHasCamera,
+    /** Runs the identify, diagnosis and journal requests. */
+    requestScope: CoroutineScope = rememberCoroutineScope(),
     viewfinder: @Composable () -> Unit = {},
 ) {
-    val scope = rememberCoroutineScope()
     val language = IdentifyLogic.wireLanguage(LocalAppLocale.current)
-    when (controller.phase) {
-        // The camera is in composition only on the viewfinder, so it is released as soon as a photo is shown.
-        SmartCameraPhase.Viewfinder -> viewfinder()
-        SmartCameraPhase.Captured, SmartCameraPhase.PhotoLoading ->
-            AfterShot(controller, onClose, onSend = { controller.send(scope, language) })
-        else -> ResultContent(controller, onClose, onAddToMine, myPlants)
+    var window by remember { mutableStateOf(IntSize.Zero) }
+    // In a landscape or tablet window a photo as wide as the window would push the buttons under it off the screen.
+    val photoMaxHeight = with(LocalDensity.current) {
+        val capped = window.width > window.height || GtWidthClass.of(window.width.toDp()) != GtWidthClass.Compact
+        if (capped) (window.height * WIDE_PHOTO_HEIGHT_SHARE).toDp() else Dp.Unspecified
+    }
+    Box(modifier = Modifier.fillMaxSize().onSizeChanged { window = it }) {
+        CompositionLocalProvider(LocalPhotoMaxHeight provides photoMaxHeight) {
+            when (controller.phase) {
+                // The camera is in composition only on the viewfinder, so it is released as soon as a photo is shown.
+                SmartCameraPhase.Viewfinder -> viewfinder()
+                SmartCameraPhase.Captured, SmartCameraPhase.PhotoLoading ->
+                    AfterShot(controller, onClose, galleryOnly, onSend = { controller.send(requestScope, language) })
+                else -> ResultContent(controller, onClose, onAddToMine, myPlants, galleryOnly, requestScope)
+            }
+        }
     }
 
     if (controller.plantPickerOpen) {
@@ -303,16 +379,19 @@ internal fun SmartCameraContent(
 @Composable
 private fun Viewfinder(
     controller: SmartCameraController,
-    shutter: CameraShutter,
+    holder: SmartCameraHolder,
     camera: SmartCameraView,
     onClose: () -> Unit,
     openSettings: () -> Unit,
+    /** Runs the gallery pick, which stays open across an Activity recreation. */
+    pickScope: CoroutineScope,
 ) {
     val scope = rememberCoroutineScope()
+    val shutter = holder.shutter
     val status = controller.cameraStatus
     val blocked = status is CameraStatus.Denied || status == CameraStatus.Unavailable
     val layout = remember { PreviewLayout() }
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(CameraChrome.background)
@@ -325,48 +404,48 @@ private fun Viewfinder(
             )
             .testTag("smartcam_viewfinder"),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.xs),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-            ) {
-                ChromeButton(
-                    label = stringResource(Res.string.smartcam_close),
-                    onClick = onClose,
-                    modifier = Modifier.testTag("smartcam_close"),
-                ) { GtCloseMark(tint = CameraChrome.content, modifier = Modifier.size(Sizes.iconSlot)) }
-                // The chip is centred between two equal 48 dp slots, so a missing flash does not shift it.
-                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    controller.activePlant?.let { PlantChip(it, onClear = controller::clearPlant) }
-                }
-                Box(modifier = Modifier.size(Sizes.touch)) {
-                    if (controller.hasFlash) FlashToggle(controller)
-                }
+        // A window wider than tall (a tablet in landscape) has the controls at the sides of the frame.
+        val wide = maxWidth > maxHeight
+        // The frame has the shape the camera delivers. Most devices deliver a lying frame in a wide window, but a
+        // sensor can be mounted the other way. The camera says so only when it is ready, so while it binds the
+        // shape it reported last counts (the holder keeps it), and before the first report the window decides.
+        // The status of a kept controller is not asked: after a rotation it still holds the shape of the old window.
+        val frameAspect = (if (blocked) null else holder.frameAspect(wide))
+            ?: if (wide) CAMERA_FRAME_ASPECT_WIDE else CAMERA_FRAME_ASPECT
+        val wideNow by rememberUpdatedState(wide)
+        val onStatus = remember(controller, holder) {
+            { reported: CameraStatus ->
+                if (reported is CameraStatus.Ready) reported.frameAspect?.let { holder.frameReported(wideNow, it) }
+                controller.onCameraStatus(reported)
             }
-            Box(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentAlignment = Alignment.Center,
-            ) {
+        }
+        val closeButton: @Composable () -> Unit = {
+            ChromeButton(
+                label = stringResource(Res.string.smartcam_close),
+                onClick = onClose,
+                modifier = Modifier.testTag("smartcam_close"),
+            ) { GtCloseMark(tint = CameraChrome.content, modifier = Modifier.size(Sizes.iconSlot)) }
+        }
+        val flashSlot: @Composable () -> Unit = {
+            Box(modifier = Modifier.size(Sizes.touch)) {
+                if (controller.hasFlash) FlashToggle(controller)
+            }
+        }
+        val preview: @Composable (Modifier) -> Unit = { modifier ->
+            Box(modifier = modifier, contentAlignment = Alignment.Center) {
                 // The whole sensor frame, as large as fits: what the box shows is what the shot keeps.
                 Box(
                     modifier = Modifier
-                        .aspectRatio(CAMERA_FRAME_ASPECT)
+                        .aspectRatio(frameAspect)
                         .clip(RoundedCornerShape(Radii.md))
                         .onGloballyPositioned { layout.preview = it }
                         .testTag("smartcam_preview"),
                     contentAlignment = Alignment.Center,
                 ) {
                     // Stays composed while blocked: after «Открыть настройки» it reports the new permission state itself.
-                    camera(shutter, controller::onCameraStatus, Modifier.fillMaxSize())
+                    camera(shutter, onStatus, Modifier.fillMaxSize())
                     if (!blocked) {
-                        AimingFrame(controller.mode, photoLoadFailed = controller.photoLoadFailed)
+                        AimingFrame(controller.mode, photoLoadFailed = controller.photoLoadFailed, frameAspect = frameAspect)
                         ShotFeedback(pending = controller.shotPending)
                         controller.zoomLabel?.let { label ->
                             ZoomLabel(label, onReset = controller::resetZoom, modifier = Modifier.align(Alignment.BottomCenter))
@@ -378,29 +457,83 @@ private fun Viewfinder(
                         CameraBlocked(
                             status = status,
                             enabled = !controller.picking,
-                            onGallery = { controller.chooseFromGallery(scope) },
+                            onGallery = { controller.chooseFromGallery(pickScope) },
                             onSettings = openSettings,
                             onSystemCamera = { controller.useSystemCamera(scope) },
                         )
                     }
                 }
+                if (wide) {
+                    // The side columns are too narrow for a plant name, so the chip lies on the top edge of the frame.
+                    controller.activePlant?.let { plant ->
+                        Box(modifier = Modifier.align(Alignment.TopCenter).padding(Spacing.xs)) {
+                            PlantChip(plant, onClear = controller::clearPlant)
+                        }
+                    }
+                }
             }
+        }
+        val controls: @Composable () -> Unit = {
+            ModeSelector(selected = controller.mode, onSelect = controller::selectMode)
+            if (!blocked) {
+                Spacer(Modifier.size(Spacing.lg))
+                ShutterRow(
+                    mode = controller.mode,
+                    busy = controller.shotPending,
+                    shutterEnabled = status is CameraStatus.Ready && !controller.picking,
+                    galleryEnabled = !controller.picking,
+                    onShutter = { controller.shutter(scope) },
+                    onGallery = { controller.chooseFromGallery(pickScope) },
+                )
+            }
+        }
+        if (wide) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                ) {
+                    closeButton()
+                    flashSlot()
+                }
+                preview(Modifier.weight(1f).fillMaxHeight())
+                // As wide as the mode switch, so the shutter row centres its shutter under it.
+                Column(
+                    modifier = Modifier.fillMaxHeight().width(IntrinsicSize.Max).padding(Spacing.lg),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) { controls() }
+            }
+        } else {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(Spacing.lg),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                ModeSelector(selected = controller.mode, onSelect = controller::selectMode)
-                if (!blocked) {
-                    Spacer(Modifier.size(Spacing.lg))
-                    ShutterRow(
-                        mode = controller.mode,
-                        busy = controller.shotPending,
-                        shutterEnabled = status is CameraStatus.Ready && !controller.picking,
-                        galleryEnabled = !controller.picking,
-                        onShutter = { controller.shutter(scope) },
-                        onGallery = { controller.chooseFromGallery(scope) },
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                ) {
+                    closeButton()
+                    // The chip is centred between two equal 48 dp slots, so a missing flash does not shift it.
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        controller.activePlant?.let { PlantChip(it, onClear = controller::clearPlant) }
+                    }
+                    flashSlot()
                 }
+                preview(Modifier.weight(1f).fillMaxWidth())
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(Spacing.lg),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) { controls() }
             }
         }
     }
@@ -476,7 +609,7 @@ private fun ZoomLabel(label: String, onReset: () -> Unit, modifier: Modifier = M
 
 /** A round 48 dp control on the dark viewfinder. */
 @Composable
-private fun ChromeButton(
+internal fun ChromeButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -517,8 +650,10 @@ private fun FlashToggle(controller: SmartCameraController) {
  * plant cover download the hint says to take a new photo instead.
  */
 @Composable
-private fun AimingFrame(mode: SmartCameraMode, photoLoadFailed: Boolean) {
-    val share = if (mode == SmartCameraMode.Plant) PLANT_FRAME_SHARE else DISEASE_FRAME_SHARE
+private fun AimingFrame(mode: SmartCameraMode, photoLoadFailed: Boolean, frameAspect: Float) {
+    // The share is of the short side of the camera frame, so the square is the same in a tall and a lying frame.
+    val share = (if (mode == SmartCameraMode.Plant) PLANT_FRAME_SHARE else DISEASE_FRAME_SHARE) *
+        minOf(1f, 1f / frameAspect)
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Box(
             modifier = Modifier
@@ -527,24 +662,34 @@ private fun AimingFrame(mode: SmartCameraMode, photoLoadFailed: Boolean) {
                 .border(Sizes.cameraRing, CameraChrome.frame, RoundedCornerShape(Radii.xl))
                 .testTag("smartcam_frame"),
         )
-        Text(
-            text = stringResource(
-                when {
-                    photoLoadFailed -> Res.string.diagnosis_photoLoadFailed
-                    mode == SmartCameraMode.Plant -> Res.string.smartcam_hintPlant
-                    else -> Res.string.smartcam_hintDisease
-                },
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-            color = CameraChrome.content,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .clip(RoundedCornerShape(Radii.md))
-                .background(CameraChrome.scrim)
-                .padding(horizontal = Spacing.sm, vertical = Spacing.xxs)
-                .testTag(if (photoLoadFailed) "smartcam_photoLoadError" else "smartcam_hint"),
-        )
+        ModeHint(mode, photoLoadFailed)
     }
+}
+
+/**
+ * The hint of the mode on the dark camera screen, or the message after a failed plant cover download. Without a
+ * camera ([galleryOnly]) that message asks for another photo instead of a new shot.
+ */
+@Composable
+internal fun ModeHint(mode: SmartCameraMode, photoLoadFailed: Boolean, galleryOnly: Boolean = false) {
+    Text(
+        text = stringResource(
+            when {
+                photoLoadFailed && galleryOnly -> Res.string.diagnosis_photoLoadFailedGallery
+                photoLoadFailed -> Res.string.diagnosis_photoLoadFailed
+                mode == SmartCameraMode.Plant -> Res.string.smartcam_hintPlant
+                else -> Res.string.smartcam_hintDisease
+            },
+        ),
+        style = MaterialTheme.typography.bodyMedium,
+        color = CameraChrome.content,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .clip(RoundedCornerShape(Radii.md))
+            .background(CameraChrome.scrim)
+            .padding(horizontal = Spacing.sm, vertical = Spacing.xxs)
+            .testTag(if (photoLoadFailed) "smartcam_photoLoadError" else "smartcam_hint"),
+    )
 }
 
 /**
@@ -552,7 +697,7 @@ private fun AimingFrame(mode: SmartCameraMode, photoLoadFailed: Boolean) {
  * the check into a plant-less one. A long name ends with «…» so the chip never pushes ✕ or the flash away.
  */
 @Composable
-private fun PlantChip(plant: SmartCameraPlant, onClear: () -> Unit, onCamera: Boolean = true) {
+internal fun PlantChip(plant: SmartCameraPlant, onClear: () -> Unit, onCamera: Boolean = true) {
     val pill = RoundedCornerShape(Radii.xl)
     val scheme = MaterialTheme.colorScheme
     val fill = if (onCamera) CameraChrome.scrim else scheme.surfaceVariant
@@ -598,7 +743,7 @@ private fun PlantChip(plant: SmartCameraPlant, onClear: () -> Unit, onCamera: Bo
 
 /** «Растение · Болезнь» on the viewfinder; a horizontal swipe on the preview switches it too. */
 @Composable
-private fun ModeSelector(selected: SmartCameraMode, onSelect: (SmartCameraMode) -> Unit) {
+internal fun ModeSelector(selected: SmartCameraMode, onSelect: (SmartCameraMode) -> Unit) {
     val pill = RoundedCornerShape(Radii.xl)
     Row(
         modifier = Modifier
@@ -740,7 +885,7 @@ private fun CameraBlocked(
  * plant cover is loading, the button waits.
  */
 @Composable
-private fun AfterShot(controller: SmartCameraController, onClose: () -> Unit, onSend: () -> Unit) {
+private fun AfterShot(controller: SmartCameraController, onClose: () -> Unit, galleryOnly: Boolean, onSend: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val plant = controller.mode == SmartCameraMode.Plant
     val loadingPhoto = controller.phase == SmartCameraPhase.PhotoLoading
@@ -757,7 +902,7 @@ private fun AfterShot(controller: SmartCameraController, onClose: () -> Unit, on
             .testTag("smartcam_aftershot"),
         verticalArrangement = Arrangement.spacedBy(Spacing.lg),
     ) {
-        Header(onClose = onClose, closeTag = "smartcam_close")
+        Header(onClose = onClose, closeTag = "smartcam_close", galleryOnly = galleryOnly)
         if (checked != null) {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 PlantChip(checked, onClear = controller::clearPlant, onCamera = false)
@@ -806,7 +951,7 @@ private fun AfterShot(controller: SmartCameraController, onClose: () -> Unit, on
             modifier = Modifier.testTag("smartcam_sendNote"),
         )
         SecondaryButton(
-            text = stringResource(Res.string.smartcam_reshoot),
+            text = stringResource(if (galleryOnly) Res.string.smartcam_chooseAnother else Res.string.smartcam_reshoot),
             onClick = controller::retake,
             enabled = !loadingPhoto,
             modifier = Modifier.gtButtonWidth().testTag("smartcam_reshoot"),
@@ -816,10 +961,16 @@ private fun AfterShot(controller: SmartCameraController, onClose: () -> Unit, on
 
 /** Back (or ✕ on the after-shot screen), the smart camera mark and the title. */
 @Composable
-private fun Header(onClose: () -> Unit, closeTag: String) {
+private fun Header(onClose: () -> Unit, closeTag: String, galleryOnly: Boolean) {
     val scheme = MaterialTheme.colorScheme
     val closing = closeTag == "smartcam_close"
-    val label = stringResource(if (closing) Res.string.smartcam_close else Res.string.a11y_back)
+    val label = stringResource(
+        when {
+            !closing -> Res.string.a11y_back
+            galleryOnly -> Res.string.smartcam_closeGallery
+            else -> Res.string.smartcam_close
+        },
+    )
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Box(
             modifier = Modifier
@@ -856,10 +1007,14 @@ private fun ResultContent(
     onClose: () -> Unit,
     onAddToMine: (AddPlantDraft) -> Unit,
     myPlants: List<SmartCameraPlant>,
+    galleryOnly: Boolean,
+    scope: CoroutineScope,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val scope = rememberCoroutineScope()
-    val captionPrefix = stringResource(Res.string.diagnosis_journalCaptionPrefix)
+    // Without a camera the next photo comes from the gallery too, so "Take another" would not be honest.
+    val anotherPhoto = stringResource(if (galleryOnly) Res.string.smartcam_chooseAnother else Res.string.smartcam_retake)
+    // Без аргументов stringResource оставляет %1$s: шаблон заполняет DiagnosisJournal.caption.
+    val captionTemplate = stringResource(Res.string.diagnosis_journalCaption)
     val words = Likelihood.entries.associateWith { likelihoodWord(it) }
     val phase = controller.phase
 
@@ -874,7 +1029,7 @@ private fun ResultContent(
             .testTag("smartcam_screen"),
         verticalArrangement = Arrangement.spacedBy(Spacing.lg),
     ) {
-        Header(onClose = onClose, closeTag = "smartcam_back")
+        Header(onClose = onClose, closeTag = "smartcam_back", galleryOnly = galleryOnly)
 
         when (phase) {
             SmartCameraPhase.Viewfinder, SmartCameraPhase.Captured, SmartCameraPhase.PhotoLoading -> Unit
@@ -923,7 +1078,7 @@ private fun ResultContent(
                     modifier = Modifier.gtButtonWidth().testTag("smartcam_justLook"),
                 )
                 SecondaryButton(
-                    text = stringResource(Res.string.smartcam_retake),
+                    text = anotherPhoto,
                     onClick = controller::retake,
                     modifier = Modifier.gtButtonWidth().testTag("smartcam_retake"),
                 )
@@ -938,7 +1093,7 @@ private fun ResultContent(
                     onSave = {
                         controller.saveToJournal(
                             scope,
-                            DiagnosisJournal.caption(captionPrefix, phase.result.causes) { words.getValue(it) },
+                            DiagnosisJournal.caption(captionTemplate, phase.result.causes) { words.getValue(it) },
                         )
                     },
                     onDone = onClose,
@@ -969,13 +1124,13 @@ private fun ResultContent(
                         modifier = Modifier.gtButtonWidth().testTag("smartcam_backToPhoto"),
                     )
                     SecondaryButton(
-                        text = stringResource(Res.string.smartcam_retake),
+                        text = anotherPhoto,
                         onClick = controller::retake,
                         modifier = Modifier.gtButtonWidth().testTag("smartcam_retake"),
                     )
                 } else {
                     PrimaryButton(
-                        text = stringResource(Res.string.smartcam_retake),
+                        text = anotherPhoto,
                         onClick = controller::retake,
                         modifier = Modifier.gtButtonWidth().testTag("smartcam_retake"),
                     )
@@ -1069,7 +1224,7 @@ private fun CandidateCard(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val title = candidate.catalogEntry?.names?.forLanguage(language) ?: candidate.commonName
+    val title = candidate.catalogEntry?.nameFor(language) ?: candidate.commonName
     GtCard(
         modifier = Modifier
             .fillMaxWidth()
@@ -1151,15 +1306,18 @@ private fun PhotoPreview(photo: ByteArray?) {
     if (bitmap != null && bitmap.width > 0 && bitmap.height > 0) {
         // A shot is shown in its 3:4 frame and a gallery photo in its own aspect, whole.
         val aspect = (bitmap.width.toFloat() / bitmap.height).coerceIn(PREVIEW_ASPECT_MIN, PREVIEW_ASPECT_MAX)
-        Image(
-            bitmap = bitmap,
-            contentDescription = stringResource(Res.string.diagnosis_photoPreview),
-            contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(aspect)
-                .clip(RoundedCornerShape(Radii.lg))
-                .testTag("smartcam_photo"),
-        )
+        val maxHeight = LocalPhotoMaxHeight.current
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Image(
+                bitmap = bitmap,
+                contentDescription = stringResource(Res.string.diagnosis_photoPreview),
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .then(if (maxHeight.isSpecified) Modifier.heightIn(max = maxHeight) else Modifier.fillMaxWidth())
+                    .aspectRatio(aspect)
+                    .clip(RoundedCornerShape(Radii.lg))
+                    .testTag("smartcam_photo"),
+            )
+        }
     }
 }

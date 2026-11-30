@@ -1,0 +1,42 @@
+# VAL-PLANT-002: Add Plant defaults and "More options".
+# Start on Add Plant with an empty form (after plant-empty.yaml). No launchApp. Ends on Add Plant with
+# "More options" open; go back with the Back control.
+appId: com.greenthumbplantcare.debug
+name: iOS plants — Add Plant defaults and More options
+---
+- extendedWaitUntil:
+    visible:
+      id: "addPlant_form"
+    timeout: 10000
+- assertVisible: "Add New Plant"
+- assertVisible: "e.g., Monstera Deliciosa"
+- assertVisible:
+    id: "addPlant_water_value"
+    text: "7"
+- assertVisible: "Watering: increase"
+- assertVisible: "Watering: decrease"
+- assertVisible:
+    id: "addPlant_submit"
+- assertNotVisible:
+    id: "addPlant_location"
+- takeScreenshot: addplant-defaults
+- tapOn: "More options"
+- extendedWaitUntil:
+    visible:
+      id: "addPlant_location"
+    timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: "addPlant_lastWatered"
+    direction: DOWN
+- assertVisible:
+    id: "addPlant_lastWatered"
+- scrollUntilVisible:
+    element:
+      id: "addPlant_notes"
+    direction: DOWN
+- assertVisible:
+    id: "addPlant_notes"
+- assertVisible:
+    id: "addPlant_submit"
+- takeScreenshot: addplant-more-options

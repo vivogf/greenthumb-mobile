@@ -53,6 +53,13 @@ public expect open class PushTokens {
     public open suspend fun subscriptionStatus(): Boolean
 
     /**
+     * Повторная подписка с новым языком при уже включённых пушах (смена языка приложения, architecture §9 Q3).
+     * Разрешение НЕ запрашивается: без него — [PushOutcome.Denied]. Не требует живой Activity — смена языка
+     * пересоздаёт её, и вызов может прийти в промежутке.
+     */
+    public open suspend fun resubscribe(language: String): PushOutcome
+
+    /**
      * Отписка устройства (выключение тумблера профиля; RN
      * `unsubscribeFromExpoNotifications`). До M9 — no-op (подписки не было).
      */

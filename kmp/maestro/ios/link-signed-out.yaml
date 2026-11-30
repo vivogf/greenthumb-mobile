@@ -1,0 +1,23 @@
+# VAL-LINK-012/013: signed out, a notification tap or a link does not open the plant: a signed-out entry
+# screen shows and no plant detail appears for 10 s. No launchApp: run right after the tap or the URL.
+# SHOT (-e): screenshot name.
+appId: com.greenthumbplantcare.debug
+name: iOS links — signed out, no plant detail
+---
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible: "(Your plants, organized|I Have a Key|Create New Account|У меня есть ключ|Создать аккаунт)"
+    timeout: 20000
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_name"
+    timeout: 10000
+    optional: true
+- assertNotVisible:
+    id: "plantDetail_name"
+- assertVisible: "(Your plants, organized|I Have a Key|Create New Account|У меня есть ключ|Создать аккаунт)"
+- takeScreenshot: ${SHOT}

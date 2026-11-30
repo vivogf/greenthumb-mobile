@@ -126,7 +126,7 @@ public fun SpeciesPickerDialog(
                     verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
                 ) {
                     Text(
-                        text = entry.names.forLanguage(language),
+                        text = entry.nameFor(language),
                         style = MaterialTheme.typography.bodyLarge,
                         color = scheme.onSurface,
                     )

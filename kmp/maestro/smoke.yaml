@@ -1,88 +1,45 @@
-# Maestro smoke — Stage 11b (VAL-TEST-006): различающий полив + две стартовые
-# ветки установки. Развитие флоу Stage 11 п.4 (VAL-TEST-003, коммит 73e2fba).
-#
-# Пять сценариев договора (MANUAL-TEST-PHASE75) сохранены:
+# Maestro smoke против локального staging (M3 staging-android-debug-target, VAL-STAGE-012).
+# Пять сценариев договора (MANUAL-TEST-PHASE75):
 #   1. вход по recovery key;
-#   2. добавление растения БЕЗ фото;
-#   3. полив;
+#   2. добавление растения БЕЗ фото с датой последнего полива в прошлом;
+#   3. различающий полив: до нажатия «7 days overdue», после — «Water in 3 days»;
 #   4. pull-to-refresh;
-#   5. офлайн-перезапуск со списком.
+#   5. офлайн-перезапуск со списком из кэша;
+# затем уборка: растение удаляется, сезонный режим возвращается в Auto.
 #
-# ЧТО ИЗМЕНИЛОСЬ ПРОТИВ Stage 11 п.4 (находки user-testing M11, W1/W2):
-#   * Шаг 3 теперь ДИСКРИМИНИРУЮЩИЙ: растение создаётся с датой последнего
-#     полива «сегодня − 10 дней» при частоте 3 → до нажатия «Water Plant»
-#     флоу утверждает «7 days overdue», после — «Water in 3 days». Утверждения
-#     до и после разные; OR-паттерн «3 days left|4 days left|2 days left»,
-#     совпадавший и до полива, убран. Мутационная проверка (утверждать
-#     «3 days left» БЕЗ нажатия) валит флоу — см. handoff фичи.
-#   * Флоу сам доходит до ввода ключа с ОБОИХ стартовых экранов (W1):
-#     свежая установка открывает интро-карусель, установка поверх прежнего
-#     пакета (firstInstallTime != lastUpdateTime, UpdateInstallMarker →
-#     SessionManager) — экран «Key not found». Обе ветки завершаются экраном
-#     входа по ключу и дальше идут общими шагами.
-#   * Шаг 2 переживает ГРАНИЦУ МЕСЯЦА (блокирующий дефект scrutiny m11b):
-#     «сегодня − 10» в числах 1–10 любого месяца лежит в ПРЕДЫДУЩЕМ месяце,
-#     а GtDatePickerField всегда открывает сетку на текущий месяц (1-го
-#     числа прошлой даты в сетке нет вообще). Под гардом
-#     runFlow.when.notVisible пикер уводится на месяц назад кнопкой
-#     «Change to previous month» (content-desc снят дампом живого диалога
-#     на экране Add Plant).
+# ЗАПУСК — только через `render-smoke.sh run` на staging-аккаунте; полная
+# процедура (staging, новый аккаунт, сборка с -PgtBaseUrl, установка на
+# эмулятор, проверка curl, уборка) — kmp/maestro/STAGING.md:
+#   GT_FLOW=smoke.yaml GT_KEY_FILE=/Users/ray/.greenthumb-staging/test-accounts/<name>.key \
+#   GT_DEVICE=emulator-5554 <services.yaml commands.maestro_staging>
+# Аккаунт — свежий staging-аккаунт с ПУСТЫМ садом (флоу ждёт «No plants yet»
+# в конце). Прод-аккаунты и прод-сервер не используются.
 #
-# СПОСОБ УСТАНОВКИ ПЕРЕД ПРОГОНОМ — обе ветки валидны:
-#   * «свежая»: adb -s emulator-5554 uninstall com.greenthumbplantcare.debug;
-#     sleep 3; adb -s emulator-5554 install <debug.apk> (firstInstallTime ==
-#     lastUpdateTime → интро);
-#   * «поверх старого»: adb install -r <debug.apk> (firstInstallTime !=
-#     lastUpdateTime → KeyNotFound).
-#   Оба варианта прогнаны в handoff фичи kmp-maestro-smoke-hardening.
+# СЕКРЕТ. `${GT_RECOVERY_KEY}` — плейсхолдер. render-smoke.sh подставляет ключ
+# из GT_KEY_FILE во временную копию (0600), фильтрует вывод Maestro
+# (ключ → `<GT_RECOVERY_KEY>`, любой UUID → `<REDACTED-UUID>`) и удаляет копию,
+# лог и --debug-output. Пока на экране поле ключа, флоу не делает
+# takeScreenshot и дампов иерархии.
 #
-# СЕКРЕТ. `GT_RECOVERY_KEY` — плейсхолдер, в репозитории настоящего ключа нет.
-# Перед прогоном воркер рендерит временную копию этого флоу в `/tmp/gt-m11/`
-# (0600) скриптом, который читает ключ РЕДИРЕКТОМ из `/tmp/gt-utval/m8ut.key`
-# и подставляет его на место плейсхолдера. Ключ не печатается, не идёт в env и
-# не в argv. Временная копия и `--debug-output` удаляются после прогона
-# (правила M11 в AGENTS.md «Расширение на M11»). Прогон с ключом — ТОЛЬКО
-# `bash kmp/maestro/render-smoke.sh run`.
+# СЕЗОН. Новый аккаунт живёт в режиме Auto; на эмуляторе Europe/Moscow с
+# ноября по февраль интервал полива ×1.5 — числа «7 days overdue» / «Water in
+# 3 days» зависели бы от месяца. Поэтому флоу после входа ставит «Off» в
+# Profile → Seasonal watering и в конце возвращает «Auto».
 #
-# Правила безопасности прогона (те же):
-#   * `takeScreenshot` и дампы иерархии НЕ делаются, пока на экране поле с
-#     ключом (шаги 1–1.4) — там только tapOn/inputText/assertVisible.
-#   * Только эмулятор `-s emulator-5554`; физический телефон не трогаем.
-#   * Аккаунт — только одобренный `kmp-val-m8ut-1255` (id 80). Новые аккаунты
-#     не создаются: вход всегда по ключу, «Create New Account» не нажимается.
-#   * Растение создаётся флоу и удаляется в том же флоу (последний блок),
-#     чтобы `GET /api/plants` для id 80 остался `[]`.
+# Способ установки перед прогоном — обе ветки стартового экрана валидны:
+#   * свежая: uninstall + install (firstInstallTime == lastUpdateTime → интро);
+#   * поверх старого: install -r (→ «Key not found»).
 #
-# Язык флоу: селекторы на АНГЛИЙСКИХ строках. Эмулятор `elt_test` живёт в
-# `en-US`, а дефолт Compose Resources — `values/` = en. На ru-локали
-# эмулятора селекторы придётся заменить на русские строки.
+# Язык: селекторы на АНГЛИЙСКИХ строках (эмулятор elt_test в en-US).
 appId: com.greenthumbplantcare.debug
-name: GreenThumb smoke (Stage 11b — VAL-TEST-006)
+name: GreenThumb smoke (staging)
 ---
-# 0. Чистый старт: без состояния прошлых прогонов и без handoff-файла.
+# 0. Чистый старт без состояния прошлых прогонов.
 - launchApp:
     clearState: true
 
-# 0.1. Стартовый экран зависит от СПОСОБА УСТАНОВКИ (см. шапку), а сплеш
-#     асинхронный (1–3 с), и `runFlow.when` оценивается МГНОВЕННО (проверено
-#     пробником: оба `when` ушли в SKIPPED, пока шёл сплеш). Поэтому ветки
-#     стартовых экранов завернуты в repeat-цикл с условием «не видим Welcome
-#     Back» — единственный экран, на котором сходятся ОБЕ ветки. Гард `when`
-#     в теле цикла делает тапы безопасными: повторная итерация видит только
-#     ещё актуальный экран, тап по исчезнувшей кнопке не повторяется
-#     («Enter recovery key»/«I Have a Key» идемпотентны и без этого).
-#
-#   * свежая установка: интро-карусель → Skip → экран выбора → «I Have a Key»;
-#   * установка поверх старого пакета: «Key not found» → «Enter recovery key»
-#     → режим логина СРАЗУ (мимо экрана выбора — App.kt ведёт в LoginMode.
-#     Login, RN setMode login.tsx:82-90), поэтому гард «I Have a Key» на этой
-#     ветке молчит.
-#
-#   Цикл ОГРАНИЧЕН `times` (иначе неограничен: в Maestro 2.10.0 отсутствие
-#   `times` — fallback Integer.MAX_VALUE, находка scrutiny m11b). Обе
-#   одобренные ветки сходятся за 1–2 итерации; 15 — запас на медленный
-#   сплеш. Если «Welcome Back» так и не появился, цикл исчерпывается, и
-#   следующий assert даёт понятную ошибку вместо бесконечного ретрая.
+# 0.1. Сплеш асинхронный, а `runFlow.when` оценивается мгновенно: ветки
+#     стартовых экранов крутятся в ограниченном цикле до «Welcome Back».
 - repeat:
     times: 15
     while:
@@ -105,76 +62,74 @@ name: GreenThumb smoke (Stage 11b — VAL-TEST-006)
             - tapOn: "I Have a Key"
 - assertVisible: Welcome Back
 
-# 1. Ключ вводится ВСЛЕПУЮ — обязательное правило прогона (см. «СЕКРЕТ»).
-#     На этом шаге запрещены: `takeScreenshot`, дампы иерархии, `maestro
-#     hierarchy`, а также ЛЮБОЙ вывод stdout, в который Maestro дописывает
-#     введённый текст (`Input text <значение>` — так устроен раннер Maestro
-#     2.10.0). Поэтому `render-smoke.sh` пропускает stdout через фильтр,
-#     заменяющий значение на `<GT_RECOVERY_KEY>`, а `--debug-output` после
-#     прогона удаляется целиком. `inputText: ${GT_RECOVERY_KEY}` ниже —
-#     плейсхолдер в репозитории; в прогоне его подставляет рендер-скрипт.
+# 1. Ключ вводится вслепую (без скриншотов и дампов на этом экране).
 - tapOn: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
 - inputText: ${GT_RECOVERY_KEY}
-# Клавиатура перекрывает кнопку — прячем её ДО тапа.
 - hideKeyboard
 - tapOn: Sign In
 - extendedWaitUntil:
     visible: "My Plants"
     timeout: 30000
 
+# 1.1. Сезонный режим Off (см. «СЕЗОН» в шапке).
+- tapOn: "Profile"
+- scrollUntilVisible:
+    element: "Seasonal watering"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Off"
+- extendedWaitUntil:
+    visible:
+      selected: true
+      containsDescendants:
+        - text: "Off"
+    timeout: 15000
+- assertNotVisible: "Couldn't save. Check your connection"
+- tapOn: "Plants"
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 10000
+
 # ───────────── 2. Добавление растения без фото, дата в прошлом ─────────────
-# Пустой аккаунт: пустой сад с кнопкой «Add Plant». Частота 3 дня; дата
-# последнего полива — «сегодня − 10» (шаг 3 получит просрочку 7 дней).
-# Селекторы полей — по их плейсхолдерам: подписи («Plant Name» и т.д.) в
-# этой форме не кликабельны, поля помечены плейсхолдером.
-- tapOn: Add Plant
-- assertVisible: Add New Plant
-# Фото НЕ трогаем — контракт требует добавление без фото.
+# Текущая форма (M11 variant A): фото, имя, степпер «Water every» (7 по
+# умолчанию) и «More options», под которым место и дата последнего полива.
+# Частота 3; последний полив — «сегодня − 10» (шаг 3 получит просрочку 7 дней).
+- tapOn: "Add Plant|Add a new plant"
+- extendedWaitUntil:
+    visible: "Add New Plant"
+    timeout: 10000
+- waitForAnimationToEnd
 - tapOn: "e.g., Monstera Deliciosa"
-- inputText: M11 Maestro Fern
-- tapOn: "e.g., Living Room"
+- inputText: Smoke Fern
+- hideKeyboard
+- assertVisible: "Water every"
+- repeat:
+    times: 4
+    commands:
+      - tapOn: "Watering: decrease"
+- assertVisible: "3"
+- tapOn: "More options"
+- extendedWaitUntil:
+    visible: "Location"
+    timeout: 5000
+- tapOn:
+    below: "Location"
+    above: "or pick a species from the list"
 - inputText: Bench A
-# Частота полива. Поле идёт после подписи «Watering Frequency (days)», но его
-# плейсхолдер — «7», и он ЕДИНСТВЕННЫЙ на экране (у полей имени/локации
-# плейсхолдеры другие). Клавиатуру прячем ДО тапа: пока она открыта, форма
-# сдвинута, и тап уезжает в поле локации.
 - hideKeyboard
-- tapOn: "7"
-- inputText: "3"
-- hideKeyboard
-# Дата последнего полива — В ПРОШЛОМ (дискриминатор шага 3). Поле пикера
-# открывается тапом по ЕГО ВИДИМОМУ ТЕКСТУ («09/30/2026» — MM/DD/YYYY
-# сегодняшней даты; contentDescription «Date field …» матчером Maestro НЕ
-# берётся — проверено дампом и пробой). ВАЖНО: текстовый матчер Maestro —
-# ПОЛНОЕ совпадение (regex anchors), не подстрока: селектор обязан равняться
-# всему тексту узла. Поэтому ячейка дня тапается ПОЛНЫМ FULL-стилем
-# material3 («Sunday, September 20, 2026» — с днём недели; у не-сегодняшних
-# ячеек префикса «Today,» нет). Даты нельзя фиксировать в файле: обе даты
-# вычисляются evalScript'ом ОТ СЕГОДНЯШНЕГО ДНЯ (часы хоста и эмулятора в
-# одной таймзоне — Europe/Moscow; проверено в handoff фичи; расхождение
-# возможно только при намеренной подмене часов одного из них — так сделан
-# граничный прогон в evidence, у него свой рендер с согласованным
-# смещением). evalScript печатает выражение в stdout — секретов в нём нет;
-# второй вызов переиспользует `output`.
-#
-# ГРАНИЦА МЕСЯЦА: GtDatePickerField всегда открывает сетку на ТЕКУЩИЙ
-# месяц (initialDisplayedMonthMillis + LaunchedEffect на сегодня), а
-# material3 не рисует дни соседних месяцев — 1-го числа прошлой даты в
-# сетке нет вообще, поэтому «сегодня − 1..9» не спасает. Вместо этого под
-# гардом notVisible цели делается ОДИН шаг назад кнопкой навигации пикера:
-# content-desc «Change to previous month» (снят дампом живого диалога на
-# Add Plant, НЕ экрана логина). Узел не кликабелен, но тап Maestro идёт по
-# центру его bounds внутрь кликабельного родителя — тот же механизм, что у
-# текстового узла «Done»; работа селектора подтверждена пробой на живом
-# диалоге (месяц сменился). Одного шага назад хватает ровно: −10 дней
-# пересекает границу месяца максимум на один. extendedWaitUntil «Done»
-# перед гардом убирает гонку: `runFlow.when` оценивается МГНОВЕННО, и без
-# дождя диалога гард мог бы сработать до появления сетки.
-- evalScript: "${output = (() => { var d = new Date(); return d.toLocaleDateString('en-US', {month: '2-digit', day: '2-digit', year: 'numeric'}); })()}"
-- tapOn: ${output}
+- scrollUntilVisible:
+    element:
+      text: "Last Watered Date"
+    direction: DOWN
+# Поле пикера показывает сегодняшнюю дату (MM/DD/YYYY на en-US).
+- tapOn: "\\d{1,2}/\\d{1,2}/\\d{4}"
 - extendedWaitUntil:
     visible: Done
     timeout: 10000
+# Ячейка дня — полный стиль material3 («Thursday, November 5, 2026»), матчер
+# Maestro — полное совпадение. Дата считается от сегодняшнего дня (часы хоста
+# и эмулятора в одной зоне). «Сегодня − 10» в числах 1–10 лежит в прошлом
+# месяце, а пикер открывает текущий: под гардом один шаг назад.
 - evalScript: "${output = (() => { var d = new Date(); d.setDate(d.getDate() - 10); return d.toLocaleDateString('en-US', {weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'}); })()}"
 - runFlow:
     when:
@@ -185,21 +140,18 @@ name: GreenThumb smoke (Stage 11b — VAL-TEST-006)
 - tapOn: Done
 - scrollUntilVisible:
     element:
-      text: "Add Plant"
+      text: "Add"
     direction: DOWN
-- tapOn: "Add Plant"
+- tapOn: "Add"
 - extendedWaitUntil:
-    visible: "Open plant card M11 Maestro Fern"
-    timeout: 30000
+    visible: "Open plant card Smoke Fern"
+    timeout: 40000
 
-# ───────────────── 3. Полив — ДИСКРИМИНИРУЮЩИЙ шаг ─────────────────────────
-# Частота 3, последний полив 10 дней назад → следующий полив просрочен на
-# 7 дней. ДО нажатия утверждаем просрочку (пилюля карточки дашборда «7 days
-# overdue» и строка деталей «Overdue by 7 days»), ПОСЛЕ нажатия — «Water in
-# 3 days» (дата становится сегодняшней). Утверждения до и после не
-# пересекаются; текст «Water in 3 days» до нажатия на экране появиться не может.
+# ───────────────── 3. Полив — различающий шаг ─────────────────────────
+# Частота 3, последний полив 10 дней назад → просрочка 7 дней. После полива
+# дата становится сегодняшней → «Water in 3 days». Утверждения не пересекаются.
 - assertVisible: "7 days overdue"
-- tapOn: "Open plant card M11 Maestro Fern"
+- tapOn: "Open plant card Smoke Fern"
 - extendedWaitUntil:
     visible: "Overdue by 7 days"
     timeout: 20000
@@ -207,40 +159,32 @@ name: GreenThumb smoke (Stage 11b — VAL-TEST-006)
 - extendedWaitUntil:
     visible: "Water in 3 days"
     timeout: 30000
-# Страховка различимости: просрочка после полива исчезла со всего экрана.
-# Матчер — полное совпадение текста узла: «Overdue by.*» — строка деталей
-# («Overdue by 7 days»), «.*overdue» — пилюли («7 days overdue»).
 - assertNotVisible: "Overdue by.*|.*overdue"
 - tapOn: Back
 
 # ─────────────────────────── 4. Pull-to-refresh ───────────────────────────
-# Тяга верхнего края списка вниз — ручной refresh; ошибка не прячет данные.
 - swipe:
     start: "50%, 35%"
     end: "50%, 80%"
     duration: 600
 - extendedWaitUntil:
-    visible: "Open plant card M11 Maestro Fern"
+    visible: "Open plant card Smoke Fern"
     timeout: 20000
 
 # ─────────────── 5. Офлайн-перезапуск со списком (данные из кэша) ───────────────
-# 5.1. Авиарежим: приложение живо, сеть исчезает.
 - setAirplaneMode:
     value: enabled
-# 5.2. Полный перезапуск процесса ПРИ выключенной сети: сессия читается из
-#     SecureStore + cached_user, Room отдаёт список — экран входа не показывается.
 - killApp
 - launchApp
 - extendedWaitUntil:
-    visible: "Open plant card M11 Maestro Fern"
+    visible: "Open plant card Smoke Fern"
     timeout: 40000
-# 5.3. Сеть обратно.
 - setAirplaneMode:
     value: disabled
 
-# ───────────────────── Уборка: удалить растение этого флоу ─────────────────────
-# Растение создано шагом 2 → удаляем, чтобы GET /api/plants был [].
-- tapOn: "Open plant card M11 Maestro Fern"
+# ───────────────────── Уборка ─────────────────────
+# Растение удаляется, чтобы GET /api/plants был [].
+- tapOn: "Open plant card Smoke Fern"
 - scrollUntilVisible:
     element:
       text: "Delete plant"
@@ -249,6 +193,23 @@ name: GreenThumb smoke (Stage 11b — VAL-TEST-006)
 - assertVisible: Delete this plant?
 - tapOn: Delete
 - extendedWaitUntil:
-    notVisible: "Open plant card M11 Maestro Fern"
+    notVisible: "Open plant card Smoke Fern"
     timeout: 20000
 - assertVisible: No plants yet
+# Сезонный режим обратно в Auto.
+- tapOn: "Profile"
+- scrollUntilVisible:
+    element: "Seasonal watering"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Auto"
+- extendedWaitUntil:
+    visible:
+      selected: true
+      containsDescendants:
+        - text: "Auto"
+    timeout: 15000
+- tapOn: "Plants"
+- extendedWaitUntil:
+    visible: "No plants yet"
+    timeout: 10000

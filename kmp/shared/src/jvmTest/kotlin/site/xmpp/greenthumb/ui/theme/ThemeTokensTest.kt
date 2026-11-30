@@ -238,8 +238,14 @@ class ThemeTokensTest {
         assertEquals(1300 * 3 / 4, Motion.ThanosContentFadeMs)
         assertEquals(450, Motion.ThanosSweepBaseMs)
         assertEquals(200, Motion.ThanosSweepJitterMs)
-        assertEquals(1150, Motion.BulkWaterSnapMs)
+        // M5 «Тихие галочки»: 1150 мс распада больше нет, строки остаются на месте.
+        assertEquals(60, Motion.WaterAllCheckStaggerMs)
+        assertEquals(400, Motion.WaterAllCheckDrawMs)
+        assertEquals(200, Motion.WaterAllPillDipMs)
+        assertEquals(200, Motion.WaterAllSlotCrossfadeMs)
+        assertEquals(200, Motion.WaterAllReduceMotionMs)
         assertEquals(2400, Motion.BulkWaterSuccessBannerMs)
+        assertEquals(300, Motion.BulkWaterBannerFadeMs)
 
         assertEquals(0f, Motion.OutCubic.transform(0f))
         assertEquals(1f, Motion.OutCubic.transform(1f))

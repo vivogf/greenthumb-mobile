@@ -28,6 +28,7 @@ public data class WidgetPlant(
     val name: String,
     val lastWateredDate: String,
     val waterFrequencyDays: Int,
+    val snoozedUntil: String? = null,
 )
 
 /** The signed-in (or offline) account: its season mode and the plants of its local database. */
@@ -86,7 +87,7 @@ public fun buildWidgetUi(
             WidgetRow(
                 plantId = plant.id,
                 name = plant.name,
-                daysUntil = daysUntilWatering(plant.lastWateredDate, plant.waterFrequencyDays, today, season),
+                daysUntil = daysUntilWatering(plant.lastWateredDate, plant.waterFrequencyDays, today, season, plant.snoozedUntil),
             )
         }
         .filter { it.daysUntil <= 0 }
@@ -148,5 +149,11 @@ public class AccountWidgetSource(
     }
 }
 
-private fun PlantDto.toWidgetPlant(): WidgetPlant =
-    WidgetPlant(id = id, name = name, lastWateredDate = lastWateredDate, waterFrequencyDays = waterFrequencyDays)
+internal fun PlantDto.toWidgetPlant(): WidgetPlant =
+    WidgetPlant(
+        id = id,
+        name = name,
+        lastWateredDate = lastWateredDate,
+        waterFrequencyDays = waterFrequencyDays,
+        snoozedUntil = snoozedUntil,
+    )

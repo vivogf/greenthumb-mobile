@@ -211,6 +211,18 @@ public interface PlantStoreDao {
     )
     public suspend fun renamePendingPayloads(oldId: String, newId: String)
 
+    /** Подтверждённый перенос: растение сервера (со snooze) и его запись переноса; строка очереди снимается. */
+    @Transaction
+    public suspend fun replacePlantAddEventDropPending(
+        removeId: String,
+        plant: PlantEntity,
+        event: CareEventEntity,
+        pendingId: String,
+    ) {
+        replacePlantDropPending(removeId, plant, pendingId)
+        upsertCareEvent(event)
+    }
+
     /** Подтверждение: сервер принял, локальные строки уже верные. */
     @Transaction
     public suspend fun dropPending(pendingId: String) {

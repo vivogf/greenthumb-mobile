@@ -7,10 +7,18 @@ import io.ktor.http.HttpMethod
 import kotlinx.serialization.StringFormat
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import site.xmpp.greenthumb.core.platform.PushSubscriptions
 
 /** Header that makes POST /api/plants idempotent per user (server migration 010). */
 public const val IDEMPOTENCY_KEY_HEADER: String = "Idempotency-Key"
+
+/** Срок ответа на часть импорта: тело до нескольких мегабайт и до тысячи записей за один запрос. */
+public const val IMPORT_TIMEOUT_MILLIS: Long = 60_000L
+
+/** `mode` для postpone-all: snooze вместо поддельного полива до 0.9. */
+public const val POSTPONE_ALL_MODE_SNOOZE: String = "snooze"
 
 private val IDEMPOTENCY_KEY_PATTERN = Regex("^[A-Za-z0-9_-]{1,128}$")
 
@@ -142,9 +150,20 @@ class GreenThumbApi(private val client: ApiClient) {
     suspend fun waterAll(): MassActionResult =
         request<MassActionResult>(HttpMethod.Post, "/api/plants/water-all")
 
-    /** POST /api/plants/postpone-all — сервер ставит растениям, которым нужен полив, last_watered_date = вчера; БЕЗ оптимистичности (parity). */
+    /**
+     * POST /api/plants/postpone-all {"mode":"snooze"} — сервер откладывает полив должных растений до завтра
+     * (snoozed_until + запись журнала), дата полива не меняется. Без тела сервер ведёт себя по-старому.
+     */
     suspend fun postponeAll(): MassActionResult =
-        request<MassActionResult>(HttpMethod.Post, "/api/plants/postpone-all")
+        request<MassActionResult, PostponeAllRequest>(
+            HttpMethod.Post,
+            "/api/plants/postpone-all",
+            PostponeAllRequest(mode = POSTPONE_ALL_MODE_SNOOZE),
+        )
+
+    /** POST /api/plants/:id/postpone {days, soil_moist, on} → { plant, event }. */
+    suspend fun postponePlant(plantId: String, body: PostponeRequest): PostponeResponse =
+        request<PostponeResponse, PostponeRequest>(HttpMethod.Post, "/api/plants/$plantId/postpone", body)
 
     // ------------------------------------------------------------------
     // Care journal (architecture §5.5)
@@ -157,8 +176,59 @@ class GreenThumbApi(private val client: ApiClient) {
         before: String? = null,
     ): CareEventsPage {
         val cursor = if (before == null) "" else "&before=$before"
-        return request<CareEventsPage>(HttpMethod.Get, "/api/plants/$plantId/events?limit=$limit$cursor")
+        // Записи переноса сервер отдаёт только тем клиентам, кто их просит.
+        return request<CareEventsPage>(HttpMethod.Get, "/api/plants/$plantId/events?limit=$limit$cursor&include=postpone")
     }
+
+    /**
+     * Сырые ответы для экспорта данных (architecture §5): объекты ровно как прислал сервер —
+     * null остаётся null, строки дат сохраняют свою точность, новые поля не теряются.
+     */
+    suspend fun getPlantsJson(): JsonArray = request<JsonArray>(HttpMethod.Get, "/api/plants")
+
+    /**
+     * POST /api/import — растения и записи журнала из файла экспорта; ответ как есть
+     * (`{plants:[{export_id, id, status, cover_needed, photos_needed, events}], counts}`).
+     */
+    suspend fun importData(body: JsonObject): JsonObject =
+        json.decodeFromString(
+            JsonObject.serializer(),
+            decodeBody(
+                client.request(
+                    HttpMethod.Post,
+                    "/api/import",
+                    json.encodeToString(JsonObject.serializer(), body),
+                    timeoutMillis = IMPORT_TIMEOUT_MILLIS,
+                ),
+            ),
+        )
+
+    /** POST /api/import/photos — одно фото дневника или обложка из файла; 201 added или 200 present. */
+    suspend fun importPhoto(body: JsonObject): JsonObject =
+        json.decodeFromString(
+            JsonObject.serializer(),
+            decodeBody(
+                client.request(
+                    HttpMethod.Post,
+                    "/api/import/photos",
+                    json.encodeToString(JsonObject.serializer(), body),
+                    timeoutMillis = PHOTO_UPLOAD_TIMEOUT_MILLIS,
+                ),
+            ),
+        )
+
+    /** Одна страница журнала с записями переноса: `{events, nextCursor}` как есть. */
+    suspend fun listEventsJson(plantId: String, before: String?): JsonObject {
+        val cursor = if (before == null) "" else "&before=$before"
+        return request<JsonObject>(
+            HttpMethod.Get,
+            "/api/plants/$plantId/events?limit=$CARE_EVENTS_PAGE_LIMIT$cursor&include=postpone",
+        )
+    }
+
+    /** Ответ со списком фото дневника растения как есть: `{photos}`. */
+    suspend fun listPhotosJson(plantId: String): JsonObject =
+        request<JsonObject>(HttpMethod.Get, "/api/plants/$plantId/photos")
 
     /** POST /api/plants/:id/events { type: "note", note } → 201 created event. */
     suspend fun addNote(plantId: String, note: String, occurredOn: String? = null): CareEventDto =
@@ -339,6 +409,9 @@ class GreenThumbApi(private val client: ApiClient) {
         val note: String,
         @kotlinx.serialization.SerialName("occurred_on") val occurredOn: String? = null,
     )
+
+    @kotlinx.serialization.Serializable
+    private data class PostponeAllRequest(val mode: String)
 
     @kotlinx.serialization.Serializable
     private data class PhotoRequest(val photo: String, val caption: String? = null)

@@ -9,9 +9,10 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 
 /** Версия схемы. Следующая — только через [GreenThumbMigrations], без удаления данных. */
-public const val GREEN_THUMB_DB_VERSION: Int = 4
+public const val GREEN_THUMB_DB_VERSION: Int = 5
 
 /**
  * Зарегистрированные миграции. Каждая может только ДОБАВЛЯТЬ колонки или
@@ -66,7 +67,20 @@ public object GreenThumbMigrations {
         }
     }
 
-    public val ALL: List<Migration> = listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+    /** v4 → v5: snooze полива у растений и подробности переноса у кэшированных записей (M4). */
+    public val SQL_4_5: List<String> = listOf(
+        "ALTER TABLE plants ADD COLUMN snoozed_until TEXT",
+        "ALTER TABLE care_events ADD COLUMN postpone_days INTEGER",
+        "ALTER TABLE care_events ADD COLUMN soil_moist INTEGER",
+    )
+
+    public val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+        override fun migrate(connection: SQLiteConnection) {
+            SQL_4_5.forEach { connection.execSQL(it) }
+        }
+    }
+
+    public val ALL: List<Migration> = listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 }
 
 /**

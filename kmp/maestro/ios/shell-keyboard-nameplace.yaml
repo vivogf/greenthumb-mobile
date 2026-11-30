@@ -1,0 +1,33 @@
+# VAL-SHELL-006 (m1-ios-ui-adaptation): in the name/place sheet the custom place field and the Save
+# button stay above the software keyboard. Start signed in with a plant named "Fern Alpha".
+# The flow ends with the keyboard up; read the frames with `axe describe-ui` and check that
+# namePlace_custom and namePlace_save end above the keyboard top (y ≈ 546 on iPhone 17).
+appId: com.greenthumbplantcare.debug
+name: iOS shell — custom place field and Save above the keyboard (VAL-SHELL-006)
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- tapOn: "Fern Alpha"
+- tapOn:
+    id: "plantDetail_name"
+- extendedWaitUntil:
+    visible:
+      id: "namePlace_title"
+    timeout: 10000
+- tapOn:
+    id: "namePlace_chip_custom"
+# The chip focuses the field and the sheet scrolls while the keyboard slides in; tapping before
+# that settles can land on a keyboard key.
+- waitForAnimationToEnd
+- tapOn:
+    id: "namePlace_custom"
+- inputText: "abc"
+- waitForAnimationToEnd
+- assertVisible:
+    id: "namePlace_custom"
+    text: "abc"
+- assertVisible:
+    id: "namePlace_save"
+- takeScreenshot: nameplace-custom-keyboard

@@ -37,6 +37,15 @@ public actual class AppSettings actual constructor(
 
     actual override suspend fun setLanguage(language: AppLanguage) = delegate.setLanguage(language)
 
+    actual override suspend fun clearLanguage() = delegate.clearLanguage()
+
+    override suspend fun requestAppLanguageMirror(language: AppLanguage?, systemOverride: String?) =
+        delegate.requestAppLanguageMirror(language, systemOverride)
+
+    override suspend fun getAppLanguageMirrorBaseline(): String? = delegate.getAppLanguageMirrorBaseline()
+
+    override suspend fun finishAppLanguageMirror(tag: String?) = delegate.finishAppLanguageMirror(tag)
+
     actual override suspend fun getLayoutMode(): LayoutMode? = delegate.getLayoutMode()
 
     actual override suspend fun setLayoutMode(mode: LayoutMode) = delegate.setLayoutMode(mode)
@@ -58,6 +67,23 @@ public actual class AppSettings actual constructor(
     actual override suspend fun isSessionEnded(): Boolean = delegate.isSessionEnded()
 
     actual override suspend fun setSessionEnded(ended: Boolean) = delegate.setSessionEnded(ended)
+
+    actual override suspend fun getWateringSuggestionMark(userId: String, plantId: String): String? =
+        delegate.getWateringSuggestionMark(userId, plantId)
+
+    actual override suspend fun setWateringSuggestionMark(userId: String, plantId: String, mark: String) =
+        delegate.setWateringSuggestionMark(userId, plantId, mark)
+
+    actual override suspend fun getPushLanguageSent(userId: String): String? = delegate.getPushLanguageSent(userId)
+
+    actual override suspend fun setPushLanguageSent(userId: String, language: String) =
+        delegate.setPushLanguageSent(userId, language)
+
+    actual override suspend fun pushLanguageSyncedUsers(): Set<String> = delegate.pushLanguageSyncedUsers()
+
+    actual override suspend fun getMirroredAppLanguage(): String? = delegate.getMirroredAppLanguage()
+
+    actual override suspend fun setMirroredAppLanguage(tag: String?) = delegate.setMirroredAppLanguage(tag)
 
     actual override val language: Flow<AppLanguage?> = delegate.language
     actual override val layoutMode: Flow<LayoutMode?> = delegate.layoutMode

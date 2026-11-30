@@ -11,4 +11,6 @@
     <string name="widget_due_today">Today</string>
     <string name="widget_overdue">%1$d d overdue</string>
     <string name="widget_more">+%1$d more</string>
+    <string name="widget_water">Watered</string>
+    <string name="widget_water_description">Mark %1$s as watered</string>
 </resources>

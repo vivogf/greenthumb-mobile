@@ -1,10 +1,11 @@
 #!/bin/bash
-# Рендер временной копии `smoke.yaml` с recovery key аккаунта id 80
-# (Stage 11 п.4, фича kmp-maestro-smoke) И защита stdout от утечки ключа.
+# Рендер временной копии флоу (`smoke.yaml` или GT_FLOW) с recovery key из
+# GT_KEY_FILE И защита stdout от утечки ключа. Прогон на staging-аккаунтах —
+# kmp/maestro/STAGING.md.
 #
 # Правила, которые скрипт обязан соблюдать (AGENTS.md «Расширение на M11»,
 # library/user-testing.md «Защита ключа»):
-#   * ключ читается ТОЛЬКО редиректом из `/tmp/gt-utval/m8ut.key` — файл
+#   * ключ читается ТОЛЬКО редиректом из key-файла GT_KEY_FILE — файл
 #     не печатается, не попадает в env, не идёт в argv процесса;
 #   * настоящий ключ не попадает в репозиторий: в `kmp/maestro/smoke.yaml`
 #     лежит плейсхолдер `${GT_RECOVERY_KEY}`, замена делается только в копии;
@@ -24,8 +25,10 @@ set -euo pipefail
 
 # GT_FLOW — имя другого флоу из этого каталога с тем же плейсхолдером ключа.
 SRC="$(cd "$(dirname "$0")" && pwd)/${GT_FLOW:-smoke.yaml}"
-# GT_KEY_FILE — путь к key-файлу throwaway-аккаунта (путь, не ключ).
-KEY_FILE="${GT_KEY_FILE:-/tmp/gt-utval/m8ut.key}"
+# GT_KEY_FILE — путь к key-файлу throwaway-аккаунта (путь, не ключ); для
+# staging — /Users/ray/.greenthumb-staging/test-accounts/<name>.key.
+# Без умолчания: прежний путь по умолчанию вёл к ключу прод-аккаунта.
+KEY_FILE="${GT_KEY_FILE:-}"
 OUT_DIR="/tmp/gt-m11"
 OUT_FLOW="$OUT_DIR/smoke.rendered.yaml"
 DEBUG_OUT="$OUT_DIR/maestro-debug"
@@ -45,6 +48,7 @@ cleanup() {
 
 render() {
     [ -f "$SRC" ] || { echo "FATAL: нет исходного флоу $SRC" >&2; exit 1; }
+    [ -n "$KEY_FILE" ] || { echo "FATAL: задайте GT_KEY_FILE (key-файл staging-аккаунта, см. STAGING.md)" >&2; exit 1; }
     [ -r "$KEY_FILE" ] || { echo "FATAL: key-файл не читаем: $KEY_FILE" >&2; exit 1; }
     mkdir -p "$OUT_DIR"
     chmod 700 "$OUT_DIR"

@@ -6,6 +6,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.map
 import site.xmpp.greenthumb.core.network.ApiClient
@@ -17,20 +19,29 @@ import site.xmpp.greenthumb.core.platform.AppLocaleSyncRoot
 import site.xmpp.greenthumb.core.platform.AppVersion
 import site.xmpp.greenthumb.core.platform.Clipboard
 import site.xmpp.greenthumb.core.platform.Connectivity
+import site.xmpp.greenthumb.core.platform.EndKeptRuns
 import site.xmpp.greenthumb.core.platform.KillSwitchVerdict
 import site.xmpp.greenthumb.core.platform.OpenUrl
+import site.xmpp.greenthumb.core.platform.PushLanguageFollower
 import site.xmpp.greenthumb.core.platform.PushTokens
 import site.xmpp.greenthumb.core.platform.RemoteKillSwitch
+import site.xmpp.greenthumb.core.platform.platformStoreUrl
 import site.xmpp.greenthumb.core.platform.SyncAppNightMode
 import site.xmpp.greenthumb.core.platform.SyncWindowColors
 import site.xmpp.greenthumb.core.platform.appNightMode
+import site.xmpp.greenthumb.core.platform.effectiveAppLanguage
 import site.xmpp.greenthumb.core.platform.isSystemDarkTheme
 import site.xmpp.greenthumb.core.platform.lastWindowDark
+import site.xmpp.greenthumb.core.platform.LocalAppLocale
+import site.xmpp.greenthumb.core.platform.observeAppLanguage
+import site.xmpp.greenthumb.core.platform.systemAppLanguageOverride
+import site.xmpp.greenthumb.core.storage.AppLanguage
 import site.xmpp.greenthumb.core.storage.AppPreferencesStore
 import site.xmpp.greenthumb.core.storage.CurrentRecoveryKey
 import site.xmpp.greenthumb.core.storage.SessionManager
 import site.xmpp.greenthumb.core.storage.SessionState
 import site.xmpp.greenthumb.data.PlantRepositoryOpener
+import site.xmpp.greenthumb.data.export.DataTransfer
 import site.xmpp.greenthumb.season.TimezoneSync
 import site.xmpp.greenthumb.season.TzLatitudesStore
 import site.xmpp.greenthumb.ui.nav.GtAppNavGraph
@@ -38,6 +49,7 @@ import site.xmpp.greenthumb.ui.screens.species.SpeciesIdentifier
 import site.xmpp.greenthumb.ui.screens.diagnosis.PlantDiagnoser
 import site.xmpp.greenthumb.ui.nav.GtHandoffImportFailedScreen
 import site.xmpp.greenthumb.ui.nav.GtKeyNotFoundScreen
+import site.xmpp.greenthumb.ui.nav.GtPageRoot
 import site.xmpp.greenthumb.ui.nav.GtSignInRetryScreen
 import site.xmpp.greenthumb.ui.nav.GtSplash
 import site.xmpp.greenthumb.ui.nav.GtUpdateRequiredScreen
@@ -147,6 +159,8 @@ fun App(
     speciesIdentifier: SpeciesIdentifier? = null,
     /** Plant diagnosis by photo; production passes [ApiPlantDiagnoser]. */
     plantDiagnoser: PlantDiagnoser? = null,
+    /** Экспорт данных аккаунта (передаёт Android; null скрывает Profile «Данные»). */
+    dataTransfer: DataTransfer? = null,
 ) {
     // Singleton Coil loader (core/network/Images.kt): https photos through the
     // ApiClient Ktor client + disk cache, data URIs keyed by SHA-256
@@ -164,14 +178,15 @@ fun App(
     val themePreferenceRead by remember(settings) { settings.theme.map { true } }.collectAsState(initial = false)
     val lastWindowDark = lastWindowDark()
     val systemDark = isSystemDarkTheme()
-    // Локаль (Stage 6 п.4): preference из AppSettings (greenthumb_language) или
-    // null = системная (RN-дефолт: язык устройства вне en/ru → фолбэк ресурсов en).
-    // key(customAppLocale) внутри — перекомпоновка всех подписей при смене языка.
-    val languagePreference by settings.language.collectAsState(initial = null)
-    // Язык подписки пушей (M7): wire-значение выбора; null (системная) —
-    // RN-фолбэк subscribeToExpoNotifications ('ru'). Экран enable-notifications
-    // передаёт его в [PushTokens.requestSubscribe] (активная реализация M9).
-    val pushLanguage = languagePreference?.wire ?: "ru"
+    // Локаль (Stage 6 п.4): preference из AppSettings (greenthumb_language) после сверки с системным выбором
+    // языка приложения (Android 13+: выбор в системных настройках побеждает на старте), null = системная.
+    // До первого значения (чтение DataStore) кадры идут с системной локалью.
+    val startupLanguageOverride = remember(settings) { systemAppLanguageOverride() }
+    val languageSettle by remember(settings) { observeAppLanguage(settings) }
+        .collectAsState(initial = null)
+    val languagePreference = languageSettle?.language
+    val sessionState by session.state.collectAsState()
+    val signedInUserId = (sessionState as? SessionState.SignedIn)?.user?.id
     // Окно после входа (Stage 7 п.2–3): RN-подавление автоперехода из show-key.
     // remember (не rememberSaveable): после смерти процесса RN-эквивалент тоже
     // потерян (mode в useState) — пользователь повторяет вход.
@@ -184,11 +199,12 @@ fun App(
     // маршрутизацию дальше (SignedIn пересоздаёт граф на вкладки), а SessionManager
     // сохранил признак «сессия жила» (signedOutOrKeyNotFound) — экран «не
     // найден» после действия пользователя больше не показывается.
-    var keyNotFoundToLoginMode by remember { mutableStateOf(false) }
-    var keyNotFoundToCreateMode by remember { mutableStateOf(false) }
-    var keyNotFoundLoginNotice by remember { mutableStateOf<SavedKeyOutcome?>(null) }
+    // Saved across an Activity recreation: a rotation on the key form must not bring «Key not found» back.
+    var keyNotFoundToLoginMode by rememberSaveable { mutableStateOf(false) }
+    var keyNotFoundToCreateMode by rememberSaveable { mutableStateOf(false) }
+    var keyNotFoundLoginNotice by rememberSaveable(stateSaver = StaleKeyNoticeSaver) { mutableStateOf<SavedKeyOutcome?>(null) }
     // "Use a different key" on the retry screen (SessionState.RetryNeeded) opens key entry.
-    var retryToLoginMode by remember { mutableStateOf(false) }
+    var retryToLoginMode by rememberSaveable { mutableStateOf(false) }
     // Потеря сессии (выход/явный 401) закрывает окно и сбрасывает поверхность:
     // ключ нового входа (если пользователь войдёт снова) обязан быть свежим —
     // stale-ключ старого аккаунта не показывается. RN-паритет: после потери
@@ -228,7 +244,23 @@ fun App(
     // Вердикт на процесс (гейт живёт в SessionGraph — пересоздание Activity
     // не перечитывает конфиг и не мигает контентом).
     val killSwitchVerdict by killSwitch.verdict.collectAsState()
-    AppEnvironment(customAppLocale = languagePreference?.wire) {
+    // Системный выбор языка приложения тоже проходит shipped-фильтр: через adb его можно
+    // поставить в скрытый ar, но пользовательская локаль обязана остаться поставляемой.
+    val uiLocale = if (languageSettle == null) {
+        startupLanguageOverride?.let { AppLanguage.shippedFromWire(it)?.wire }
+    } else {
+        languagePreference?.wire
+    }
+    AppEnvironment(customAppLocale = uiLocale) {
+        // Системный выбор читается после установки локали UI, а не из прежней локали процесса.
+        val pushLanguage = effectiveAppLanguage(languagePreference, LocalAppLocale.current).wire
+        // Сверка ведётся на пользователя, поэтому вход другого аккаунта тоже её запускает.
+        LaunchedEffect(languageSettle, signedInUserId, pushLanguage) {
+            val settle = languageSettle ?: return@LaunchedEffect
+            val userId = signedInUserId ?: return@LaunchedEffect
+            val before = settle.savedBefore?.wire ?: PushLanguageFollower.LEGACY_PUSH_LANGUAGE
+            PushLanguageFollower.forPush(push, settings).onLanguage(userId, pushLanguage, primeWith = before)
+        }
         val darkTheme = resolveDarkTheme(themePreference, systemDark, themePreferenceRead, lastWindowDark)
         GreenThumbTheme(darkTheme = darkTheme) {
             SyncWindowColors(page = greenThumbExtendedColors().page, dark = darkTheme)
@@ -238,9 +270,12 @@ fun App(
             // входа — только ссылку в стор. Пока Allowed/проверка идёт —
             // обычный старт.
             if (killSwitchVerdict is KillSwitchVerdict.Blocked) {
-                GtUpdateRequiredScreen(
-                    onOpenStore = { OpenUrl.open(PLAY_STORE_URL) },
-                )
+                EndKeptRuns()
+                GtPageRoot {
+                    GtUpdateRequiredScreen(
+                        onOpenStore = { OpenUrl.open(platformStoreUrl) },
+                    )
+                }
                 return@GreenThumbTheme
             }
             val state by session.state.collectAsState()
@@ -263,13 +298,16 @@ fun App(
                 // Дашборд отложен до завершения окна (RN: вкладки не показываются
                 // из show-key). Смена языка пересчитывает route от того же
                 // состояния — окно не теряется.
-                PostSignInHost(
-                    surface = postSignIn!!,
-                    userId = (state as SessionState.SignedIn).user.id,
-                    push = push,
-                    pushLanguage = pushLanguage,
-                    onDone = { postSignIn = null },
-                )
+                EndKeptRuns()
+                GtPageRoot {
+                    PostSignInHost(
+                        surface = postSignIn!!,
+                        userId = (state as SessionState.SignedIn).user.id,
+                        push = push,
+                        pushLanguage = pushLanguage,
+                        onDone = { postSignIn = null },
+                    )
+                }
             } else {
                 // KeyNotFound после тапа кнопки показывается как ветка логина с
                 // СРАЗУ выбранным режимом (RN setMode — мимо choose); тап
@@ -283,36 +321,44 @@ fun App(
                     } else {
                         route
                     }
+                // Запуск, оставленный поворотом экрану графа аккаунта (экспорт, импорт, камера), забрать некому, когда
+                // новая Activity показывает другой экран. Loading не в счёт: это первый кадр до чтения настроек.
+                if (effectiveRoute != StartRoute.Dashboard && effectiveRoute != StartRoute.Loading) EndKeptRuns()
                 when (effectiveRoute) {
                     StartRoute.Loading -> GtSplash()
-                    StartRoute.RetrySignIn -> GtSignInRetryScreen(
-                        onRetry = { session.retryStartup() },
-                        onOtherKey = { retryToLoginMode = true },
-                    )
-                    is StartRoute.HandoffImportFailed ->
+                    StartRoute.RetrySignIn -> GtPageRoot {
+                        GtSignInRetryScreen(
+                            onRetry = { session.retryStartup() },
+                            onOtherKey = { retryToLoginMode = true },
+                        )
+                    }
+                    is StartRoute.HandoffImportFailed -> GtPageRoot {
                         GtHandoffImportFailedScreen(recoveryKey = effectiveRoute.recoveryKey)
+                    }
                     StartRoute.KeyNotFound ->
                         // Кнопки экрана (screen-login): «ввести ключ» → режим
                         // login, «создать аккаунт» → режим create (RN setMode,
                         // login.tsx:82-90). Граф пересоздаётся со стартом в
                         // выбранном режиме; смена состояния на SignedIn сама
                         // сменяет маршрутизацию.
-                        GtKeyNotFoundScreen(
-                            session = session,
-                            onEnterLogin = {
-                                keyNotFoundToCreateMode = false
-                                keyNotFoundToLoginMode = true
-                            },
-                            onEnterCreate = {
-                                keyNotFoundToLoginMode = false
-                                keyNotFoundToCreateMode = true
-                            },
-                            onStaleSavedKey = {
-                                keyNotFoundToCreateMode = false
-                                keyNotFoundToLoginMode = true
-                                keyNotFoundLoginNotice = SavedKeyOutcome.StaleKey
-                            },
-                        )
+                        GtPageRoot {
+                            GtKeyNotFoundScreen(
+                                session = session,
+                                onEnterLogin = {
+                                    keyNotFoundToCreateMode = false
+                                    keyNotFoundToLoginMode = true
+                                },
+                                onEnterCreate = {
+                                    keyNotFoundToLoginMode = false
+                                    keyNotFoundToCreateMode = true
+                                },
+                                onStaleSavedKey = {
+                                    keyNotFoundToCreateMode = false
+                                    keyNotFoundToLoginMode = true
+                                    keyNotFoundLoginNotice = SavedKeyOutcome.StaleKey
+                                },
+                            )
+                        }
                     StartRoute.Dashboard -> GtAppNavGraph(
                         startDestination = NavRoutes.TABS_DASHBOARD,
                         sessionUserId = state.sessionUserIdOrNull(),
@@ -336,6 +382,7 @@ fun App(
                         onPendingPlantIdConsumed = onLaunchPlantIdConsumed,
                         speciesIdentifier = speciesIdentifier,
                         plantDiagnoser = plantDiagnoser,
+                        dataTransfer = dataTransfer,
                     )
                     StartRoute.Welcome -> GtAppNavGraph(
                         startDestination = NavRoutes.WELCOME,
@@ -442,11 +489,8 @@ fun App(
     }
 }
 
-/**
- * Страница приложения в Google Play — кнопка блокирующего экрана kill-switch
- * (Stage 12 п.1, VAL-REL-001). https-ссылка (не market://): открывается и в
- * Play Store, и в браузере — на устройствах без Play Store приложения краша нет
- * ([OpenUrl] best-effort).
- */
-private const val PLAY_STORE_URL =
-    "https://play.google.com/store/apps/details?id=com.greenthumbplantcare"
+/** Only [SavedKeyOutcome.StaleKey] is ever shown as the login notice, so one flag restores it. */
+internal val StaleKeyNoticeSaver: Saver<SavedKeyOutcome?, Boolean> = Saver(
+    save = { it == SavedKeyOutcome.StaleKey },
+    restore = { stale -> if (stale) SavedKeyOutcome.StaleKey else null },
+)

@@ -7,11 +7,29 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import site.xmpp.greenthumb.core.network.Patch
+import site.xmpp.greenthumb.core.storage.AppLanguage
 
 /** Items 5-6 variant A (VAL-CARD-004/005/007): pure state of the «Название и место» sheet. */
 class NamePlaceFormTest {
     private val ru = PlacePresets.ru
     private val en = PlacePresets.en
+
+    @Test
+    fun saver_round_trip_keeps_every_field() {
+        val forms = listOf(
+            NamePlaceForm.of("Ficus", "Kitchen", en),
+            NamePlaceForm.of("Ficus", "Kitchen", en).withName("Fig").selectPreset(2),
+            NamePlaceForm.of("Ficus", "Mum's sill", en).withCustomText("Hall"),
+            NamePlaceForm.of("Ficus", "", en).selectCustom(),
+            NamePlaceForm.of("Фикус", "kitchen", ru),
+        )
+        for (form in forms) {
+            val saved = with(NamePlaceForm.Saver) { androidx.compose.runtime.saveable.SaverScope { true }.save(form) }
+            val restored = NamePlaceForm.Saver.restore(saved!!)
+            assertEquals(form, restored)
+            assertEquals(form.location, restored!!.location)
+        }
+    }
 
     @Test
     fun russian_preset_selects_its_chip() {
@@ -134,5 +152,19 @@ class NamePlaceFormTest {
         }
         assertEquals(read("values"), en)
         assertEquals(read("values-ru"), ru)
+        PlacePresets.byLanguage.forEach { (language, labels) ->
+            val dir = language.resourceFolders.firstOrNull()?.let { "values-$it" } ?: "values"
+            assertEquals(read(dir), labels, language.wire)
+        }
+        AppLanguage.shipped.forEach { assertTrue(it in PlacePresets.byLanguage, "${it.wire} shipped without place labels") }
+    }
+
+    @Test
+    fun a_label_never_means_two_different_presets_across_languages() {
+        PlacePresets.byLanguage.values.forEach { labels ->
+            labels.forEachIndexed { index, label -> assertEquals(index, PlacePresets.match(label), label) }
+        }
+        // Место, сохранённое на немецком, выбирает свой чип в итальянском приложении.
+        assertEquals(PlacePreset.Bathroom.ordinal, NamePlaceForm.of("Ficus", "Bad", PlacePresets.byLanguage.getValue(AppLanguage.It)).preset)
     }
 }

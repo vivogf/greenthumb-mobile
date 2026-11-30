@@ -28,7 +28,7 @@ class DiagnosisJournalTest {
     fun one_cause_in_russian() {
         assertEquals(
             "Что с растением?: Слишком много воды (Скорее всего)",
-            DiagnosisJournal.caption("Что с растением?", listOf(cause("Слишком много воды", Likelihood.High)), ru::getValue),
+            DiagnosisJournal.caption(RU, listOf(cause("Слишком много воды", Likelihood.High)), ru::getValue),
         )
     }
 
@@ -37,7 +37,7 @@ class DiagnosisJournalTest {
         assertEquals(
             "Что с растением?: Слишком много воды (Скорее всего), Мало света (Возможно)",
             DiagnosisJournal.caption(
-                "Что с растением?",
+                RU,
                 listOf(cause("Слишком много воды", Likelihood.High), cause("Мало света", Likelihood.Medium)),
                 ru::getValue,
             ),
@@ -49,7 +49,7 @@ class DiagnosisJournalTest {
         assertEquals(
             "Plant check: Overwatering (Most likely), Low light (Possible), Pests (Unlikely)",
             DiagnosisJournal.caption(
-                "Plant check",
+                EN,
                 listOf(
                     cause("Overwatering", Likelihood.High),
                     cause("Low light", Likelihood.Medium),
@@ -60,11 +60,23 @@ class DiagnosisJournalTest {
         )
     }
 
+    /** French puts a space before the colon; the template from the French resource keeps it. */
+    @Test
+    fun french_template_keeps_the_space_before_the_colon() {
+        assertEquals(
+            "Vérification de la plante : Trop d’eau (Très probable)",
+            DiagnosisJournal.caption(
+                "Vérification de la plante : %1\$s",
+                listOf(cause("Trop d’eau", Likelihood.High)),
+            ) { "Très probable" },
+        )
+    }
+
     @Test
     fun line_breaks_and_runs_of_spaces_in_titles_become_one_space() {
         assertEquals(
             "Plant check: Root rot (Unlikely)",
-            DiagnosisJournal.caption("Plant check", listOf(cause("  Root\n  rot ", Likelihood.Low)), en::getValue),
+            DiagnosisJournal.caption(EN, listOf(cause("  Root\n  rot ", Likelihood.Low)), en::getValue),
         )
     }
 
@@ -75,7 +87,7 @@ class DiagnosisJournalTest {
             cause("Б".repeat(200), Likelihood.Medium),
             cause("В".repeat(200), Likelihood.Low),
         )
-        val caption = DiagnosisJournal.caption("Что с растением?", causes, ru::getValue)
+        val caption = DiagnosisJournal.caption(RU, causes, ru::getValue)
         assertEquals(300, PHOTO_CAPTION_MAX_LENGTH)
         assertEquals(PHOTO_CAPTION_MAX_LENGTH, caption.length)
         assertTrue(caption.endsWith("…"), caption)
@@ -84,7 +96,7 @@ class DiagnosisJournalTest {
 
     @Test
     fun the_cut_never_splits_a_surrogate_pair() {
-        val prefix = "P"
+        val prefix = "P: %1\$s"
         // "P: " is 3 units; 295 letters put an emoji's high surrogate at index 298, the last kept unit.
         val title = "a".repeat(295) + "\uD83C\uDF31" + "b".repeat(20)
         val caption = DiagnosisJournal.caption(prefix, listOf(cause(title, Likelihood.High)), en::getValue)
@@ -95,9 +107,15 @@ class DiagnosisJournalTest {
 
     @Test
     fun a_short_caption_is_kept_whole() {
-        val caption = DiagnosisJournal.caption("Plant check", listOf(cause("x".repeat(250), Likelihood.High)), en::getValue)
+        val caption = DiagnosisJournal.caption(EN, listOf(cause("x".repeat(250), Likelihood.High)), en::getValue)
         assertTrue(caption.length <= PHOTO_CAPTION_MAX_LENGTH)
         assertTrue(!caption.endsWith("…"))
+    }
+
+    private companion object {
+        /** Raw resource templates (stringResource without arguments keeps %1\$s). */
+        const val RU = "Что с растением?: %1\$s"
+        const val EN = "Plant check: %1\$s"
     }
 
     @Test

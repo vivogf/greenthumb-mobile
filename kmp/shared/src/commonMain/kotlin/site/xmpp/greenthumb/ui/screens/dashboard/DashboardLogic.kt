@@ -1,11 +1,17 @@
 package site.xmpp.greenthumb.ui.screens.dashboard
 
+import androidx.compose.ui.unit.Dp
 import kotlinx.datetime.LocalDate
+import site.xmpp.greenthumb.catalog.foldForSearch
+import site.xmpp.greenthumb.catalog.searchKeys
 import site.xmpp.greenthumb.core.network.PlantDto
 import site.xmpp.greenthumb.data.WateringStatus
 import site.xmpp.greenthumb.data.daysUntilWatering
 import site.xmpp.greenthumb.data.wateringStatus
 import site.xmpp.greenthumb.season.SeasonContext
+import site.xmpp.greenthumb.ui.nav.GtWidthClass
+import site.xmpp.greenthumb.ui.theme.Sizes
+import site.xmpp.greenthumb.ui.theme.Spacing
 
 /** Фильт-табы дашборда (RN `type Filter = 'all' | 'needsWater' | 'healthy'`). */
 public enum class DashboardFilter {
@@ -16,7 +22,7 @@ public enum class DashboardFilter {
 
 /**
  * Порт `filteredPlants` из `app/(tabs)/index.tsx` (useMemo): поиск по имени И
- * локации (подстрока, без учёта регистра), затем фильтр по статусу, затем
+ * локации (подстрока по [foldForSearch]), затем фильтр по статусу, затем
  * сортировка по дням до полива по возрастанию — просроченные первыми, при
  * равенстве исходный порядок сохраняется (стабильная сортировка, как `[...result].sort`).
  *
@@ -30,28 +36,40 @@ public fun filterAndSortPlants(
     season: SeasonContext = SeasonContext.Off,
 ): List<PlantDto> {
     var result = plants
-    val query = searchQuery.trim().lowercase()
+    // Тот же ключ поиска, что у каталога видов (регистр, диакритика, ß/ı, кана, арабские формы).
+    val query = foldForSearch(searchQuery)
+    val raw = sameApostrophe(searchQuery.trim().lowercase())
     if (query.isNotEmpty()) {
         result = result.filter { plant ->
-            plant.name.lowercase().contains(query) ||
-                plant.location.lowercase().contains(query)
+            searchKeys(plant.name).any { it.contains(query) } ||
+                searchKeys(plant.location).any { it.contains(query) }
+        }
+    } else if (raw.isNotEmpty()) {
+        // Свёртка выбрасывает эмодзи и знаки препинания; такой запрос ищется как раньше, без свёртки.
+        result = result.filter { plant ->
+            sameApostrophe(plant.name.lowercase()).contains(raw) ||
+                sameApostrophe(plant.location.lowercase()).contains(raw)
         }
     }
     when (filter) {
         DashboardFilter.NeedsWater -> result = result.filter { plant ->
-            wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season) !=
+            wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season, plant.snoozedUntil) !=
                 WateringStatus.Healthy
         }
         DashboardFilter.Healthy -> result = result.filter { plant ->
-            wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season) ==
+            wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season, plant.snoozedUntil) ==
                 WateringStatus.Healthy
         }
         DashboardFilter.All -> {}
     }
     return result.sortedBy { plant ->
-        daysUntilWatering(plant.lastWateredDate, plant.waterFrequencyDays, today, season)
+        daysUntilWatering(plant.lastWateredDate, plant.waterFrequencyDays, today, season, plant.snoozedUntil)
     }
 }
+
+/** Все виды апострофа (’ ‘ ʼ) как ': запрос без букв, набранный любым апострофом, находит одно и то же. */
+private fun sameApostrophe(text: String): String =
+    text.replace('\u2019', '\'').replace('\u2018', '\'').replace('\u02BC', '\'')
 
 /**
  * Порядок рендера списка/сетки во время снапа массового полива (M10-фикс F1
@@ -110,7 +128,7 @@ public fun needsWaterCount(
     season: SeasonContext = SeasonContext.Off,
 ): Int =
     plants.count { plant ->
-        wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season) !=
+        wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, today, season, plant.snoozedUntil) !=
             WateringStatus.Healthy
     }
 
@@ -140,3 +158,16 @@ public fun dashboardBody(hasPlants: Boolean, firstLoadSettled: Boolean, everSync
         !everSynced -> DashboardBody.LoadFailed
         else -> DashboardBody.Empty
     }
+
+/**
+ * Columns of the dashboard grid for the width between its side paddings. A Compact window keeps the
+ * phone's three columns. A wider window fits as many cells of at least [Sizes.gridCellMin] as the width
+ * holds, so a cell never grows to twice that width.
+ */
+internal fun plantGridColumns(widthClass: GtWidthClass, available: Dp): Int {
+    if (widthClass == GtWidthClass.Compact) return GRID_COLUMNS_COMPACT
+    val gap = Spacing.sm
+    return ((available + gap) / (Sizes.gridCellMin + gap)).toInt().coerceAtLeast(1)
+}
+
+private const val GRID_COLUMNS_COMPACT = 3

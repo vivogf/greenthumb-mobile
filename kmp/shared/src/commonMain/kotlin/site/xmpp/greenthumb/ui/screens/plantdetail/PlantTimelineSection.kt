@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -43,8 +44,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
+import androidx.compose.ui.unit.Dp
+import kotlin.math.ceil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
@@ -53,8 +55,11 @@ import site.xmpp.greenthumb.core.network.PHOTO_CAPTION_MAX_LENGTH
 import site.xmpp.greenthumb.core.network.TimelinePhotoDto
 import site.xmpp.greenthumb.core.platform.PickSource
 import site.xmpp.greenthumb.core.platform.photoDataUri
+import site.xmpp.greenthumb.core.platform.platformHasCamera
 import site.xmpp.greenthumb.data.PlantTimeline
 import site.xmpp.greenthumb.data.isHeldForReplay
+import site.xmpp.greenthumb.ui.nav.GtWidthClass
+import site.xmpp.greenthumb.ui.nav.LocalGtWidthClass
 import site.xmpp.greenthumb.ui.components.GtAlertButton
 import site.xmpp.greenthumb.ui.components.GtAlertButtonStyle
 import site.xmpp.greenthumb.ui.components.GtAlertDialog
@@ -63,6 +68,7 @@ import site.xmpp.greenthumb.ui.components.GtCard
 import site.xmpp.greenthumb.ui.components.GtGalleryMark
 import site.xmpp.greenthumb.ui.components.GtInputField
 import site.xmpp.greenthumb.ui.components.GtModal
+import site.xmpp.greenthumb.ui.components.GtModalHeaderLeadingTag
 import site.xmpp.greenthumb.ui.components.GtPlantPhoto
 import site.xmpp.greenthumb.ui.components.GtSheetRow
 import site.xmpp.greenthumb.ui.components.GtSheetRowRole
@@ -93,6 +99,7 @@ import site.xmpp.greenthumb.ui.res.timeline_title
 import site.xmpp.greenthumb.ui.res.timeline_uploadFailed
 import site.xmpp.greenthumb.ui.res.timeline_uploading
 import site.xmpp.greenthumb.ui.theme.Radii
+import site.xmpp.greenthumb.ui.theme.Sizes
 import site.xmpp.greenthumb.ui.theme.Spacing
 
 /**
@@ -106,7 +113,18 @@ internal class TimelinePick {
 
 private enum class UploadMessage { NetworkRequired, UploadFailed }
 
-private const val TIMELINE_COLUMNS = 3
+private const val TIMELINE_COLUMNS_MIN = 3
+
+/**
+ * Photo tiles per row for the width inside the card: three on a Compact window, as before; on a wider one
+ * more once three tiles would each be wider than [Sizes.timelineTileMax]. So a wide detail pane shows more
+ * photos, not larger ones.
+ */
+internal fun timelineColumns(widthClass: GtWidthClass, available: Dp): Int {
+    if (widthClass == GtWidthClass.Compact) return TIMELINE_COLUMNS_MIN
+    val gap = Spacing.sm
+    return ceil((available + gap) / (Sizes.timelineTileMax + gap)).toInt().coerceAtLeast(TIMELINE_COLUMNS_MIN)
+}
 
 /**
  * "Фото" card of plant detail (architecture §5.5): the plant's photos newest
@@ -209,23 +227,30 @@ internal fun PlantTimelineSection(
                     color = scheme.onSurfaceVariant,
                 )
             }
-            rows.chunked(TIMELINE_COLUMNS).forEach { chunk ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                ) {
-                    chunk.forEach { photo ->
-                        TimelineTile(
-                            photo = photo,
-                            locale = locale,
-                            onOpen = {
-                                focusManager.clearFocus()
-                                viewing = photo
-                            },
-                            modifier = Modifier.weight(1f),
-                        )
+            if (rows.isNotEmpty()) {
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val columns = timelineColumns(LocalGtWidthClass.current, maxWidth)
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        rows.chunked(columns).forEach { chunk ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                            ) {
+                                chunk.forEach { photo ->
+                                    TimelineTile(
+                                        photo = photo,
+                                        locale = locale,
+                                        onOpen = {
+                                            focusManager.clearFocus()
+                                            viewing = photo
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                repeat(columns - chunk.size) { Spacer(modifier = Modifier.weight(1f)) }
+                            }
+                        }
                     }
-                    repeat(TIMELINE_COLUMNS - chunk.size) { Spacer(modifier = Modifier.weight(1f)) }
                 }
             }
         }
@@ -234,10 +259,12 @@ internal fun PlantTimelineSection(
     if (sourceSheet) {
         GtModal(onDismissRequest = { sourceSheet = false }) {
             GtSheetTitle(stringResource(Res.string.timeline_addPhoto))
-            GtSheetRow(label = stringResource(Res.string.common_camera), icon = { GtCameraMark(it) }, onClick = {
-                sourceSheet = false
-                picker.launch(scope, PickSource.Camera)
-            })
+            if (platformHasCamera) {
+                GtSheetRow(label = stringResource(Res.string.common_camera), icon = { GtCameraMark(it) }, onClick = {
+                    sourceSheet = false
+                    picker.launch(scope, PickSource.Camera)
+                })
+            }
             GtSheetRow(label = stringResource(Res.string.common_gallery), icon = { GtGalleryMark(it) }, onClick = {
                 sourceSheet = false
                 picker.launch(scope, PickSource.Gallery)
@@ -411,7 +438,9 @@ private fun CaptionDialog(
                     color = scheme.onSurfaceVariant,
                     modifier = Modifier
                         .clickable(enabled = !uploading, role = Role.Button, onClick = onClose)
-                        .padding(Spacing.sm),
+                        .padding(Spacing.sm)
+                        // Same id as the leading Cancel of other dialogs, so shell checks find every Cancel alike.
+                        .testTag(GtModalHeaderLeadingTag),
                 )
                 PrimaryButton(
                     text = stringResource(if (uploading) Res.string.timeline_uploading else Res.string.timeline_save),
@@ -458,7 +487,7 @@ private fun TimelineViewer(
 
     Dialog(
         onDismissRequest = onClose,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        properties = photoViewerDialogProperties(),
     ) {
         Column(
             modifier = Modifier

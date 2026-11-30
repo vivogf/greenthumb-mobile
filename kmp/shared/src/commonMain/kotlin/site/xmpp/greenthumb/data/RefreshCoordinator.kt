@@ -70,18 +70,25 @@ public sealed class RefreshOutcome {
  * `ON_RESUME` (VAL-DASH-010: тёплый возврат принимает серверную правду,
  * например удалённые растения, без перезапуска); [attachConnectivity] — на
  * поток [site.xmpp.greenthumb.core.platform.Connectivity.isOnline].
- * [refresh] не должен звать координатор повторно — мьютекс не реентерабелен.
+ * [refresh] и [resumeRefresh] не должны звать координатор повторно — мьютекс не реентерабелен.
  *
  * @param syncMeta источник времени последней успешной синхронизации (M4: Room).
  * @param nowMillis часы (эпоха-миллисекунды); прод передаёт системные.
  * @param staleAfterMillis порог свежести; по умолчанию [STALE_AFTER_MILLIS].
- * @param refresh обновление данных; бросает при неуспехе (в M4 —
- *   `PlantRepository.refresh()`, которая при ошибке не трогает таблицу).
+ * @param hasPendingWrites в журнале есть недосланные записи. Тогда [onResume] идёт на сервер и
+ *   внутри окна свежести: свежий GET не значит, что записи дошли (запись могла отвалиться по
+ *   таймауту, пока флаг сети оставался «онлайн»).
+ * @param resumeRefresh обновление для [onResume]; по умолчанию [refresh]. Дашборд передаёт
+ *   досылку журнала перед GET (`PlantRepository.replayThenRefresh`).
+ * @param refresh обновление данных для первого показа и восстановления сети; бросает при неуспехе
+ *   (`PlantRepository.refresh()`, которая при ошибке не трогает таблицу).
  */
 public class RefreshCoordinator(
     private val syncMeta: SyncMetaSource,
     private val nowMillis: () -> Long,
     private val staleAfterMillis: Long = STALE_AFTER_MILLIS,
+    private val hasPendingWrites: suspend () -> Boolean = { false },
+    private val resumeRefresh: (suspend () -> Unit)? = null,
     private val refresh: suspend () -> Unit,
 ) {
 
@@ -95,8 +102,9 @@ public class RefreshCoordinator(
         return refreshIfStale()
     }
 
-    /** Триггер «приложение вернулось на передний план». */
-    public suspend fun onResume(): RefreshOutcome = refreshIfStale()
+    /** Триггер «приложение вернулось на передний план»; журнал с записями обходит окно свежести. */
+    public suspend fun onResume(): RefreshOutcome =
+        refreshIfStale(evenIfFresh = hasPendingWrites, action = resumeRefresh ?: refresh)
 
     /** Триггер «сеть восстановилась» (VAL-OFF-004). */
     public suspend fun onNetworkRestored(): RefreshOutcome = refreshIfStale()
@@ -157,7 +165,10 @@ public class RefreshCoordinator(
         }
     }
 
-    private suspend fun refreshIfStale(): RefreshOutcome {
+    private suspend fun refreshIfStale(
+        evenIfFresh: suspend () -> Boolean = { false },
+        action: suspend () -> Unit = refresh,
+    ): RefreshOutcome {
         if (!inFlight.tryLock()) return RefreshOutcome.SkippedInFlight
         try {
             val lastSynced = syncMeta.lastSyncedAtMillis()
@@ -168,17 +179,18 @@ public class RefreshCoordinator(
             // Время из будущего (расхождение часов, отрицательный возраст)
             // тоже свежее: иначе каждый триггер уходил бы в сеть, пока часы
             // не сойдутся.
-            if (lastSynced != null && nowMillis() - lastSynced <= staleAfterMillis) {
+            if (lastSynced != null && nowMillis() - lastSynced <= staleAfterMillis && !evenIfFresh()) {
                 return RefreshOutcome.SkippedFresh
             }
             return try {
-                refresh()
+                action()
                 RefreshOutcome.Refreshed
             } catch (cancellation: kotlinx.coroutines.CancellationException) {
                 throw cancellation
             } catch (cause: Throwable) {
-                // Провал не отмечает sync_meta — окно свежести не занято,
-                // следующий триггер повторит попытку.
+                // Провал refresh не отмечает sync_meta — следующий триггер повторит попытку.
+                // Исключение — resumeRefresh с зависшей записью: GET прошёл и отметил sync_meta,
+                // но следующий возврат всё равно пойдёт на сервер через hasPendingWrites.
                 RefreshOutcome.Failed(cause)
             }
         } finally {

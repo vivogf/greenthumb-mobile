@@ -154,4 +154,115 @@ class ImportantMessageTest {
     } finally {
         restoreLocale()
     }
+
+    // ------------------------------------------------------------------
+    // CJK и деванагари: стыки без ASCII-пробелов, концевая пунктуация своей письменности
+    // ------------------------------------------------------------------
+
+    @Test
+    fun buildSaveKeyWarning_fragmentStartingWithPunctuationGetsNoSpaceBefore() {
+        val m = buildSaveKeyWarningMessage(
+            warningText = "Bu, hesabına erişmenin",
+            onlyWay = "tek yolu",
+            access = ". Anahtarı kaybedersen bitki verilerin",
+            lost = "sonsuza dek kaybolur",
+        )
+        assertEquals("Bu, hesabına erişmenin tek yolu. Anahtarı kaybedersen bitki verilerin sonsuza dek kaybolur.", m)
+    }
+
+    @Test
+    fun tr_saveKeyWarningFromRuntimeResources_hasNoSpaceBeforeDot() = try {
+        rememberLocale()
+        runDesktopComposeUiTest {
+            setContent {
+                AppEnvironment(customAppLocale = "tr") {
+                    GreenThumbTheme(darkTheme = false) {
+                        Text(buildSaveKeyWarningMessage())
+                    }
+                }
+            }
+            onNodeWithText(
+                "Bu, hesabına erişmenin tek yolu. Anahtarı kaybedersen bitki verilerin sonsuza dek kaybolur.",
+            ).assertExists()
+        }
+    } finally {
+        restoreLocale()
+    }
+
+    @Test
+    fun buildSaveKeyWarning_cjkFragmentsJoinWithoutSpacesAndUseIdeographicStop() {
+        val m = buildSaveKeyWarningMessage(
+            warningText = "这是你访问账户的",
+            onlyWay = "唯一方式",
+            access = "——一旦丢失，你的植物数据将",
+            lost = "永久丢失",
+        )
+        assertEquals("这是你访问账户的唯一方式——一旦丢失，你的植物数据将永久丢失。", m)
+    }
+
+    @Test
+    fun buildSaveKeyWarning_hindiUsesDandaInsteadOfAsciiDot() {
+        val m = buildSaveKeyWarningMessage(
+            warningText = "यह आपके खाते तक पहुँचने का",
+            onlyWay = "एकमात्र तरीका",
+            access = "है। कुंजी खो गई, तो आपके पौधों का डेटा",
+            lost = "हमेशा के लिए खो जाएगा",
+        )
+        assertEquals("यह आपके खाते तक पहुँचने का एकमात्र तरीका है। कुंजी खो गई, तो आपके पौधों का डेटा हमेशा के लिए खो जाएगा।", m)
+    }
+
+    @Test
+    fun ja_messagesFromRuntimeResources_haveNoAsciiJoinSpaces() = try {
+        rememberLocale()
+        runDesktopComposeUiTest {
+            setContent {
+                AppEnvironment(customAppLocale = "ja") {
+                    GreenThumbTheme(darkTheme = false) {
+                        Column {
+                            Text(buildImportantMessage())
+                            Text(buildSaveKeyWarningMessage())
+                        }
+                    }
+                }
+            }
+            onNodeWithText(
+                "アカウントを作成すると、固有の回復キーが発行されます。" +
+                    "パスワードマネージャーなど安全な場所に保存してください" +
+                    "――アカウントを復元できる唯一の方法です。キーがないとアクセスを復元できません。",
+            ).assertExists()
+            onNodeWithText(
+                "このキーはアカウントにアクセスする唯一の方法です。" +
+                    "なくすと、植物のデータは永久に失われます。",
+            ).assertExists()
+        }
+    } finally {
+        restoreLocale()
+    }
+
+    @Test
+    fun zh_messagesFromRuntimeResources_haveNoAsciiJoinSpaces() = try {
+        rememberLocale()
+        runDesktopComposeUiTest {
+            setContent {
+                AppEnvironment(customAppLocale = "zh-Hans") {
+                    GreenThumbTheme(darkTheme = false) {
+                        Column {
+                            Text(buildImportantMessage())
+                            Text(buildSaveKeyWarningMessage())
+                        }
+                    }
+                }
+            }
+            onNodeWithText(
+                "创建账户后，你会收到一个唯一的恢复密钥。" +
+                    "请将它保存在密码管理器或安全的地方" +
+                    "——这是恢复账户的唯一方式。没有它，我们无法恢复访问权限。",
+            ).assertExists()
+            onNodeWithText(
+                "这是你访问账户的唯一方式——一旦丢失，你的植物数据将永久丢失。",
+            ).assertExists()
+        }
+    } finally {
+        restoreLocale()
+    }
 }

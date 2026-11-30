@@ -1,0 +1,33 @@
+# VAL-PLANT-017: accounts do not see each other's plants. Run order on one simulator:
+#   account A has the plant "Only A" → auth-signout.yaml → auth-create.yaml (account B) →
+#   $ pbpaste the B key → auth-continue.yaml → this flow with ACCOUNT=b →
+#   (optional: add "Only B" to B) → auth-signout.yaml → $ pbcopy the A key → auth-signin-plain.yaml →
+#   this flow with ACCOUNT=a.
+#   ACCOUNT=b  B's Dashboard: "No plants yet" (or only B's plants), no "Only A"
+#   ACCOUNT=a  A's Dashboard: "Only A" is back, no "Only B"
+appId: com.greenthumbplantcare.debug
+name: iOS plants — account separation (${ACCOUNT})
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- runFlow:
+    when:
+      true: ${ACCOUNT == 'b'}
+    commands:
+      - extendedWaitUntil:
+          visible: "No plants yet|.*Only B.*"
+          timeout: 15000
+      - assertNotVisible: ".*Only A.*"
+      - takeScreenshot: account-b
+- runFlow:
+    when:
+      true: ${ACCOUNT == 'a'}
+    commands:
+      - extendedWaitUntil:
+          visible: ".*Only A.*"
+          timeout: 15000
+      - assertNotVisible: ".*Only B.*"
+      - takeScreenshot: account-a-back

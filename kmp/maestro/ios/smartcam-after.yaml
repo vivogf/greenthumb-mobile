@@ -1,0 +1,62 @@
+# Continues smartcam-open.yaml (ACTION=gallery) or smartcam-retake.yaml after photo-pick.sh; no relaunch.
+#   RESULT  picked     VAL-AI-003/004: the after-shot screen shows the send action of MODE (plant | disease); in
+#                      the plant mode nothing is sent for 15 s without the tap
+#           cancelled  VAL-PHOTO-013d: the gallery screen with the modes stays, no after-shot screen
+appId: com.greenthumbplantcare.debug
+name: iOS smart camera — after the picker (${RESULT}, ${MODE})
+---
+- runFlow:
+    when:
+      true: ${RESULT == 'picked'}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "smartcam_aftershot"
+          timeout: 15000
+      - runFlow:
+          when:
+            true: ${MODE == 'plant'}
+          commands:
+            - assertVisible:
+                id: "smartcam_send"
+                text: "Identify species"
+            - takeScreenshot: aftershot-plant
+            # Waits 15 s: the send button only goes away if something was sent.
+            - extendedWaitUntil:
+                notVisible:
+                  id: "smartcam_send"
+                timeout: 15000
+                optional: true
+            - assertVisible:
+                id: "smartcam_send"
+            - assertNotVisible:
+                id: "smartcam_candidate_0"
+            - assertNotVisible:
+                id: "smartcam_loading"
+            - assertNotVisible:
+                id: "smartcam_message"
+      - runFlow:
+          when:
+            true: ${MODE == 'disease'}
+          commands:
+            - assertVisible:
+                id: "smartcam_send"
+                text: "Check the plant"
+            - assertVisible: "What worries you? (optional)"
+            - takeScreenshot: aftershot-disease
+- runFlow:
+    when:
+      true: ${RESULT == 'cancelled'}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "smartcam_modes"
+          timeout: 10000
+      - assertVisible:
+          id: "smartcam_screen"
+      - assertVisible:
+          id: "smartcam_gallery"
+      - assertNotVisible:
+          id: "smartcam_aftershot"
+      - runFlow: smartcam-no-camera.yaml
+      - takeScreenshot: smartcam-picker-cancelled

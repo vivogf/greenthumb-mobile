@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
@@ -170,6 +171,114 @@ class PlantNamePlaceSheetTest {
         assertEquals(0, patches.size, "cancel sends no PATCH: $patches")
         waitUnmerged(hasText("Ficus"))
         waitUnmerged(hasTestTag("plantDetail_location") and hasAnyDescendant(hasText("Kitchen")))
+    }
+
+    /** VAL-TAB-020: a rotation recreates the Activity; the open sheet and what was typed into it stay. */
+    @Test
+    fun open_sheet_keeps_the_typed_name_and_place_across_recreation() {
+        val repo = openRepo()
+        runDesktopComposeUiTest {
+            val recreation = site.xmpp.greenthumb.ui.Recreation(this)
+            recreation.setContent {
+                AppEnvironment(customAppLocale = "en") {
+                    GreenThumbTheme(darkTheme = true) {
+                        PlantDetailScreen(
+                            userId = "73",
+                            plantId = "np-1",
+                            opener = PlantRepositoryOpener { repo },
+                            onBack = {},
+                            onDeleted = {},
+                            deleteErrorState = PlantDeleteErrorState(),
+                        )
+                    }
+                }
+            }
+            waitUnmerged(hasText(name))
+            openSheet()
+            editNameAndPickBedroom()
+
+            recreation.recreate()
+
+            waitUnmerged(hasTestTag(NamePlaceTags.TITLE))
+            waitUnmerged(hasTestTag(NamePlaceTags.NAME) and hasText("Changed name"))
+            assertTrue(
+                onAllNodes(hasTestTag(NamePlaceTags.CHIP_PREFIX + PlacePreset.Bedroom.ordinal) and isSelected())
+                    .fetchSemanticsNodes().isNotEmpty(),
+                "Bedroom chip is still selected",
+            )
+            assertEquals(0, patches.size, "nothing is saved by the recreation: $patches")
+            click(hasTestTag(NamePlaceTags.CONFIRM))
+            waitUntil(timeoutMillis = TIMEOUT) { patches.size == 1 }
+            val fields = Json.parseToJsonElement(patches.single()).jsonObject
+            assertEquals("Changed name", (fields["name"] as JsonPrimitive).content)
+            assertEquals("Bedroom", (fields["location"] as JsonPrimitive).content)
+        }
+    }
+
+    /**
+     * Tablet landscape with the keyboard open leaves about 430dp for the whole sheet, less than the form needs.
+     * The bottom «Save» stays whole at any scroll position; only the fields scroll.
+     */
+    @Test
+    fun bottom_save_stays_whole_in_a_window_shorter_than_the_form() {
+        val repo = openRepo()
+        runDesktopComposeUiTest(width = 800, height = 400) {
+            showPlant(repo)
+            openSheet()
+            waitForIdle()
+            fun assertWhole(tag: String, what: String) {
+                val node = onAllNodes(hasTestTag(tag), useUnmergedTree = true)[0].fetchSemanticsNode()
+                val scrim = onAllNodes(hasTestTag(GT_MODAL_SCRIM_TAG), useUnmergedTree = true)[0].fetchSemanticsNode()
+                assertTrue(node.size.height > 0, "$what is laid out")
+                assertEquals(node.size.height.toFloat(), node.boundsInRoot.height, 0.5f, "$what is not cut: ${node.boundsInRoot}")
+                assertTrue(node.boundsInRoot.bottom <= scrim.boundsInRoot.bottom, "$what ends inside the window: ${node.boundsInRoot}")
+            }
+            assertWhole(NamePlaceTags.SAVE, "Save with the form at its top")
+            assertWhole(NamePlaceTags.NAME, "the name field")
+            // The form is taller than what is left for it: the last chip is reached by scrolling.
+            val chip = onAllNodes(hasTestTag(NamePlaceTags.CUSTOM_CHIP), useUnmergedTree = true)[0]
+            val before = chip.fetchSemanticsNode()
+            assertTrue(before.boundsInRoot.height < before.size.height, "the window is short enough to cut the form: ${before.boundsInRoot}")
+            chip.performScrollTo()
+            waitForIdle()
+            assertWhole(NamePlaceTags.CUSTOM_CHIP, "the last chip after scrolling")
+            assertWhole(NamePlaceTags.SAVE, "Save with the form scrolled")
+            click(hasTestTag(NamePlaceTags.SAVE))
+            waitUnmerged(hasTestTag(NamePlaceTags.TITLE), present = false)
+        }
+    }
+
+    @Test
+    fun closed_sheet_stays_closed_across_recreation() {
+        val repo = openRepo()
+        runDesktopComposeUiTest {
+            val recreation = site.xmpp.greenthumb.ui.Recreation(this)
+            recreation.setContent {
+                AppEnvironment(customAppLocale = "en") {
+                    GreenThumbTheme(darkTheme = true) {
+                        PlantDetailScreen(
+                            userId = "73",
+                            plantId = "np-1",
+                            opener = PlantRepositoryOpener { repo },
+                            onBack = {},
+                            onDeleted = {},
+                            deleteErrorState = PlantDeleteErrorState(),
+                        )
+                    }
+                }
+            }
+            waitUnmerged(hasText(name))
+            openSheet()
+            editNameAndPickBedroom()
+            click(hasTestTag(NamePlaceTags.CANCEL))
+            waitUnmerged(hasTestTag(NamePlaceTags.TITLE), present = false)
+
+            recreation.recreate()
+
+            waitUnmerged(hasText("Ficus"))
+            waitForIdle()
+            assertEquals(0, onAllNodes(hasTestTag(NamePlaceTags.TITLE), useUnmergedTree = true).fetchSemanticsNodes().size)
+        }
     }
 
     @Test

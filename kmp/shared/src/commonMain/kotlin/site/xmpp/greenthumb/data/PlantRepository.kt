@@ -28,6 +28,9 @@ import site.xmpp.greenthumb.core.network.InsertPlantDto
 import site.xmpp.greenthumb.core.network.Patch
 import site.xmpp.greenthumb.core.network.PatchPlantDto
 import site.xmpp.greenthumb.core.network.PlantDto
+import site.xmpp.greenthumb.core.network.PostponeRequest
+import site.xmpp.greenthumb.core.network.PostponeResponse
+import kotlinx.datetime.plus
 import site.xmpp.greenthumb.core.storage.GreenThumbDb
 import site.xmpp.greenthumb.core.storage.PendingMutationEntity
 import site.xmpp.greenthumb.core.storage.PlantDatabases
@@ -35,6 +38,7 @@ import site.xmpp.greenthumb.core.storage.SyncMetaEntity
 import site.xmpp.greenthumb.season.SeasonContext
 import site.xmpp.greenthumb.season.SeasonMode
 import site.xmpp.greenthumb.season.TzLatitudes
+import kotlin.concurrent.Volatile
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -85,6 +89,8 @@ public class PlantRepository(
 ) {
     private val gate = Mutex()
     private val plantQueues = PlantMutationQueue()
+    // Под gate. Id строки журнала не меняется при замене временного id растения серверным.
+    private val dashboardWaterings = mutableMapOf<String, DashboardPlantObservation>()
 
     /**
      * Local id → server id, learned when an add (queued or not) was renamed by the server or by an add replay
@@ -92,6 +98,7 @@ public class PlantRepository(
      * the card does not turn into «Plant not found» when the replay lands (owner's smoke of 0.8.2).
      */
     private val renamedIds = MutableStateFlow<Map<String, String>>(emptyMap())
+    private val waterAllBusy = MutableStateFlow(false)
 
     /** The rename map above, for screens: collect it, then ask [liveId]. */
     public val renamedPlantIds: StateFlow<Map<String, String>> = renamedIds.asStateFlow()
@@ -123,6 +130,11 @@ public class PlantRepository(
 
     public fun observePlants(): Flow<List<PlantDto>> =
         observeWhileOpen { db.plants().observeAll().map { rows -> rows.map { it.toDto() } } }
+
+    internal fun observeDashboardPlants(observation: DashboardPlantObservation): Flow<DashboardPlantSnapshot> =
+        observeWhileOpen {
+            db.invalidationTracker.createFlow("plants").map { observation.readPlants(::currentPlants) }
+        }
 
     /**
      * The id the plant lives under now: the server id once the queued add was replayed, otherwise [plantId].
@@ -220,13 +232,45 @@ public class PlantRepository(
         }
     }
 
-    public suspend fun water(plantId: String) {
-        plantQueues.withPlant(plantId) {
-            waterQueued(plantId)
+    /**
+     * Обновление по жесту pull-to-refresh и по возврату в приложение: сначала досылка журнала
+     * ([replayPending]), затем GET. Флаг «онлайн» (INTERNET && VALIDATED) остаётся true, когда
+     * зависает только наш сервер, поэтому таймаут-строка без этого шага ждала бы рестарта или
+     * следующей записи. [ReplayResult.Converged] уже сделал refresh. [ReplayResult.Held]: GET всё
+     * равно идёт (строки журнала он не трогает), иначе одна зависшая запись закрыла бы серверные
+     * изменения; затем бросается причина задержки — строки остаются, экран показывает провал обновления.
+     */
+    public suspend fun replayThenRefresh() {
+        when (val replay = replayPending()) {
+            ReplayResult.Idle -> refresh()
+            ReplayResult.Converged -> Unit
+            is ReplayResult.Held -> {
+                try {
+                    refresh()
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (_: Throwable) {
+                    // Наружу идёт причина задержки записи. addSuppressed нельзя: ApiError.Timeout и
+                    // Network — общие data object, ошибки копились бы на них по всему приложению.
+                }
+                throw replay.cause
+            }
         }
     }
 
-    private suspend fun waterQueued(plantId: String) {
+    /** В журнале есть недосланные записи. */
+    public suspend fun hasPendingWrites(): Boolean =
+        db.pendingMutations().listOldestFirst().isNotEmpty()
+
+    public suspend fun water(plantId: String): Unit = water(plantId, null)
+
+    internal suspend fun water(plantId: String, dashboard: DashboardPlantObservation?) {
+        plantQueues.withPlant(plantId) {
+            waterQueued(plantId, dashboard)
+        }
+    }
+
+    private suspend fun waterQueued(plantId: String, dashboard: DashboardPlantObservation?) {
         val today = clocks.todayString()
         runOptimistic(
             write = {
@@ -238,10 +282,15 @@ public class PlantRepository(
                     payload = json.encodeToString(WaterPayload(today)),
                     snapshotJson = json.encodeToString(current.toDto()),
                 )
-                db.store().savePlantWithPending(
-                    current.copy(lastWateredDate = today),
-                    entry,
-                )
+                val optimistic = current.watered(today)
+                if (dashboard == null) {
+                    db.store().savePlantWithPending(optimistic, entry)
+                } else {
+                    dashboard.waterWrite(plantId, ::currentPlants) {
+                        db.store().savePlantWithPending(optimistic, entry)
+                        dashboardWaterings[entry.id] = dashboard
+                    }
+                }
                 entry
             },
             effect = PlantEffect.Water(plantId),
@@ -251,10 +300,25 @@ public class PlantRepository(
                     PatchPlantDto(lastWateredDate = Patch.Value(today)),
                 )
             },
-            onSuccess = { entry, server ->
-                db.store().replacePlantDropPending(requireNotNull(entry.plantId), server.toEntity(), entry.id)
-            },
+            onSuccess = ::confirmWater,
         )
+    }
+
+    private suspend fun confirmWater(entry: PendingMutationEntity, server: PlantDto) =
+        finishWaterWrite(entry) {
+            db.store().replacePlantDropPending(requireNotNull(entry.plantId), server.toEntity(), entry.id)
+        }
+
+    private suspend fun finishWaterWrite(entry: PendingMutationEntity, write: suspend () -> Unit) {
+        val dashboard = dashboardWaterings[entry.id]
+        if (dashboard == null) {
+            write()
+        } else {
+            dashboard.waterWrite(requireNotNull(entry.plantId), ::currentPlants) {
+                write()
+                dashboardWaterings.remove(entry.id)
+            }
+        }
     }
 
     /**
@@ -263,15 +327,34 @@ public class PlantRepository(
      * [season] — тот же сезонный контекст, что у экрана: набор совпадает с
      * серверным `plantsDueForWatering`.
      */
-    public suspend fun waterAll(season: SeasonContext = SeasonContext.Off) {
+    public suspend fun waterAll(
+        season: SeasonContext = SeasonContext.Off,
+        onWritten: () -> Unit = {},
+    ): Boolean {
+        // Второй вызов, пока первый не закончился, — ничего (false): иначе после записи первого
+        // он увидел бы пустой набор и всё равно отправил бы POST.
+        if (!waterAllBusy.compareAndSet(expect = false, update = true)) return false
+        try {
+            waterAllLocked(season, onWritten)
+        } finally {
+            waterAllBusy.value = false
+        }
+        return true
+    }
+
+    /** Идёт [waterAll] (от вызова до ответа или ошибки), в том числе ожидание [gate]. */
+    public val waterAllInFlight: StateFlow<Boolean> = waterAllBusy.asStateFlow()
+
+    private suspend fun waterAllLocked(season: SeasonContext, onWritten: () -> Unit) {
         val today = clocks.todayString()
         val todayDate = clocks.today()
         gate.withLock {
             val due = db.plants().listAll().filter { plant ->
-                wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, todayDate, season) !=
+                wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, todayDate, season, plant.snoozedUntil) !=
                     WateringStatus.Healthy
             }
             if (due.isEmpty()) {
+                onWritten()
                 when (val older = drainAll()) {
                     is DrainStep.Held -> throw older.cause
                     else -> api.waterAll()
@@ -286,10 +369,11 @@ public class PlantRepository(
                 snapshotJson = json.encodeToString(due.map { it.toDto() }),
             )
             db.store().savePlantsWithPending(
-                due.map { it.copy(lastWateredDate = today) },
+                due.map { it.watered(today) },
                 entry,
             )
             effectSink.tryEmit(PlantEffect.WaterAll(ids))
+            onWritten()
             when (val older = drainBefore(entry.id)) {
                 is DrainStep.Held -> throw older.cause
                 else -> {}
@@ -320,6 +404,44 @@ public class PlantRepository(
                 }
             }
         }
+    }
+
+    /**
+     * Откладывает полив растения на [days] дней от сегодня (дата нажатия) с ответом про почву [soilMoist].
+     * Офлайн-правило то же, что у полива с детали ([updateOrQueue]): snooze пишется сразу, без сети —
+     * [SaveOutcome.Queued], досылка шлёт ту же дату нажатия; HTTP-отказ откатывает растение и бросает ошибку.
+     * Запись журнала появляется только из ответа сервера.
+     */
+    public suspend fun postpone(plantId: String, days: Int, soilMoist: Boolean?): SaveOutcome {
+        val on = clocks.todayString()
+        return plantQueues.withPlant(plantId) {
+            queuedOnHold(plantId) { postponeQueued(plantId, PostponePayload(days, soilMoist, on)) }
+        }
+    }
+
+    private suspend fun postponeQueued(plantId: String, payload: PostponePayload): PlantDto {
+        val response = runOptimistic(
+            write = {
+                val current = db.plants().getById(plantId)
+                    ?: error("plant $plantId is not in the local cache")
+                val entry = pending(
+                    type = MutationType.POSTPONE,
+                    plantId = plantId,
+                    payload = json.encodeToString(payload),
+                    snapshotJson = json.encodeToString(current.toDto()),
+                )
+                db.store().savePlantWithPending(current.copy(snoozedUntil = postponeUntil(payload)), entry)
+                entry
+            },
+            effect = PlantEffect.Updated(plantId),
+            request = { id -> api.postponePlant(id, payload.toRequest()) },
+            onSuccess = { entry, server -> confirmPostpone(requireNotNull(entry.plantId), entry, server) },
+        )
+        return response.plant
+    }
+
+    private suspend fun confirmPostpone(plantId: String, entry: PendingMutationEntity, server: PostponeResponse) {
+        db.store().replacePlantAddEventDropPending(plantId, server.plant.toEntity(), server.event.toEntity(), entry.id)
     }
 
     public suspend fun add(plant: InsertPlantDto): PlantDto {
@@ -577,7 +699,7 @@ public class PlantRepository(
                 rollback(entry)
             } catch (rollbackError: Throwable) {
                 if (rollbackError is CancellationException) throw rollbackError
-                error.addSuppressed(rollbackError)
+                attachSuppressed(error, rollbackError)
             }
         }
         throw error
@@ -592,11 +714,8 @@ public class PlantRepository(
                     decodePlants(requireNotNull(entry.snapshotJson)).map { it.toEntity() },
                     entry.id,
                 )
-            MutationType.WATER, MutationType.UPDATE, MutationType.DELETE ->
-                db.store().restorePlantDropPending(
-                    decodePlant(requireNotNull(entry.snapshotJson)).toEntity(),
-                    entry.id,
-                )
+            MutationType.WATER -> finishWaterWrite(entry) { restorePlant(entry) }
+            MutationType.UPDATE, MutationType.DELETE, MutationType.POSTPONE -> restorePlant(entry)
             MutationType.DELETE_EVENT ->
                 db.store().restorePlantAndEventDropPending(
                     decodePlant(requireNotNull(entry.snapshotJson)).toEntity(),
@@ -605,6 +724,10 @@ public class PlantRepository(
                 )
             else -> db.store().dropPending(entry.id)
         }
+    }
+
+    private suspend fun restorePlant(entry: PendingMutationEntity) {
+        db.store().restorePlantDropPending(decodePlant(requireNotNull(entry.snapshotJson)).toEntity(), entry.id)
     }
 
     private fun decodePlant(text: String): PlantDto = json.decodeFromString(text)
@@ -676,7 +799,7 @@ public class PlantRepository(
                         PatchPlantDto(lastWateredDate = Patch.Value(payload.lastWateredDate)),
                     )
                     ensureCurrent(stamp)
-                    db.store().replacePlantDropPending(plantId, server.toEntity(), entry.id)
+                    confirmWater(entry, server)
                 }
                 MutationType.WATER_ALL -> {
                     api.waterAll()
@@ -712,6 +835,13 @@ public class PlantRepository(
                     ensureCurrent(stamp)
                     confirmEntryDelete(plantId, entry, server)
                 }
+                MutationType.POSTPONE -> {
+                    val payload = json.decodeFromString<PostponePayload>(entry.payload)
+                    val plantId = requireNotNull(entry.plantId)
+                    val server = api.postponePlant(plantId, payload.toRequest())
+                    ensureCurrent(stamp)
+                    confirmPostpone(plantId, entry, server)
+                }
                 else -> rollback(entry)
             }
             return DrainStep.Done
@@ -724,7 +854,8 @@ public class PlantRepository(
                 DrainStep.Rejected(error)
             } catch (rollbackError: Throwable) {
                 if (rollbackError is CancellationException) throw rollbackError
-                error.addSuppressed(rollbackError)
+                // Наружу идёт rollbackError: причина отказа едет на нём, а не наоборот.
+                attachSuppressed(rollbackError, error)
                 DrainStep.Held(rollbackError)
             }
         }
@@ -732,6 +863,15 @@ public class PlantRepository(
 
     /** Сеть/таймаут — ответ не подтверждён. HTTP-отказ — подтверждённый провал. */
     private fun keepForReplay(error: Throwable): Boolean = isHeldForReplay(error)
+
+    /**
+     * [Throwable.addSuppressed], кроме общих data object [ApiError]: они одни на всё приложение,
+     * и suppressed копились бы на них от случая к случаю. Тип ошибки для вызывающего не меняется.
+     */
+    private fun attachSuppressed(target: Throwable, extra: Throwable) {
+        if (target === ApiError.Unauthorized || target === ApiError.Network || target === ApiError.Timeout) return
+        target.addSuppressed(extra)
+    }
 }
 
 /**
@@ -763,6 +903,16 @@ private sealed class DrainStep {
 
     data class Rejected(val cause: Throwable) : DrainStep()
 }
+
+/** Полив в [today]: дата меняется, snooze снимается, только если дата сдвинулась вперёд (правило сервера). */
+internal fun site.xmpp.greenthumb.core.storage.PlantEntity.watered(today: String) =
+    copy(lastWateredDate = today, snoozedUntil = snoozeAfterWatering(lastWateredDate, today, snoozedUntil))
+
+/** Правило сервера: snoozed_until = on + days. */
+internal fun postponeUntil(payload: PostponePayload): String =
+    kotlinx.datetime.LocalDate.parse(payload.on).plus(payload.days, kotlinx.datetime.DateTimeUnit.DAY).toString()
+
+internal fun PostponePayload.toRequest(): PostponeRequest = PostponeRequest(days = days, soilMoist = soilMoist, on = on)
 
 /** Часы репозитория. Прод — системные; тесты подставляют свои. */
 public class PlantClocks(

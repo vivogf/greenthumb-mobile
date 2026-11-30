@@ -129,7 +129,7 @@ public fun SpeciesIdentifyDialog(
 @Composable
 private fun CandidateRow(candidate: IdentifyCandidate, language: String, index: Int, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val catalogName = candidate.catalogEntry?.names?.forLanguage(language)
+    val catalogName = candidate.catalogEntry?.nameFor(language)
     Column(
         modifier = Modifier
             .fillMaxWidth()

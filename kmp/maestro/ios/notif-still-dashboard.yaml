@@ -1,0 +1,11 @@
+# VAL-NOTIF-011: after a foreground `simctl push`, the app is still on the Dashboard (no tap, no navigation).
+# Start: Dashboard with the plant PLANT (-e) visible; run right after the push and the screenshot.
+appId: com.greenthumbplantcare.debug
+name: iOS notifications — still on the Dashboard after a foreground push
+---
+- extendedWaitUntil:
+    visible: "(My Plants|Мои растения)"
+    timeout: 10000
+- assertVisible: "${PLANT}"
+- assertNotVisible:
+    id: "plantDetail_name"

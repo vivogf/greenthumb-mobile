@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">GreenThumb: penyiraman</string>
+    <string name="widget_description">Tanaman yang perlu disiram hari ini</string>
+    <string name="widget_title">Siram hari ini</string>
+    <string name="widget_all_watered">Semua tanaman sudah disiram</string>
+    <string name="widget_no_plants">Tambahkan tanaman pertamamu</string>
+    <string name="widget_signed_out">Buka aplikasi</string>
+    <string name="widget_due_today">Hari ini</string>
+    <string name="widget_overdue">Terlambat %1$d hr</string>
+    <string name="widget_more">+%1$d lagi</string>
+    <string name="widget_water">Sudah disiram</string>
+    <string name="widget_water_description">Tandai %1$s sudah disiram</string>
+</resources>

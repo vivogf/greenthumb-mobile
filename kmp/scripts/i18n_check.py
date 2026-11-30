@@ -23,6 +23,12 @@
 architecture §5.8): одинаковые переводимые ключи, без пустых текстов, с теми же
 плейсхолдерами. RN-аналогов у них нет.
 
+Языки M8 (check_languages): поставляемые — по androidApp/res/xml/locales_config.xml;
+для каждого поставляемого (и для каждой существующей папки перевода) — все ключи
+values/strings.xml, непустые тексты, плейсхолдеры как в английском, формы плюралов CLDR
+языка, тексты виджета в androidApp values-<папка>, values-in == values-id побайтно,
+подсказки каталога видов en/ru и каждого уже начатого языка (имена необязательны).
+
 Любое расхождение (пропуск, лишний ключ, несовпадение текста/интерполяции,
 несимметричность en/ru) — exit 1 со списком проблем.
 """
@@ -47,6 +53,62 @@ RES_DIR = (
 # Ключи KMP, которых нет в RN-локалях (не пропуск — осознанное расширение).
 # Каждое имя обязано присутствовать в ОБОИХ strings.xml.
 KMP_ONLY_KEYS = {
+    # Экспорт M6 (architecture §5): раздел Profile «Данные» и экран экспорта.
+    "profile.dataTitle",
+    "profile.dataExport",
+    "profile.dataImport",
+    "data.exportWarningTitle",
+    "data.exportWarningMessage",
+    "data.exportContinue",
+    "data.exportTitle",
+    "data.exportStepPlants",
+    "data.exportStepJournal",
+    "data.exportStepPhotos",
+    "data.exportStepWriting",
+    "data.exportCancel",
+    "data.exportAbortTitle",
+    "data.exportAbortMessage",
+    "data.exportAbortContinue",
+    "data.exportAbortStop",
+    "data.exportReady",
+    "data.exportShare",
+    "data.exportSave",
+    "data.exportSaved",
+    "data.exportSaveFailed",
+    "data.exportShareFailed",
+    "data.exportOffline",
+    "data.exportFailed",
+    "data.exportRetry",
+    # Импорт M6 (architecture §5): экран импорта файла экспорта.
+    "data.importTitle",
+    "data.importChecking",
+    "data.importPreview",
+    "data.importPreviewNote",
+    "data.importConfirm",
+    "data.importStepEntries",
+    "data.importStepPhotos",
+    "data.importStop",
+    "data.importAbortTitle",
+    "data.importAbortMessage",
+    "data.importAbortContinue",
+    "data.importAbortStop",
+    "data.importDoneTitle",
+    "data.importPartialTitle",
+    "data.importSummaryPlants",
+    "data.importSummaryEntries",
+    "data.importSummaryPhotos",
+    "data.importStoppedNote",
+    "data.importOfflineNote",
+    "data.importFailedNote",
+    "data.importDone",
+    "data.importClose",
+    "data.importErrorNotZip",
+    "data.importErrorNoManifest",
+    "data.importErrorDamaged",
+    "data.importErrorNotExport",
+    "data.importErrorNewer",
+    "data.importErrorMissingPhoto",
+    "data.importErrorUnreadable",
     # 0.8.1: a fertilize/repot/prune card with a frequency but no last date asks for the date.
     "plantDetails.careSetDate",
     "plantDetails.careLastDoneTitle",
@@ -55,6 +117,10 @@ KMP_ONLY_KEYS = {
     "plantDetails.careUndo",
     # M11 owner fixes: short dashboard filter label, reminders time row in the same card.
     "dashboard.waterFilter",
+    # M7 two-pane dashboard: placeholder of the empty detail pane on tablets.
+    "dashboard.selectPlant",
+    # M5 «Полить все» variant C: honest offline message in the bulk slot.
+    "dashboard.waterAllOffline",
     "profile.notificationEveryDay",
     "profile.notificationLocalTime",
     # journal.* — care journal on plant detail (architecture §5.5); RN has none.
@@ -107,7 +173,7 @@ KMP_ONLY_KEYS = {
     "species.title",
     "species.searchHint",
     "species.noResults",
-    "species.light",
+    "species.lightLine",
     "species.lightLow",
     "species.lightMedium",
     "species.lightBrightIndirect",
@@ -154,9 +220,11 @@ KMP_ONLY_KEYS = {
     "diagnosis.savedToJournal",
     "diagnosis.saveFailed",
     "diagnosis.done",
-    "diagnosis.journalCaptionPrefix",
+    "diagnosis.journalCaption",
     "diagnosis.photoLoading",
     "diagnosis.photoLoadFailed",
+    # Gallery-only smart camera (iOS): the cover-load-failure hint without "take a new one".
+    "diagnosis.photoLoadFailedGallery",
     "plantDetails.photoCheck",
     "plantDetails.photoCheckHint",
     # vault.* — recovery key in the device password manager (architecture §5.3);
@@ -177,6 +245,9 @@ KMP_ONLY_KEYS = {
     "keyQr.hint",
     "keyQr.imageDescription",
     "keyQr.screenshotsBlocked",
+    # iOS QR screen: advice instead of "blocked", notice while the screen is recorded (architecture §11).
+    "keyQr.screenshotAdvice",
+    "keyQr.hiddenWhileCaptured",
     "session.keyNotFoundTitle",
     "session.keyNotFoundBody",
     "session.keyNotFoundEnterKey",
@@ -238,6 +309,8 @@ KMP_ONLY_KEYS = {
     "updateRequired.title",
     "updateRequired.body",
     "updateRequired.openStore",
+    # iOS update button: the App Store instead of Google Play.
+    "updateRequired.openAppStore",
     # profile.deleteAccount + deleteAccount.* — Stage 12 п.4: удаление
     # аккаунта в приложении (Play-требование, VAL-REL-003). В RN нет — там
     # удаление email-путём (docs/account-deletion.html); KMP добавляет
@@ -385,6 +458,10 @@ KMP_ONLY_KEYS = {
     "smartcam.cameraUnavailable",
     "smartcam.openSettings",
     "smartcam.systemCamera",
+    # Gallery-only smart camera (iOS): the after-shot and result "another photo" button.
+    "smartcam.chooseAnother",
+    # Gallery-only smart camera (iOS): the ✕ label without "camera".
+    "smartcam.closeGallery",
     "a11y.smartCamera",
     # New plant: optional recognition, «по виду» marks, watering stepper (M10 D§1 item 9b).
     "addPlant.identifyByPhoto",
@@ -402,6 +479,36 @@ KMP_ONLY_KEYS = {
     "addPlant.lastWateredShort",
     "addPlant.lastWateredToday",
     "addPlant.lastWateredChange",
+    # iOS-only Cancel row of the Profile pickers (no system Back on iOS, architecture §11).
+    "profile.pickerCancel",
+    # iOS notifications are local only (no APNs without the paid Apple account, architecture §11):
+    # honest texts on the enable screen, after turning the Profile switch on or off, and a Profile note.
+    "enableNotifications.bodyLocalOnly",
+    "profile.notificationsEnabledHintLocalOnly",
+    "profile.notificationsDisabledHintLocalOnly",
+    "profile.iosPushNote",
+    # 0.9 M4 snooze: postpone sheet on plant detail, postpone journal rows, postpone-all offline.
+    "plantDetails.postpone",
+    "plantDetails.postponeA11y",
+    "plantDetails.postponeTitle",
+    "plantDetails.postponeMoist",
+    "plantDetails.postponeTomorrow",
+    "journal.typePostpone",
+    "journal.postponeSoilMoist",
+    "journal.deletePostponeMessage",
+    "dashboard.postponeAllNetworkRequired",
+    # 0.9 M4 watering suggestion card on plant detail.
+    "plantDetails.suggestionText",
+    "plantDetails.suggestionChange",
+    "plantDetails.suggestionNotNow",
+    # Home Screen widget texts for the iOS snapshot (architecture §7), the Android widget wording.
+    "widget.title",
+    "widget.all_watered",
+    "widget.no_plants",
+    "widget.signed_out",
+    "widget.due_today",
+    "widget.overdue",
+    "widget.more",
 }
 
 # KMP-only <plurals> (no RN key). Each must exist in both locales with the full CLDR set of
@@ -413,6 +520,15 @@ KMP_ONLY_PLURALS = frozenset({
     # Stepper unit words of the care settings sheet (M10 D§1 item 7a).
     "plantDetails.careDays",
     "plantDetails.careMonths",
+    # Postpone journal row (0.9 M4 snooze).
+    "journal.postponed",
+    # Watering suggestion card (0.9 M4): the new and the current interval.
+    "plantDetails.suggestionEvery",
+    "plantDetails.suggestionInstead",
+    # Import preview counts (0.9 M6).
+    "data.importPlants",
+    "data.importEntries",
+    "data.importPhotos",
 })
 
 # RN keys whose KMP text is deliberately rewritten (privacy wording of the KMP
@@ -438,6 +554,15 @@ KMP_REWRITTEN_TEXT_KEYS = frozenset({
 RN_STRINGS_AS_KMP_PLURALS = frozenset({
     "dashboard.plantsWatered",
     "dashboard.wateringAllPending",
+    "plantDetails.daysAgo",
+})
+
+# У «days ago» одна RN-строка не может выразить ни английский singular, ни
+# полноценные slavic-формы. KMP намеренно переписывает quantity-тексты
+# (как и массовый полив выше дополняет RN), поэтому наличие RN-базы и форм CLDR
+# проверяется, а совпадение текста с RN — нет.
+KMP_REWRITTEN_PLURAL_KEYS = frozenset({
+    "plantDetails.daysAgo",
 })
 
 # Полный набор quantity KMP-плюрала поверх RN-строки (см. выше).
@@ -642,6 +767,167 @@ def check_android_app_res(problems):
     return len(en)
 
 
+# ---------------------------------------------------------------------------
+# 16 языков (architecture §7/§9, library/i18n.md): папки ресурсов и формы CLDR.
+# Поставляемые языки — ровно androidApp/src/main/res/xml/locales_config.xml
+# (тот же список, что AppLanguage.shipped; I18nPlumbingTest.localesConfigListsExactlyTheShippedLanguages сверяет код).
+# ---------------------------------------------------------------------------
+
+CLDR_ONE_OTHER = frozenset({"one", "other"})
+CLDR_SLAVIC = frozenset({"one", "few", "many", "other"})
+CLDR_OTHER = frozenset({"other"})
+# es/fr/it/pt: CLDR 38+ (ICU 70) знает ещё «many» — только для миллионов; форма необязательна (library/i18n.md),
+# но перевод с ней не ошибка.
+OPTIONAL_PLURAL_FORMS = {lang: frozenset({"many"}) for lang in ("es", "pt-BR", "fr", "it")}
+LANGUAGES = {
+    # wire: (папки values-<…>; у en — основная values/, формы плюралов CLDR)
+    "en": ((), CLDR_ONE_OTHER),
+    "ru": (("ru",), CLDR_SLAVIC),
+    "es": (("es",), CLDR_ONE_OTHER),
+    "pt-BR": (("pt",), CLDR_ONE_OTHER),
+    "de": (("de",), CLDR_ONE_OTHER),
+    "fr": (("fr",), CLDR_ONE_OTHER),
+    "it": (("it",), CLDR_ONE_OTHER),
+    "tr": (("tr",), CLDR_ONE_OTHER),
+    "pl": (("pl",), CLDR_SLAVIC),
+    "uk": (("uk",), CLDR_SLAVIC),
+    "id": (("in", "id"), CLDR_OTHER),
+    "ja": (("ja",), CLDR_OTHER),
+    "ko": (("ko",), CLDR_OTHER),
+    "zh-Hans": (("zh",), CLDR_OTHER),
+    "hi": (("hi",), CLDR_ONE_OTHER),
+    "ar": (("ar",), frozenset({"zero", "one", "two", "few", "many", "other"})),
+}
+FOLDER_LANGUAGE = {folder: wire for wire, (folders, _) in LANGUAGES.items() for folder in folders}
+LOCALES_CONFIG = ANDROID_APP_RES / "xml" / "locales_config.xml"
+CATALOG_FILE = RES_DIR / "files" / "species_catalog.json"
+ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
+FULL_PLACEHOLDER_RE = re.compile(r"%(?:\d+\$)?[sdf]")
+
+
+def shipped_languages(problems):
+    if not LOCALES_CONFIG.is_file():
+        problems.append(f"нет {LOCALES_CONFIG} (android:localeConfig)")
+        return ["en", "ru"]
+    tags = [el.get(f"{ANDROID_NS}name") for el in ET.parse(LOCALES_CONFIG).getroot() if el.tag == "locale"]
+    for tag in tags:
+        if tag not in LANGUAGES:
+            problems.append(f"locales_config.xml: {tag!r} — не один из 16 кодов AppLanguage")
+    if "en" not in tags:
+        problems.append("locales_config.xml: нет en (язык по умолчанию)")
+    return [t for t in tags if t in LANGUAGES]
+
+
+def placeholders(text):
+    return sorted(FULL_PLACEHOLDER_RE.findall(text))
+
+
+def check_translation(problems, lang, label, en, got, plural_forms):
+    """Одна папка перевода против английской: ключи, пустые тексты, плейсхолдеры, формы CLDR."""
+    en_strings, en_plurals = en
+    got_strings, got_plurals = got
+    for name in sorted(set(en_strings) - set(got_strings)):
+        problems.append(f"{lang}: {label} — нет <string name=\"{name}\">")
+    for name in sorted(set(got_strings) - set(en_strings)):
+        problems.append(f"{lang}: {label} — лишний <string name=\"{name}\"> (нет в values/)")
+    for name in sorted(set(en_plurals) - set(got_plurals)):
+        problems.append(f"{lang}: {label} — нет <plurals name=\"{name}\">")
+    for name in sorted(set(got_plurals) - set(en_plurals)):
+        problems.append(f"{lang}: {label} — лишний <plurals name=\"{name}\"> (нет в values/)")
+    for name in sorted(set(en_strings) & set(got_strings)):
+        text = got_strings[name]
+        if not text.strip():
+            problems.append(f"{lang}: {label} — пустой текст {name}")
+        elif placeholders(text) != placeholders(en_strings[name]):
+            problems.append(
+                f"{lang}: {label} — плейсхолдеры {name} не совпадают с английскими: "
+                f"en={placeholders(en_strings[name])} {lang}={placeholders(text)}"
+            )
+    for name in sorted(set(en_plurals) & set(got_plurals)):
+        items = got_plurals[name]
+        for q in sorted(plural_forms - set(items)):
+            problems.append(f"{lang}: {label} — {name}: нет quantity \"{q}\" (CLDR {lang}: {sorted(plural_forms)})")
+        for q in sorted(set(items) - plural_forms - OPTIONAL_PLURAL_FORMS.get(lang, frozenset())):
+            problems.append(f"{lang}: {label} — {name}: лишний quantity \"{q}\" (CLDR {lang}: {sorted(plural_forms)})")
+        en_allowed = set(FULL_PLACEHOLDER_RE.findall(" ".join(en_plurals[name].values())))
+        en_other = placeholders(en_plurals[name].get("other", ""))
+        for q, text in sorted(items.items()):
+            if not text.strip():
+                problems.append(f"{lang}: {label} — {name}[{q}]: пустой текст")
+            elif not set(FULL_PLACEHOLDER_RE.findall(text)) <= en_allowed:
+                problems.append(f"{lang}: {label} — {name}[{q}]: плейсхолдеры {placeholders(text)} не из английских {sorted(en_allowed)}")
+            elif q == "other" and placeholders(text) != en_other:
+                problems.append(f"{lang}: {label} — {name}[other]: плейсхолдеры {placeholders(text)} ≠ en {en_other}")
+
+
+def check_languages(problems):
+    """Все папки языков (поставляемых — обязательно), values-in == values-id, виджет, каталог."""
+    shipped = shipped_languages(problems)
+    en_compose = parse_strings_xml(RES_DIR / "values" / "strings.xml")
+    en_widget = android_app_strings(ANDROID_APP_RES / "values")
+    en_widget_pair = ({n: t[0] for n, t in en_widget.items() if len(t) == 1}, {})
+    checked = set()
+    present = {
+        FOLDER_LANGUAGE[p.name[len("values-"):]]
+        for base in (RES_DIR, ANDROID_APP_RES)
+        for p in base.glob("values-*")
+        if p.name[len("values-"):] in FOLDER_LANGUAGE
+    }
+    for lang in [l for l in LANGUAGES if l != "en" and (l in shipped or l in present)]:
+        folders, forms = LANGUAGES[lang]
+        for folder in folders:
+            compose = RES_DIR / f"values-{folder}" / "strings.xml"
+            if compose.is_file():
+                check_translation(problems, lang, f"values-{folder}/strings.xml", en_compose, parse_strings_xml(compose), forms)
+                for name in find_escaped_quotes(compose):
+                    problems.append(f"{lang}: values-{folder}/strings.xml — {name}: \\' или \\\" (обратный слэш виден в UI)")
+            elif lang in shipped:
+                problems.append(f"{lang}: нет {compose.relative_to(SCRIPT_DIR.parent)} (язык в locales_config.xml)")
+            widget_dir = ANDROID_APP_RES / f"values-{folder}"
+            if widget_dir.is_dir():
+                got = {n: t[0] for n, t in android_app_strings(widget_dir).items() if len(t) == 1}
+                check_translation(problems, lang, f"androidApp values-{folder}", en_widget_pair, (got, {}), forms)
+            elif lang in shipped:
+                problems.append(f"{lang}: нет androidApp/src/main/res/values-{folder}/ (тексты виджета)")
+        checked.add(lang)
+    for base, label in ((RES_DIR, "composeResources"), (ANDROID_APP_RES, "androidApp res")):
+        a, b = base / "values-in", base / "values-id"
+        if a.is_dir() or b.is_dir():
+            names = sorted({p.name for p in a.glob("*.xml")} | {p.name for p in b.glob("*.xml")})
+            for name in names:
+                fa, fb = a / name, b / name
+                if not fa.is_file() or not fb.is_file() or fa.read_bytes() != fb.read_bytes():
+                    problems.append(f"id: {label} values-in/{name} и values-id/{name} не побайтно одинаковы")
+    check_catalog(problems, shipped)
+    return shipped, sorted(checked)
+
+
+def check_catalog(problems, shipped):
+    """Каталог видов: подсказка обязательна для en, ru и каждого языка, начатого хотя бы в одной записи
+    (тот же набор, что requiredTipLanguages в SpeciesCatalogValidator.kt); имена — необязательны (фолбэк en → латынь).
+    Поставляемый язык без перевода каталога показывает английскую подсказку; каталог переводится отдельно от UI."""
+    if not CATALOG_FILE.is_file():
+        problems.append(f"нет {CATALOG_FILE}")
+        return
+    species = json.loads(CATALOG_FILE.read_text(encoding="utf-8")).get("species", [])
+    tip_languages = ["en", "ru"] + sorted(
+        {code for entry in species for code in (entry.get("tip") or {}) if code in LANGUAGES} - {"en", "ru"}
+    )
+    for entry in species:
+        sid = entry.get("id", "?")
+        tip = entry.get("tip") or {}
+        names = entry.get("names") or {}
+        if not str(names.get("en") or "").strip():
+            problems.append(f"en: каталог {sid} — нет names.en (фолбэк имени)")
+        for lang in tip_languages:
+            if not str(tip.get(lang) or "").strip():
+                problems.append(f"{lang}: каталог {sid} — нет tip.{lang}")
+        for key in ("names", "tip", "aliases"):
+            for code in (entry.get(key) or {}):
+                if code not in LANGUAGES:
+                    problems.append(f"{code}: каталог {sid} — {key}.{code} не один из 16 кодов")
+
+
 def main():
     problems = []
 
@@ -690,6 +976,7 @@ def main():
         for n in extra_p:
             problems.append(f"{lang}: лишний <plurals name=\"{n}\">")
         rewritten = {to_res_name(k) for k in KMP_REWRITTEN_TEXT_KEYS}
+        rewritten_plurals = {to_res_name(k) for k in KMP_REWRITTEN_PLURAL_KEYS}
         for n, txt in exp_strings.items():
             if n in rewritten:
                 continue
@@ -704,6 +991,11 @@ def main():
             for q, txt in quantities.items():
                 if q not in got_q:
                     problems.append(f"{lang}: {n} — нет quantity \"{q}\"")
+                elif n in rewritten_plurals:
+                    if placeholders(got_q[q]) != placeholders(txt):
+                        problems.append(
+                            f"{lang}: {n}[{q}] — плейсхолдеры {placeholders(got_q[q])} ≠ RN {placeholders(txt)}"
+                        )
                 elif got_q[q] != txt:
                     problems.append(
                         f"{lang}: {n}[{q}] не совпадает:\n  RN:  {txt!r}\n  XML: {got_q[q]!r}"
@@ -758,6 +1050,7 @@ def main():
         )
 
     android_app_count = check_android_app_res(problems)
+    shipped, translated = check_languages(problems)
 
     total_rn = len(rn_en) + len(rn_ru)
     if problems:
@@ -770,7 +1063,8 @@ def main():
         "OK: i18n паритет — RN-ключей en="
         f"{len(rn_en)}, ru={len(rn_ru)}; строк в XML en={len(en_strings)}, ru={len(ru_strings)}; "
         f"плюралов en={len(en_plurals)}, ru={len(ru_plurals)}; KMP-ключей session={len(KMP_ONLY_KEYS)}; "
-        f"androidApp/res en=ru={android_app_count}"
+        f"androidApp/res en=ru={android_app_count}; поставляемые языки (locales_config.xml)={shipped}; "
+        f"проверены папки переводов {translated}"
     )
 
 

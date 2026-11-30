@@ -1,0 +1,44 @@
+# VAL-LOCALE-005: the Add Plant calendar (addPlant_lastWatered) names the month in the app language.
+# Start signed in on an empty Dashboard in LANG, right after a launch. No launchApp. Ends on Add Plant
+# with the calendar closed; relaunch with simctl afterwards. LANG (-e): en | ru.
+appId: com.greenthumbplantcare.debug
+name: iOS language — calendar in ${LANG}
+---
+- extendedWaitUntil:
+    visible: "(My Plants|Мои растения)"
+    timeout: 30000
+- tapOn: "(Add Plant|Добавить растение)"
+- extendedWaitUntil:
+    visible:
+      id: "addPlant_form"
+    timeout: 10000
+- tapOn: "(More options|Ещё параметры)"
+- scrollUntilVisible:
+    element:
+      id: "addPlant_lastWateredField"
+    direction: DOWN
+# The date field opens the calendar; the addPlant_lastWatered section around it does not.
+- tapOn:
+    id: "addPlant_lastWateredField"
+- runFlow:
+    when:
+      true: ${LANG == 'en'}
+    commands:
+      - extendedWaitUntil:
+          visible: "(?i).*(January|February|March|April|May|June|July|August|September|October|November|December).*20\\d\\d.*"
+          timeout: 10000
+      - assertNotVisible: "(?i).*(январ|феврал|март|апрел|ма[йя]|июн|июл|август|сентябр|октябр|ноябр|декабр).*"
+- runFlow:
+    when:
+      true: ${LANG == 'ru'}
+    commands:
+      - extendedWaitUntil:
+          visible: "(?i).*(январ|феврал|март|апрел|ма[йя]|июн|июл|август|сентябр|октябр|ноябр|декабр).*20\\d\\d.*"
+          timeout: 10000
+      - assertNotVisible: "(?i).*(January|February|March|April|May|June|July|August|September|October|November|December).*"
+- takeScreenshot: datepicker-${LANG}
+- tapOn: "(Cancel|Отмена)"
+- extendedWaitUntil:
+    visible:
+      id: "addPlant_form"
+    timeout: 5000

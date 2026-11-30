@@ -5,10 +5,15 @@ package site.xmpp.greenthumb.ui.screens.profile
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
@@ -24,6 +29,7 @@ import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.deleteRecursively
 import kotlin.io.path.toPath
+import kotlin.math.abs
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -352,6 +358,35 @@ class DeleteAccountScreenTest {
     }
 
     @Test
+    fun deleteAccountScreen_backChevronPointsLeftLikeOtherScreens() {
+        val graph = newHarness()
+        graph.settings.presetEnglish()
+        runDesktopComposeUiTest {
+            setContent { App(graph.session, graph.connectivity, graph.opener, graph.settings, PushTokens()) }
+            openProfileTab()
+
+            clickByLabel("Delete Account")
+            waitUntilAtLeastOneExists(hasText("Delete account"), TIMEOUT)
+
+            // Направление смотрим по пикселям: у шеврона «назад» силуэт выше,
+            // чем шире; у шеврона «вниз» наоборот. Семантика направление не несёт.
+            val pixels = onNodeWithContentDescription("Back").captureToImage().toPixelMap()
+            val bounds = pixels.paintedBounds()
+            assertTrue(
+                bounds.heightPx > bounds.widthPx,
+                "шеврон «Назад» вертикальный, а не вниз: силуэт ${bounds.widthPx}×${bounds.heightPx} px",
+            )
+            assertTrue(
+                bounds.leftCenterPx > 0 && bounds.rightCenterPx == 0,
+                "шеврон «Назад» смотрит влево, а не вправо: " +
+                    "левый центр ${bounds.leftCenterPx}px, правый центр ${bounds.rightCenterPx}px",
+            )
+
+            runOnIdle { graph.close() }
+        }
+    }
+
+    @Test
     fun deleteAccount_confirm_sendsDelete_landsOnLogin_cleansLocally() {
         val graph = newHarness()
         graph.settings.presetEnglish()
@@ -432,6 +467,79 @@ class DeleteAccountScreenTest {
             runOnIdle { graph.close() }
         }
     }
+    // ------------------------------------------------------------------
+    // Пиксельный разбор шеврона
+    // ------------------------------------------------------------------
+
+    private data class PaintedBounds(
+        val widthPx: Int,
+        val heightPx: Int,
+        val leftCenterPx: Int,
+        val rightCenterPx: Int,
+    )
+
+    private fun PixelMap.paintedBounds(): PaintedBounds {
+        val background = dominantColor()
+        val painted = Array(height) { BooleanArray(width) }
+        var minX = width
+        var minY = height
+        var maxX = -1
+        var maxY = -1
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                if (colorDistance(this[x, y], background) > 0.18f) {
+                    painted[y][x] = true
+                    if (x < minX) minX = x
+                    if (x > maxX) maxX = x
+                    if (y < minY) minY = y
+                    if (y > maxY) maxY = y
+                }
+            }
+        }
+        assertTrue(maxX >= minX && maxY >= minY, "в снимке кнопки «Назад» есть нарисованный шеврон")
+
+        // У левого шеврона остриё — середина левого края, правая середина пуста
+        // (там только верхний и нижний концы). У правого — зеркально наоборот.
+        var leftCenter = 0
+        var rightCenter = 0
+        val widthSpan = (maxX - minX).coerceAtLeast(1).toFloat()
+        val heightSpan = (maxY - minY).coerceAtLeast(1).toFloat()
+        for (y in minY..maxY) {
+            for (x in minX..maxX) {
+                if (!painted[y][x]) continue
+                val nx = (x - minX) / widthSpan
+                val ny = (y - minY) / heightSpan
+                if (ny in 0.35f..0.65f) {
+                    if (nx <= 0.25f) leftCenter++
+                    if (nx >= 0.75f) rightCenter++
+                }
+            }
+        }
+        return PaintedBounds(
+            widthPx = maxX - minX + 1,
+            heightPx = maxY - minY + 1,
+            leftCenterPx = leftCenter,
+            rightCenterPx = rightCenter,
+        )
+    }
+
+    private fun PixelMap.dominantColor(): Color {
+        val counts = mutableMapOf<Color, Int>()
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                val color = this[x, y]
+                counts[color] = (counts[color] ?: 0) + 1
+            }
+        }
+        return counts.maxByOrNull { it.value }?.key ?: Color.Transparent
+    }
+
+    private fun colorDistance(first: Color, second: Color): Float =
+        abs(first.red - second.red) +
+            abs(first.green - second.green) +
+            abs(first.blue - second.blue) +
+            abs(first.alpha - second.alpha)
+
     // ------------------------------------------------------------------
     // Хелперы блокирующих чтений
     // ------------------------------------------------------------------

@@ -105,7 +105,8 @@ class PlantWidgetTest {
     fun widgetLanguage_isTheInAppSetting_withDeviceLocaleFallback() {
         assertEquals(AppLanguage.Ru, widgetLanguage(null, "ru"))
         assertEquals(AppLanguage.En, widgetLanguage(null, "en"))
-        assertEquals(AppLanguage.En, widgetLanguage(null, "de"))
+        assertEquals(AppLanguage.De, widgetLanguage(null, "de"))
+        assertEquals(AppLanguage.En, widgetLanguage(null, "sv"))
         assertEquals(AppLanguage.Ru, widgetLanguage(AppLanguage.Ru, "en"))
         assertEquals(AppLanguage.En, widgetLanguage(AppLanguage.En, "ru"))
     }

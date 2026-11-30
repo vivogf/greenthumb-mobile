@@ -23,7 +23,16 @@ public expect fun encodeQr(text: String): QrMatrix
 
 /**
  * Marks the app window secure while this composable is in the composition:
- * no screenshots, screen recording or recents thumbnail. No-op on desktop.
+ * no screenshots, screen recording or recents thumbnail. No-op on desktop and
+ * iOS (iOS cannot block screenshots; see [rememberScreenCaptured]).
  */
 @Composable
 public expect fun SecureWindow()
+
+/**
+ * True while the screen is being recorded, mirrored or shared, so the QR screen
+ * shows a notice instead of the codes. Only iOS reports it; always false on
+ * Android (the secure window already blacks out captures) and desktop.
+ */
+@Composable
+public expect fun rememberScreenCaptured(): Boolean

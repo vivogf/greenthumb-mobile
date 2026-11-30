@@ -1,0 +1,36 @@
+# Sign in by pasting the recovery key, then wait for the Dashboard (same steps as auth-signin.yaml
+# without its test plant). Before the flow: `xcrun simctl pbcopy <UDID> < <label>.key`.
+# KEY-SAFE: no screenshot in this flow; the key never goes to inputText.
+appId: com.greenthumbplantcare.debug
+name: iOS auth — sign in with the key (any account)
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "I Have a Key"
+    timeout: 30000
+- tapOn: "I Have a Key"
+- extendedWaitUntil:
+    visible: "Welcome Back"
+    timeout: 10000
+- retry:
+    maxRetries: 3
+    commands:
+      - longPressOn: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+      - extendedWaitUntil:
+          visible: "Paste"
+          timeout: 5000
+      - waitForAnimationToEnd
+      - tapOn: "Paste"
+      - runFlow:
+          when:
+            visible: "Allow Paste"
+          commands:
+            - tapOn: "Allow Paste"
+      - extendedWaitUntil:
+          notVisible: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+          timeout: 5000
+- tapOn: "Sign In"
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000

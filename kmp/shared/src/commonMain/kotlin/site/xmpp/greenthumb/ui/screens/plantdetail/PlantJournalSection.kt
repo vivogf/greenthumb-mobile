@@ -21,10 +21,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -62,6 +64,7 @@ import site.xmpp.greenthumb.ui.components.GtAlertButtonStyle
 import site.xmpp.greenthumb.ui.components.GtAlertDialog
 import site.xmpp.greenthumb.ui.components.GtCard
 import site.xmpp.greenthumb.ui.components.GtFertilizeMark
+import site.xmpp.greenthumb.ui.components.GtClockMark
 import site.xmpp.greenthumb.ui.components.GtGalleryMark
 import site.xmpp.greenthumb.ui.components.GtIconButton
 import site.xmpp.greenthumb.ui.components.GtInputField
@@ -98,6 +101,8 @@ import site.xmpp.greenthumb.ui.res.journal_typeFertilize
 import site.xmpp.greenthumb.ui.res.journal_typeNote
 import site.xmpp.greenthumb.ui.res.journal_typeOther
 import site.xmpp.greenthumb.ui.res.journal_typePhoto
+import site.xmpp.greenthumb.ui.res.journal_typePostpone
+import site.xmpp.greenthumb.ui.res.journal_deletePostponeMessage
 import site.xmpp.greenthumb.ui.res.journal_typePrune
 import site.xmpp.greenthumb.ui.res.journal_typeRepot
 import site.xmpp.greenthumb.ui.res.journal_typeWater
@@ -117,6 +122,7 @@ internal fun journalTypeLabel(type: String): StringResource = when (type) {
     CareEventType.PRUNE -> Res.string.journal_typePrune
     CareEventType.NOTE -> Res.string.journal_typeNote
     CareEventType.PHOTO -> Res.string.journal_typePhoto
+    CareEventType.POSTPONE -> Res.string.journal_typePostpone
     else -> Res.string.journal_typeOther
 }
 
@@ -165,6 +171,8 @@ internal fun PlantJournalSection(
      * row they tapped.
      */
     onComposerLift: ((fieldTopInWindow: Float) -> Unit)? = null,
+    /** Держит на месте строку, которую читает пользователь, когда в журнал приходят новые строки. */
+    readingAnchor: JournalReadingAnchor? = null,
 ) {
     val entries by remember(journal, plantId) {
         journal.observe(plantId).catch { emit(emptyList()) }
@@ -173,7 +181,7 @@ internal fun PlantJournalSection(
         timeline?.observe(plantId)?.catch { emit(emptyList()) } ?: flowOf(emptyList())
     }.collectAsState(initial = emptyList())
     var refreshFailed by remember(plantId) { mutableStateOf(false) }
-    var draft by remember(plantId) { mutableStateOf("") }
+    var draft by rememberSaveable(plantId) { mutableStateOf("") }
     var saving by remember(plantId) { mutableStateOf(false) }
     var message by remember(plantId) { mutableStateOf<NoteMessage?>(null) }
     var pendingDelete by remember(plantId) { mutableStateOf<CareEventDto?>(null) }
@@ -232,7 +240,8 @@ internal fun PlantJournalSection(
         val text = draft
         scope.launch {
             try {
-                journal.addNote(plantId, text)
+                val created = journal.addNote(plantId, text)
+                readingAnchor?.awaitOwn(created.id)
                 message = null
                 // The note is in the list now. Empty the field and close the keyboard only while the draft still
                 // holds the saved text: what was typed during the request is a new note, and it keeps the bar up.
@@ -381,6 +390,7 @@ internal fun PlantJournalSection(
                     }
                 }
             }
+            if (readingAnchor != null) SideEffect { readingAnchor.keep(rows.map { it.id }) }
             if (entries != null && rows.isEmpty()) {
                 Text(
                     text = stringResource(Res.string.journal_empty),
@@ -392,6 +402,7 @@ internal fun PlantJournalSection(
                 if (index > 0) HorizontalDivider(color = scheme.outlineVariant)
                 JournalRow(
                     entry = entry,
+                    modifier = readingAnchor?.row(entry.id) ?: Modifier,
                     photo = JournalPhotoJoin.photoFor(entry, photos),
                     locale = locale,
                     today = today,
@@ -407,14 +418,17 @@ internal fun PlantJournalSection(
         }
     }
 
+    // The name comes from the entry captured on the tap, not from the list: rows may shift while the dialog is open.
     pendingDelete?.let { entry ->
         val isNote = entry.type == CareEventType.NOTE
         GtAlertDialog(
             title = stringResource(if (isNote) Res.string.journal_deleteTitle else Res.string.journal_deleteEntryTitle),
+            subject = journalEntryName(entry, locale, today).dialogName(),
             message = stringResource(
                 when (entry.type) {
                     CareEventType.NOTE -> Res.string.journal_deleteMessage
                     CareEventType.WATER -> Res.string.journal_deleteWaterMessage
+                    CareEventType.POSTPONE -> Res.string.journal_deletePostponeMessage
                     else -> Res.string.journal_deleteEntryMessage
                 },
             ),
@@ -462,6 +476,7 @@ private fun JournalTypeIcon(type: String, tint: Color, modifier: Modifier) = whe
     CareEventType.NOTE -> GtPencilMark(tint = tint, modifier = modifier)
     // A photo entry whose timeline photo is not cached (yet).
     CareEventType.PHOTO -> GtGalleryMark(tint = tint, modifier = modifier)
+    CareEventType.POSTPONE -> GtClockMark(tint = tint, modifier = modifier)
     else -> GtLeafMark(tint = tint, modifier = modifier)
 }
 
@@ -479,11 +494,13 @@ private fun JournalRow(
     dateWidth: Dp,
     deletable: Boolean,
     onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val date = journalDate(entry.occurredOn, locale, today)
+    val name = journalEntryName(entry, locale, today)
+    val date = name.date
     Row(
-        modifier = Modifier.fillMaxWidth().testTag("journal_entry_${entry.id}"),
+        modifier = modifier.fillMaxWidth().testTag("journal_entry_${entry.id}"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
@@ -532,7 +549,7 @@ private fun JournalRow(
             verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
         ) {
             Text(
-                text = stringResource(journalTypeLabel(entry.type)),
+                text = name.typeText(),
                 style = MaterialTheme.typography.labelLarge,
                 color = scheme.onSurface,
             )

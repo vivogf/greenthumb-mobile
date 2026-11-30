@@ -1,0 +1,28 @@
+# VAL-OFFLINE-005: a plant added offline shows with "not saved yet".
+# Before the flow: OFFLINE-LAUNCH, Dashboard on screen. No launchApp. The relaunch check (still there after
+# another OFFLINE-LAUNCH) runs offline-add-relaunch.yaml.
+appId: com.greenthumbplantcare.debug
+name: iOS offline — add a plant
+---
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 15000
+- tapOn: "Add a new plant"
+- extendedWaitUntil:
+    visible: "Add New Plant"
+    timeout: 10000
+- tapOn: "e.g., Monstera Deliciosa"
+- inputText: "Offline M1"
+- tapOn: "Add"
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      text: ".*Offline M1.*"
+    direction: DOWN
+    speed: 80
+    timeout: 30000
+    waitToSettleTimeoutMs: 500
+- assertVisible: ".*not saved yet.*"
+- takeScreenshot: offline-add

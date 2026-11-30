@@ -1,0 +1,47 @@
+# Continues photo-add-open.yaml (ACTION=gallery) after photo-pick.sh; no relaunch. RESULT (-e):
+#   picked     VAL-PHOTO-005/006: the box shows the photo, "Find species by photo" appears, no
+#              error; then save the plant NAME and wait for its card on the Dashboard
+#   cancelled  VAL-PHOTO-013a: the box still reads "Add photo", no "Find species by photo"
+appId: com.greenthumbplantcare.debug
+name: iOS photos — Add Plant after the picker (${RESULT})
+---
+- runFlow:
+    when:
+      true: ${RESULT == 'picked'}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "addPlant_identify"
+          timeout: 15000
+      - assertNotVisible: "Error"
+      - assertNotVisible: "Add photo"
+      - takeScreenshot: addplant-cover-picked
+      - tapOn: "e.g., Monstera Deliciosa"
+      - inputText: ${NAME}
+      - pressKey: Enter
+      - waitForAnimationToEnd
+      - tapOn:
+          id: "addPlant_submit"
+      - extendedWaitUntil:
+          visible: "My Plants"
+          timeout: 40000
+      - scrollUntilVisible:
+          element:
+            text: ".*${NAME}.*"
+          direction: DOWN
+          timeout: 40000
+      - waitForAnimationToEnd
+      - takeScreenshot: dashboard-photofern
+- runFlow:
+    when:
+      true: ${RESULT == 'cancelled'}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "addPlant_form"
+          timeout: 10000
+      - assertVisible: "Add photo"
+      - assertNotVisible:
+          id: "addPlant_identify"
+      - assertNotVisible: "Error"
+      - takeScreenshot: addplant-picker-cancelled

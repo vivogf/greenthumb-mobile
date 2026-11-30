@@ -1,0 +1,43 @@
+# VAL-AUTH-019, VAL-AUTH-020: Delete Account screen, Cancel, then deletion.
+# Starts signed in (relaunches to the Dashboard). Save a server session (cookie jar) first:
+# afterwards the old key and the old session answer 401.
+appId: com.greenthumbplantcare.debug
+name: iOS auth — delete account
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- tapOn: "Profile"
+- extendedWaitUntil:
+    visible: "My Profile"
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      text: "Delete Account"
+    direction: DOWN
+- tapOn: "Delete Account"
+- extendedWaitUntil:
+    visible: "Delete my account"
+    timeout: 20000
+- assertVisible: "Delete account"
+- assertVisible: "Cancel"
+- assertVisible: "Back"
+- takeScreenshot: delete-account-screen
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Delete Account"
+    timeout: 10000
+- assertNotVisible: "Delete my account"
+- assertNotVisible: "I Have a Key"
+- tapOn: "Delete Account"
+- extendedWaitUntil:
+    visible: "Delete my account"
+    timeout: 20000
+- tapOn: "Delete my account"
+- extendedWaitUntil:
+    visible: "I Have a Key"
+    timeout: 30000
+- assertVisible: "Create New Account"
+- takeScreenshot: login-after-delete

@@ -117,8 +117,17 @@ class ProfileLanguageDisplayTest {
     )
 
     @Test
-    fun germanSystemLocaleShowsEnglish() = checkDefaultLanguage(
+    fun germanSystemLocaleShowsGerman() = checkDefaultLanguage(
         Locale.GERMAN,
+        rowLabel = "Sprache",
+        expectedValue = "Deutsch",
+        otherValue = "English",
+        pickerTitle = "Sprache wählen",
+    )
+
+    @Test
+    fun unshippedSystemLocaleShowsEnglish() = checkDefaultLanguage(
+        Locale.forLanguageTag("sv"),
         rowLabel = "Language",
         expectedValue = "English",
         otherValue = "Русский",
@@ -137,7 +146,9 @@ class ProfileLanguageDisplayTest {
         assertEquals(AppLanguage.Ru, effectiveAppLanguage(null, "ru-RU"))
         assertEquals(AppLanguage.Ru, effectiveAppLanguage(null, "ru_RU"))
         assertEquals(AppLanguage.En, effectiveAppLanguage(null, "en"))
-        assertEquals(AppLanguage.En, effectiveAppLanguage(null, "de"))
+        assertEquals(AppLanguage.De, effectiveAppLanguage(null, "de"))
+        assertEquals(AppLanguage.En, effectiveAppLanguage(null, "sv"))
+        assertEquals(AppLanguage.En, effectiveAppLanguage(null, "nl"))
         assertEquals(AppLanguage.En, effectiveAppLanguage(null, ""))
     }
 

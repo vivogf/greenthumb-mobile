@@ -12,6 +12,7 @@
     <string name="intro_skip">Skip</string>
     <string name="enableNotifications_title">Enable reminders?</string>
     <string name="enableNotifications_body">We'll send a notification when your plants need water. You can choose the time later in settings.</string>
+    <string name="enableNotifications_bodyLocalOnly">Test notifications already work on iPhone. Watering reminders on iOS will come in a later version.</string>
     <string name="enableNotifications_enable">Turn on notifications</string>
     <string name="enableNotifications_later">Maybe later</string>
     <string name="privacy_loginHint">No ads, analytics or visit logs. Your sign-in key stays with you — the server keeps only its fingerprint, which cannot rebuild the key. Crash reports are anonymous.</string>
@@ -68,6 +69,7 @@
     <string name="dashboard_noPlantsFound">No plants found</string>
     <string name="dashboard_tryDifferentSearch">Try a different search term</string>
     <string name="dashboard_tryDifferentFilter">Try a different filter</string>
+    <string name="dashboard_selectPlant">Select a plant</string>
     <string name="dashboard_waterAll">Water All</string>
     <string name="dashboard_wateringNow">Watering...</string>
     <plurals name="dashboard_wateringAllPending">
@@ -83,9 +85,10 @@
     <string name="dashboard_plantsPostponed">plants postponed</string>
     <string name="dashboard_refreshFailed">Couldn’t refresh — showing saved data</string>
     <string name="dashboard_unsaved">not saved yet</string>
+    <string name="dashboard_waterAllOffline">No connection. The watering is saved on the phone and will be sent when the network is back.</string>
     <string name="dashboard_databaseError">Local database error</string>
     <string name="dashboard_loadFailed">Could not load your plants. Check your connection and try again.</string>
-    <string name="dashboard_bulkScope">Both buttons act on every plant that needs water, including plants hidden by search. “Postpone All” sets their last watering to yesterday.</string>
+    <string name="dashboard_bulkScope">Both buttons act on every plant that needs water, including plants hidden by search. “Postpone All” reminds you about them tomorrow and keeps their watering date.</string>
     <string name="plant_water">Water</string>
     <string name="plant_watered">Watered!</string>
     <string name="plant_needsWater">Needs water</string>
@@ -272,7 +275,10 @@
     <string name="plantDetails_notesSaved">Plant notes saved successfully</string>
     <string name="plantDetails_today">Today</string>
     <string name="plantDetails_yesterday">Yesterday</string>
-    <string name="plantDetails_daysAgo">%1$d days ago</string>
+    <plurals name="plantDetails_daysAgo">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
     <string name="plantDetails_careNotSet">Not configured</string>
     <string name="plantDetails_careSetDate">Set the date</string>
     <string name="plantDetails_careLastDoneTitle">When was it last done?</string>
@@ -321,6 +327,9 @@
     <string name="profile_notificationsEnabledHint">You will receive reminders when your plants need watering.</string>
     <string name="profile_notificationsDisabled">Notifications disabled</string>
     <string name="profile_notificationsDisabledHint">You will no longer receive watering reminders.</string>
+    <string name="profile_notificationsEnabledHintLocalOnly">Test notifications work. Watering reminders on iOS will come in a later version.</string>
+    <string name="profile_notificationsDisabledHintLocalOnly">GreenThumb will not show notifications on this iPhone.</string>
+    <string name="profile_iosPushNote">Watering reminders on iOS will come in a later version. For now, you can send a test notification.</string>
     <string name="profile_settingsSaved">Settings saved</string>
     <string name="profile_notificationTimeUpdated">Notification time updated successfully.</string>
     <string name="profile_keyRegenerated">Key regenerated</string>
@@ -347,6 +356,7 @@
     <string name="profile_themeLight">Light</string>
     <string name="profile_themeDark">Dark</string>
     <string name="profile_chooseTheme">Choose Theme</string>
+    <string name="profile_pickerCancel">Cancel</string>
     <string name="profile_version">Version</string>
     <string name="profile_pushPermissionDenied">Please enable notifications in your phone settings.</string>
     <string name="profile_pushPermissionDeniedIOS">Please enable notifications in Settings → GreenThumb → Notifications.</string>
@@ -414,6 +424,7 @@
     <string name="updateRequired_title">Update required</string>
     <string name="updateRequired_body">This version of GreenThumb is no longer supported. Update the app to continue caring for your plants.</string>
     <string name="updateRequired_openStore">Update in Google Play</string>
+    <string name="updateRequired_openAppStore">Update in the App Store</string>
     <!-- Stage 12 п.4: удаление аккаунта в приложении (Play-требование). В RN
          ключей нет (в RN удаление — email-путь docs/account-deletion.html) —
          KMP_ONLY_KEYS в scripts/i18n_check.py. -->
@@ -440,13 +451,15 @@
     <string name="keyQr_hint">The code holds only your recovery key. Scan it to move the key to another device. Don't show it to anyone else.</string>
     <string name="keyQr_imageDescription">QR code with your recovery key</string>
     <string name="keyQr_screenshotsBlocked">Screenshots are blocked on this screen.</string>
+    <string name="keyQr_screenshotAdvice">Do not take screenshots of this code.</string>
+    <string name="keyQr_hiddenWhileCaptured">The code is hidden while the screen is being recorded or shared.</string>
     <string name="species_choose">Choose species</string>
     <string name="species_change">Change</string>
     <string name="species_clear">Remove</string>
     <string name="species_title">Species</string>
     <string name="species_searchHint">Name or scientific name</string>
     <string name="species_noResults">No species found</string>
-    <string name="species_light">Light</string>
+    <string name="species_lightLine">Light: %1$s</string>
     <string name="species_lightLow">Low light</string>
     <string name="species_lightMedium">Medium light</string>
     <string name="species_lightBrightIndirect">Bright indirect light</string>
@@ -532,9 +545,10 @@
     <string name="diagnosis_savedToJournal">Saved to journal</string>
     <string name="diagnosis_saveFailed">Could not save. Try again.</string>
     <string name="diagnosis_done">Done</string>
-    <string name="diagnosis_journalCaptionPrefix">Plant check</string>
+    <string name="diagnosis_journalCaption">Plant check: %1$s</string>
     <string name="diagnosis_photoLoading">Loading the plant photo…</string>
     <string name="diagnosis_photoLoadFailed">Could not load the photo. Take a new one.</string>
+    <string name="diagnosis_photoLoadFailedGallery">Could not load the photo. Choose another photo.</string>
     <!-- progress.* + achievement.* — streaks and achievements (architecture §5.8). -->
     <string name="progress_entry">Progress and achievements</string>
     <string name="progress_title">Progress</string>
@@ -575,6 +589,7 @@
     <string name="smartcam_hintPlant">The whole plant, in daylight</string>
     <string name="smartcam_hintDisease">The sick spot close up, in focus</string>
     <string name="smartcam_close">Close the camera</string>
+    <string name="smartcam_closeGallery">Close</string>
     <string name="smartcam_flashOn">Flash on</string>
     <string name="smartcam_flashOff">Flash off</string>
     <string name="smartcam_shutterPlant">Photograph the plant</string>
@@ -592,6 +607,7 @@
     <string name="smartcam_addToMine">Add to my plants</string>
     <string name="smartcam_justLook">Just find out</string>
     <string name="smartcam_retake">Take another</string>
+    <string name="smartcam_chooseAnother">Choose another photo</string>
     <string name="smartcam_backToPhoto">Back to photo</string>
     <string name="smartcam_noMatch">The species was not recognised. Try another photo.</string>
     <string name="smartcam_notInList">This plant is not from your list, so the result is not saved.</string>
@@ -602,4 +618,105 @@
     <string name="smartcam_plantCare">The care history of “%1$s” is taken into account</string>
     <string name="smartcam_zoomReset">Zoom %1$s. Tap to return to 1×</string>
     <string name="a11y_smartCamera">Smart camera</string>
+    <!-- Перенос полива (0.9 M4): одно растение, записи журнала, «Отложить все» без сети. -->
+    <string name="plantDetails_postpone">Postpone</string>
+    <string name="plantDetails_postponeA11y">Postpone watering</string>
+    <string name="plantDetails_postponeTitle">Is the soil still moist?</string>
+    <string name="plantDetails_postponeMoist">Yes, postpone 2 days</string>
+    <string name="plantDetails_postponeTomorrow">No, remind me tomorrow</string>
+    <string name="journal_typePostpone">Postponed</string>
+    <plurals name="journal_postponed">
+        <item quantity="one">Postponed %1$d day</item>
+        <item quantity="other">Postponed %1$d days</item>
+    </plurals>
+    <string name="journal_postponeSoilMoist">soil moist</string>
+    <string name="journal_deletePostponeMessage">The watering date will go back to what it was.</string>
+    <string name="dashboard_postponeAllNetworkRequired">Postpone needs a network connection. Nothing was postponed. Try again when you are online.</string>
+    <!-- Подсказка частоты полива на детали (0.9 M4). -->
+    <string name="plantDetails_suggestionText">Looks like %1$s can be watered %2$s instead of %3$s.</string>
+    <plurals name="plantDetails_suggestionEvery">
+        <item quantity="one">every %1$d day</item>
+        <item quantity="other">every %1$d days</item>
+    </plurals>
+    <plurals name="plantDetails_suggestionInstead">
+        <item quantity="one">%1$d</item>
+        <item quantity="other">%1$d</item>
+    </plurals>
+    <string name="plantDetails_suggestionChange">Change</string>
+    <string name="plantDetails_suggestionNotNow">Not now</string>
+    <!-- Home Screen widget (iOS snapshot): the Android widget wording, see data/WidgetStrings.kt. -->
+    <string name="widget_title">Water today</string>
+    <string name="widget_all_watered">All plants are watered</string>
+    <string name="widget_no_plants">Add your first plant</string>
+    <string name="widget_signed_out">Open the app</string>
+    <string name="widget_due_today">Today</string>
+    <string name="widget_overdue">%1$d d overdue</string>
+    <string name="widget_more">+%1$d more</string>
+    <!-- Экспорт M6 (architecture §5): раздел Profile «Данные» и экран экспорта. -->
+    <string name="profile_dataTitle">Data</string>
+    <string name="profile_dataExport">Export data</string>
+    <string name="profile_dataImport">Import data</string>
+    <string name="data_exportWarningTitle">Export your data?</string>
+    <string name="data_exportWarningMessage">The file will hold your plants, journal and photos. It is not encrypted: anyone who gets the file can read it. It does not contain your recovery key, so you will still need the key to sign in.</string>
+    <string name="data_exportContinue">Continue</string>
+    <string name="data_exportTitle">Export data</string>
+    <string name="data_exportStepPlants">Reading your plants…</string>
+    <string name="data_exportStepJournal">Reading the journal: plant %1$d of %2$d</string>
+    <string name="data_exportStepPhotos">Downloading photos: %1$d of %2$d</string>
+    <string name="data_exportStepWriting">Writing the file…</string>
+    <string name="data_exportCancel">Cancel export</string>
+    <string name="data_exportAbortTitle">Stop the export?</string>
+    <string name="data_exportAbortMessage">The file will not be created.</string>
+    <string name="data_exportAbortContinue">Keep exporting</string>
+    <string name="data_exportAbortStop">Stop</string>
+    <string name="data_exportReady">The file is ready: %1$s</string>
+    <string name="data_exportShare">Share</string>
+    <string name="data_exportSave">Save to file</string>
+    <string name="data_exportSaved">File saved</string>
+    <string name="data_exportSaveFailed">Could not save the file. Try again.</string>
+    <string name="data_exportShareFailed">Could not open sharing. Try again or save the file.</string>
+    <string name="data_exportOffline">No connection. Export needs an internet connection: connect and try again.</string>
+    <string name="data_exportFailed">Export failed, no file was created. Try again.</string>
+    <string name="data_exportRetry">Try again</string>
+    <string name="data_importTitle">Import data</string>
+    <string name="data_importChecking">Checking the file…</string>
+    <string name="data_importPreview">The file holds %1$s, %2$s and %3$s.</string>
+    <string name="data_importPreviewNote">Plants, entries and photos you already have are skipped: nothing is added twice.</string>
+    <string name="data_importConfirm">Import</string>
+    <string name="data_importStepEntries">Adding plants and journal: part %1$d of %2$d</string>
+    <string name="data_importStepPhotos">Uploading photos: %1$d of %2$d</string>
+    <string name="data_importStop">Stop import</string>
+    <string name="data_importAbortTitle">Stop the import?</string>
+    <string name="data_importAbortMessage">What is already added stays. Import the same file again later to add the rest.</string>
+    <string name="data_importAbortContinue">Keep importing</string>
+    <string name="data_importAbortStop">Stop</string>
+    <string name="data_importDoneTitle">Import finished</string>
+    <string name="data_importPartialTitle">Not everything was imported</string>
+    <string name="data_importSummaryPlants">Plants: added %1$d, already there %2$d, failed %3$d</string>
+    <string name="data_importSummaryEntries">Journal entries: added %1$d, already there %2$d, failed %3$d</string>
+    <string name="data_importSummaryPhotos">Photos: added %1$d, already there %2$d, failed %3$d</string>
+    <string name="data_importStoppedNote">The import was stopped. Import the same file again to add the rest: nothing will be added twice.</string>
+    <string name="data_importOfflineNote">The connection was lost. Connect and import the same file again to add the rest: nothing will be added twice.</string>
+    <string name="data_importFailedNote">Some items could not be imported. Import the same file again to retry them: nothing will be added twice.</string>
+    <string name="data_importDone">Done</string>
+    <string name="data_importClose">Close</string>
+    <string name="data_importErrorNotZip">This file is not a GreenThumb export: it is not a zip archive. Nothing was imported.</string>
+    <string name="data_importErrorNoManifest">This zip file is not a GreenThumb export: it has no manifest.json. Nothing was imported.</string>
+    <string name="data_importErrorDamaged">The export file is damaged and cannot be imported. Nothing was imported.</string>
+    <string name="data_importErrorNotExport">This file is not a GreenThumb export. Nothing was imported.</string>
+    <string name="data_importErrorNewer">This file was made by a newer version of GreenThumb. Update the app and try again. Nothing was imported.</string>
+    <string name="data_importErrorMissingPhoto">The export file is incomplete: a photo it lists is missing from it. Nothing was imported.</string>
+    <string name="data_importErrorUnreadable">Could not read the file. Try again or pick another file. Nothing was imported.</string>
+    <plurals name="data_importPlants">
+        <item quantity="one">%1$d plant</item>
+        <item quantity="other">%1$d plants</item>
+    </plurals>
+    <plurals name="data_importEntries">
+        <item quantity="one">%1$d journal entry</item>
+        <item quantity="other">%1$d journal entries</item>
+    </plurals>
+    <plurals name="data_importPhotos">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
 </resources>

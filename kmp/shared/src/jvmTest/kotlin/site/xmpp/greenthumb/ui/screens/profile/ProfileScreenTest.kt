@@ -23,7 +23,16 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.runSkikoComposeUiTest
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandler
 import io.ktor.client.engine.mock.respond
@@ -1112,6 +1121,141 @@ class ProfileScreenTest {
         }
     }
 
+    /**
+     * Small phone (360×640 dp) at font scale 1.3: the language list no longer fits the dialog, so it
+     * scrolls. Every shipped language can be scrolled to, keeps a full 48 dp row inside the window,
+     * and a real tap on the last one applies it. The test window is the part of that phone the dialog
+     * card may use: GtModal keeps clear of the 24 dp status bar and the 48 dp navigation bar, which the
+     * desktop test window does not have.
+     */
+    @Test
+    fun languagePicker_smallPhoneLargeFont_everyLanguageReachable_lastOneApplies() {
+        val graph = newHarness()
+        graph.settings.presetEnglishSignedOut()
+        val dialogArea = SMALL_PHONE_HEIGHT - STATUS_BAR - NAVIGATION_BAR
+        runSkikoComposeUiTest(size = Size(SMALL_PHONE_WIDTH, dialogArea), density = Density(1f, LARGE_FONT)) {
+            setContent { App(graph.session, graph.connectivity, graph.opener, graph.settings, graph.push) }
+            openProfileTabBySemantics()
+
+            clickAt(hasClickAction() and hasText("Language"))
+            waitUntilAtLeastOneExists(pickerOption(AppLanguage.shipped.first().nativeName), TIMEOUT)
+            for (language in AppLanguage.shipped) {
+                // Unmerged: the clickable dialog card merges its children, so in the merged tree the
+                // nearest scrollable parent looks like the whole card and performScrollTo would not scroll.
+                val option = onNode(pickerOptionUnmerged(language.nativeName), useUnmergedTree = true)
+                option.performScrollTo()
+                waitForIdle()
+                option.assertIsDisplayed()
+                val bounds = option.getBoundsInRoot()
+                assertTrue(bounds.height >= 48.dp, "${language.nativeName}: row $bounds is lower than 48 dp")
+                assertTrue(
+                    bounds.top >= 0.dp && bounds.bottom <= dialogArea.dp,
+                    "${language.nativeName}: row $bounds is outside the window",
+                )
+            }
+            val last = AppLanguage.shipped.last()
+            onNode(pickerOption(last.nativeName)).performClick()
+            waitUntil(timeoutMillis = TIMEOUT) { runBlocking { graph.settings.getLanguage() } == last }
+            waitUntilDoesNotExist(pickerOption(last.nativeName), TIMEOUT)
+
+            runOnIdle { graph.close() }
+        }
+    }
+
+    /** When the list fits (a tall 384×1200 dp phone at font scale 1.0) it does not scroll. */
+    @Test
+    fun languagePicker_fits_doesNotScroll() {
+        val graph = newHarness()
+        graph.settings.presetEnglishSignedOut()
+        runSkikoComposeUiTest(size = Size(384f, 1200f)) {
+            setContent { App(graph.session, graph.connectivity, graph.opener, graph.settings, graph.push) }
+            openProfileTabBySemantics()
+
+            clickAt(hasClickAction() and hasText("Language"))
+            // The dialog card is clickable and merges its children: the list node lives in the unmerged tree.
+            waitUntil(timeoutMillis = TIMEOUT) {
+                onAllNodes(hasTestTag(ProfilePickerTags.LANGUAGE_OPTIONS), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            val range = onNode(hasTestTag(ProfilePickerTags.LANGUAGE_OPTIONS), useUnmergedTree = true).fetchSemanticsNode()
+                .config[SemanticsProperties.VerticalScrollAxisRange]
+            assertEquals(0f, range.maxValue(), "nothing to scroll when every language fits")
+            for (language in AppLanguage.shipped) onNode(pickerOption(language.nativeName)).assertIsDisplayed()
+
+            runOnIdle { graph.close() }
+        }
+    }
+
+    /**
+     * The header subtitle under the user name never ends in «…»: on a 360×640 dp phone at font scales 1.3 and 2.0
+     * the longest translations wrap instead of being cut, in every shipped language. Outside en it is translated.
+     */
+    @Test
+    fun profileHeaderSubtitle_smallPhoneLargeFont_neverEllipsized() {
+        val failures = mutableListOf<String>()
+        for (fontScale in listOf(LARGE_FONT, HUGE_FONT)) {
+            val graph = newHarness()
+            graph.settings.presetEnglishSignedOut()
+            runSkikoComposeUiTest(size = Size(SMALL_PHONE_WIDTH, SMALL_PHONE_HEIGHT), density = Density(1f, fontScale)) {
+                setContent { App(graph.session, graph.connectivity, graph.opener, graph.settings, graph.push) }
+                openProfileTabBySemantics()
+
+                for (language in AppLanguage.entries.filter { it != AppLanguage.Ar }) {
+                    runBlocking { graph.settings.setLanguage(language) }
+                    waitUntil(timeoutMillis = TIMEOUT) { appDescriptionNodes().size == 1 }
+                    waitForIdle()
+                    val node = appDescriptionNodes().single()
+                    val text = node.config[SemanticsProperties.Text].joinToString("") { it.text }
+                    if (language != AppLanguage.En && text == "GreenThumb Plant Care") failures += "${language.wire}: «$text» is English"
+                    val results = mutableListOf<TextLayoutResult>()
+                    node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+                    val layout = results.single()
+                    // Skiko does not report isLineEllipsized: a cut shows as lines over maxLines and a visible end short of the text.
+                    val shown = layout.getLineEnd(layout.lineCount - 1, visibleEnd = true)
+                    if (layout.multiParagraph.didExceedMaxLines || shown < text.length) {
+                        failures += "font $fontScale ${language.wire}: «$text» shows $shown of ${text.length} chars in ${layout.lineCount} line(s)"
+                    }
+                }
+
+                runOnIdle { graph.close() }
+            }
+        }
+        assertTrue(failures.isEmpty(), failures.joinToString("\n"))
+    }
+
+    /** The subtitle node under the user name (id and pl put «GreenThumb» at the end). */
+    private fun androidx.compose.ui.test.ComposeUiTest.appDescriptionNodes() =
+        onAllNodes(hasTestTag("profile_appDescription"), useUnmergedTree = true).fetchSemanticsNodes()
+
+    /** A picker option row (selectable button), not the Profile row that shows the same language as its value. */
+    private fun pickerOption(label: String) =
+        hasText(label) and hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and
+            hasAnyDescendantOrSelfRole(Role.Button)
+
+    /** [pickerOption] in the unmerged tree, where the label is a child of the row. */
+    private fun pickerOptionUnmerged(label: String) =
+        hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and
+            hasAnyDescendantOrSelfRole(Role.Button) and androidx.compose.ui.test.hasAnyChild(hasText(label))
+
+    /** [openProfileTab] with semantic clicks: in a small window at a large font some buttons sit below the fold. */
+    private fun androidx.compose.ui.test.ComposeUiTest.openProfileTabBySemantics() {
+        harness!!.push.subscribed = false
+        waitUntilAtLeastOneExists(hasText("Skip"), TIMEOUT)
+        clickAt(hasClickAction() and hasText("Skip"))
+        waitUntilAtLeastOneExists(hasText("Create New Account"), TIMEOUT)
+        clickAt(hasClickAction() and hasText("Create New Account"))
+        waitUntilAtLeastOneExists(hasClickAction() and hasText("Create Account"), TIMEOUT)
+        clickAt(hasClickAction() and hasText("Create Account"))
+        waitUntil(timeoutMillis = TIMEOUT) { harness!!.server.createCount >= 1 }
+        waitUntilAtLeastOneExists(hasClickAction() and hasSubText("I've Saved My Key"), TIMEOUT)
+        clickAt(hasClickAction() and hasSubText("I've Saved My Key"))
+        waitUntilAtLeastOneExists(hasClickAction() and hasText("Maybe later"), TIMEOUT)
+        clickAt(hasClickAction() and hasText("Maybe later"))
+        waitUntil(timeoutMillis = TIMEOUT) { harness!!.server.plantsCount >= 1 }
+        waitUntilAtLeastOneExists(hasClickAction() and hasText("Profile"), TIMEOUT)
+        clickAt(hasClickAction() and hasText("Profile"))
+        waitUntilAtLeastOneExists(hasText("My Profile"), TIMEOUT)
+    }
+
     @Test
     fun themePicker_selectsDark_preferenceWritten() {
         val graph = newHarness()
@@ -1351,6 +1495,14 @@ class ProfileScreenTest {
 
     private companion object {
         const val TIMEOUT: Long = 10_000L
+
+        /** A 720×1280 px phone at 320 dpi. */
+        const val SMALL_PHONE_WIDTH: Float = 360f
+        const val SMALL_PHONE_HEIGHT: Float = 640f
+        const val LARGE_FONT: Float = 1.3f
+        const val HUGE_FONT: Float = 2.0f
+        const val STATUS_BAR: Float = 24f
+        const val NAVIGATION_BAR: Float = 48f
 
         /** Part of the "phone could not store the key" warning. */
         const val KEY_CHANGE_UNFINISHED: String = "key change is not finished"

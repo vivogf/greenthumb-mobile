@@ -1,0 +1,119 @@
+# Отсрочка полива на детали и дашборде (VAL-WATER-017…025), без ключа: вход — widget.yaml STEP=signin.
+#
+# STEP=lang      LANG=ru|en: Профиль → «Язык» → выбранный язык → назад на список растений.
+# STEP=open      PLANT=<имя>: открыть карточку растения с дашборда.
+# STEP=sheet     на открытой детали: «Отложить» → окно «Почва ещё влажная?» с тремя вариантами.
+# STEP=yes       в открытом окне: «Да, отложить на 2 дня»; окно закрывается, кнопки «Отложить» нет.
+# STEP=tomorrow  в открытом окне: «Нет, напомнить завтра».
+# STEP=cancel    в открытом окне: «Отмена»; кнопка «Отложить» остаётся.
+# STEP=bulk      дашборд → фильтр «Полить» → «Отложить все».
+#
+# Селекторы двуязычные (ru|en). Числа дней не проверяются здесь: при сезоне Auto в ноябре они
+# зависят от ×1.5, сверка — по скриншотам и curl.
+appId: com.greenthumbplantcare.debug
+name: GreenThumb snooze (postpone)
+---
+- runFlow:
+    when:
+      true: ${STEP == 'lang'}
+    commands:
+      - launchApp:
+          stopApp: false
+      - tapOn: "Профиль|Profile"
+      # Строка языка у верха экрана: прокрутка вверх находит её и после прокрутки вниз.
+      - scrollUntilVisible:
+          element:
+            text: "Язык|Language"
+          direction: UP
+      - tapOn: "Язык|Language"
+      - extendedWaitUntil:
+          visible: "Выберите язык|Choose Language"
+          timeout: 10000
+      - runFlow:
+          when:
+            true: ${LANG == 'ru'}
+          commands:
+            - tapOn: "Русский"
+            - extendedWaitUntil:
+                visible: "Язык"
+                timeout: 10000
+      - runFlow:
+          when:
+            true: ${LANG == 'en'}
+          commands:
+            - tapOn: "English"
+            - extendedWaitUntil:
+                visible: "Language"
+                timeout: 10000
+      - tapOn: "Растения|Plants"
+      - extendedWaitUntil:
+          visible: "Мои растения|My Plants"
+          timeout: 10000
+
+- runFlow:
+    when:
+      true: ${STEP == 'open'}
+    commands:
+      - launchApp:
+          stopApp: false
+      - extendedWaitUntil:
+          visible: "Мои растения|My Plants"
+          timeout: 20000
+      - tapOn: "Открыть карточку растения ${PLANT}|Open plant card ${PLANT}"
+      - extendedWaitUntil:
+          visible: "Назад|Back"
+          timeout: 10000
+
+- runFlow:
+    when:
+      true: ${STEP == 'sheet'}
+    commands:
+      - tapOn: "Отложить|Postpone"
+      - extendedWaitUntil:
+          visible: "Почва ещё влажная\\?|Is the soil still moist\\?"
+          timeout: 10000
+      - assertVisible: "Да, отложить на 2 дня|Yes, postpone 2 days"
+      - assertVisible: "Нет, напомнить завтра|No, remind me tomorrow"
+      - assertVisible: "Отмена|Cancel"
+
+- runFlow:
+    when:
+      true: ${STEP == 'yes'}
+    commands:
+      - tapOn: "Да, отложить на 2 дня|Yes, postpone 2 days"
+      - extendedWaitUntil:
+          notVisible: "Почва ещё влажная\\?|Is the soil still moist\\?"
+          timeout: 10000
+      - assertNotVisible: "Отложить|Postpone"
+
+- runFlow:
+    when:
+      true: ${STEP == 'tomorrow'}
+    commands:
+      - tapOn: "Нет, напомнить завтра|No, remind me tomorrow"
+      - extendedWaitUntil:
+          notVisible: "Почва ещё влажная\\?|Is the soil still moist\\?"
+          timeout: 10000
+      - assertNotVisible: "Отложить|Postpone"
+
+- runFlow:
+    when:
+      true: ${STEP == 'cancel'}
+    commands:
+      - tapOn: "Отмена|Cancel"
+      - extendedWaitUntil:
+          notVisible: "Почва ещё влажная\\?|Is the soil still moist\\?"
+          timeout: 10000
+      - assertVisible: "Отложить|Postpone"
+
+- runFlow:
+    when:
+      true: ${STEP == 'bulk'}
+    commands:
+      - launchApp:
+          stopApp: false
+      - extendedWaitUntil:
+          visible: "Мои растения|My Plants"
+          timeout: 20000
+      - tapOn: "(Полить|Water) \\(\\d+\\)"
+      - tapOn: "Отложить все|Postpone All"

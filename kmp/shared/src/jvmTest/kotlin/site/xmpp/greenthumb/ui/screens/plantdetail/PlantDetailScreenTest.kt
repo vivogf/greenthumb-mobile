@@ -26,7 +26,12 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.runSkikoComposeUiTest
+// v2, а не устаревший androidx.compose.ui.test.runSkikoComposeUiTest: v1 даёт композиции UnconfinedTestDispatcher, и
+// корутина rememberCoroutineScope после withContext (Room, Ktor) продолжается прямо на воркере Dispatchers.IO.
+// PlantJournalSection.submit зовёт там clearFocus(), тот пересчитывает семантику через SnapshotStateObserver.observeReads,
+// а кадр в это же время рисуется на потоке AWT — «Detected multithreaded access to SnapshotStateObserver». v2 ставит
+// продолжение в очередь StandardTestDispatcher, и тестовые часы выполняют его на потоке AWT вместе с кадрами.
+import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import io.ktor.client.engine.mock.MockEngine
@@ -76,11 +81,18 @@ import site.xmpp.greenthumb.data.PlantRepositoryOpener
  * Stage 7 п.6 (фича screen-plant-detail) — desktop-ветка VAL-DETAIL-001/004/006:
  * полная поверхность App() (механика AddPlantScreenTest). Ключевые утверждения:
  *
- * Прогон идёт через `runSkikoComposeUiTest` (offscreen-поверхность): окно перерисовывается на потоке AWT чаще,
- * и кадр между двумя чтениями семантики роняет прогон на `Detected multithreaded access to SnapshotStateObserver`.
- * Offscreen снижает частоту (по замерам: окно — 5 падений из 12, offscreen — 3 из 10, с вводом целым текстом —
- * 2 из 10), но не убирает гонку: кадр всё равно приходит с AWT-потока. Остаток закрывает повтор в
- * `kmp/scripts/check.sh` — только для упавших тестов этого класса.
+ * Прогон идёт через `androidx.compose.ui.test.v2.runSkikoComposeUiTest` (offscreen-поверхность).
+ * Причина гонки: устаревший v1 даёт композиции UnconfinedTestDispatcher, корутина rememberCoroutineScope после
+ * withContext (Room, Ktor) продолжается на воркере Dispatchers.IO, и её clearFocus() в PlantJournalSection.submit
+ * пересчитывает семантику через SnapshotStateObserver, пока тестовые часы рисуют кадр на потоке AWT, —
+ * `Detected multithreaded access to SnapshotStateObserver`. Фикс: v2 из того же ui-test 1.12.0
+ * (useStandardTestDispatcherForComposition = true) ставит продолжение в очередь StandardTestDispatcher, и тестовые
+ * часы выполняют его на потоке AWT вместе с кадрами.
+ * Замеры (`:shared:jvmTest --tests "*PlantDetailScreenTest" --rerun`, без повторов): до фикса, на offscreen v1, —
+ * 6 из 20 прогонов класса упали, 7 упавших тестов, все на этой гонке (plantNotes_andJournalEntry_… 3,
+ * note_offline_… 3, note_add_… 1); после, на v2, — 20 из 20 прогонов класса зелёные (29 тестов, 0 падений
+ * в каждом) и 5 из 5 полных `kmp/scripts/check.sh` с кодом 0 (1349 jvmTest + 15 androidApp, 0 упавших).
+ * Повтора упавших тестов в гейте нет: любое падение этого класса роняет гейт.
  *
  * - VAL-DETAIL-001: шапка рисует имя/локацию/метки назад-камера; тап по имени
  *   → окно «Name and place» → правка → ✓ → PATCH /api/plants/:id с телом
@@ -357,7 +369,7 @@ class PlantDetailScreenTest {
                         ?.let { """"fertilize_frequency_days":30,"last_fertilized_date":$it,""" }
                         .orEmpty()
                     respond("""{"id":"det-1","user_id":"73","name":"$name","location":"Living Room",""" +
-                        """"photo_url":"","water_frequency_days":7,"last_watered_date":"2026-09-20",$fertilize""" +
+                        """"photo_url":"","water_frequency_days":$waterFrequencyDays,"last_watered_date":"$lastWateredDate",$fertilize""" +
                         """"notes":"$notes","created_at":"2026-09-01T10:00:00.000Z"}""", HttpStatusCode.OK, JSON_HEADERS)
                 }
                 path.startsWith("/api/plants/") && request.method == HttpMethod.Delete -> {
@@ -1372,7 +1384,7 @@ class PlantDetailScreenTest {
             val leftovers = onAllNodes(hasText("Осталось", substring = true), useUnmergedTree = true).fetchSemanticsNodes()
             assertTrue(leftovers.all { it.boundsInRoot.top > lastBounds.bottom }, "no «Осталось» in the watering card")
             assertTrue(
-                onAllNodes(hasText("Последний полив: 3 дн. назад", substring = true), useUnmergedTree = true)
+                onAllNodes(hasText("Последний полив: 3 дня назад", substring = true), useUnmergedTree = true)
                     .fetchSemanticsNodes().isNotEmpty(),
             )
         }
@@ -1645,6 +1657,8 @@ class PlantDetailScreenTest {
     fun careCardTap_offersUndo_thatRestoresThePreviousDate() {
         val graph = newHarness()
         val today = site.xmpp.greenthumb.ui.components.pickerToday()
+        // Здоровое растение: без кнопки «Отложить» карточка не уходит под снекбар у нижнего края окна.
+        graph.server.lastWateredDate = today.toString()
         runBlocking { graph.opener.open("73").refresh() }
         runSkikoComposeUiTest {
             showDetail(graph, "ru", fontScale = 1.3f)

@@ -1,0 +1,22 @@
+# Shows the journal entry of plant NAME whose text matches TEXT (a regex), e.g. the saved plant check of
+# VAL-AI-009 ("Plant check: .*"). Start signed in.
+appId: com.greenthumbplantcare.debug
+name: iOS journal — find an entry
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- tapOn: "Open plant card ${NAME}.*"
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_name"
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      text: "${TEXT}"
+    direction: DOWN
+    centerElement: true
+    timeout: 30000
+- takeScreenshot: ${SHOT}

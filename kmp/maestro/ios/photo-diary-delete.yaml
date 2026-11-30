@@ -1,0 +1,46 @@
+# VAL-PHOTO-012: delete the diary photo with caption CAPTION from the full-screen viewer.
+# Start signed in with plant NAME.
+appId: com.greenthumbplantcare.debug
+name: iOS photos — delete a diary photo (${CAPTION})
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "My Plants"
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      text: ".*${NAME}.*"
+    direction: DOWN
+    timeout: 30000
+- tapOn: ".*${NAME}.*"
+- extendedWaitUntil:
+    visible:
+      id: "plantDetail_headerPhoto"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: "timeline_photo_.*"
+    direction: DOWN
+    centerElement: true
+- assertVisible: ${CAPTION}
+- tapOn:
+    id: "timeline_photo_.*"
+- extendedWaitUntil:
+    visible:
+      id: "timeline_viewer"
+    timeout: 10000
+- assertVisible: ${CAPTION}
+- tapOn: "Delete photo"
+- extendedWaitUntil:
+    visible: "Delete this photo\\?"
+    timeout: 5000
+- tapOn: "Delete"
+- extendedWaitUntil:
+    notVisible:
+      id: "timeline_viewer"
+    timeout: 20000
+- assertNotVisible: ${CAPTION}
+- assertNotVisible:
+    id: "timeline_photo_.*"
+- takeScreenshot: timeline-after-delete
