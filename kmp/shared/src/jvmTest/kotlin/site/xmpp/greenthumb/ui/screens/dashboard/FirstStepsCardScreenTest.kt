@@ -4,6 +4,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performSemanticsAction
@@ -36,6 +38,7 @@ import site.xmpp.greenthumb.data.USER
 import site.xmpp.greenthumb.data.ok
 import site.xmpp.greenthumb.data.openHarness
 import site.xmpp.greenthumb.data.plant
+import site.xmpp.greenthumb.data.plantJson
 import site.xmpp.greenthumb.data.plantsJson
 import site.xmpp.greenthumb.season.MemorySecureStore
 import site.xmpp.greenthumb.season.MemorySettings
@@ -73,16 +76,36 @@ class FirstStepsCardScreenTest {
         override suspend fun subscriptionStatus(): Boolean = subscribed
     }
 
-    private fun handler(plants: List<PlantDto>): MockRequestHandler = { request ->
-        if (request.method == HttpMethod.Get && request.url.encodedPath == "/api/plants") {
-            ok(plantsJson(plants))
-        } else {
-            respond("""{"error":"not here"}""", HttpStatusCode.NotFound, JSON_HEADERS)
+    /** Plants and progress; a PATCH (a watering) unlocks `first_water` like the real server. */
+    private inner class Server(var plants: List<PlantDto>) {
+        @Volatile var watered = false
+        val handler: MockRequestHandler = { request ->
+            val path = request.url.encodedPath
+            when {
+                request.method == HttpMethod.Get && path == "/api/plants" -> ok(plantsJson(plants))
+                request.method == HttpMethod.Get && path == "/api/progress" -> ok(
+                    if (watered) {
+                        """{"streak":{"current":1,"best":1},"achievements":[{"id":"first_water","unlocked":true,"unlocked_at":"2026-12-01T10:00:00.000Z"}]}"""
+                    } else {
+                        """{"streak":{"current":0,"best":0},"achievements":[]}"""
+                    },
+                )
+                request.method == HttpMethod.Patch -> {
+                    val id = path.substringAfterLast('/')
+                    val updated = plants.single { it.id == id }.copy(lastWateredDate = today.toString())
+                    plants = plants.map { if (it.id == id) updated else it }
+                    watered = true
+                    ok(plantJson(updated))
+                }
+                else -> respond("""{"error":"not here"}""", HttpStatusCode.NotFound, JSON_HEADERS)
+            }
         }
     }
 
-    private fun open(plants: List<PlantDto>): RepoHarness =
-        openHarness(nowMillis = { Clock.System.now().toEpochMilliseconds() }, zone = zone, handler = handler(plants)).also {
+    private fun open(plants: List<PlantDto>): RepoHarness = open(Server(plants))
+
+    private fun open(server: Server): RepoHarness =
+        openHarness(nowMillis = { Clock.System.now().toEpochMilliseconds() }, zone = zone, handler = server.handler).also {
             runBlocking { it.repo.refresh() }
         }
 
@@ -170,6 +193,24 @@ class FirstStepsCardScreenTest {
                 settle()
                 assertFalse(exists(hasTestTag(FirstStepsTags.CARD)))
                 assertEquals(false, FirstStepsFlags.decode(settings.firstSteps.value[USER]).shownOpen)
+            }
+        }
+    }
+
+    @Test
+    fun watering_from_the_list_ticks_the_watering_step_without_leaving_the_screen() {
+        val settings = StoringSettings()
+        val server = Server(listOf(plant("fern", today.minus(10, DateTimeUnit.DAY).toString(), frequency = 3, name = "Fern")))
+        open(server).use { box ->
+            runSkikoComposeUiTest {
+                show(box, settings, Push(subscribed = false))
+                waitUntil(timeoutMillis = 10_000) { exists(hasText("Mark a watering")) }
+                assertTrue(exists(hasText("Step 2 of 3")))
+                onAllNodes(hasClickAction() and hasContentDescription("Water plant Fern"))[0]
+                    .performSemanticsAction(SemanticsActions.OnClick)
+                waitUntil(timeoutMillis = 15_000) { exists(hasText("Turn on reminders")) }
+                assertTrue(server.watered)
+                assertTrue(FirstStepsFlags.decode(settings.firstSteps.value[USER]).watered, "the watering stays ticked offline")
             }
         }
     }

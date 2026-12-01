@@ -302,6 +302,8 @@ public fun DashboardScreen(
     // ── Наблюдение данных (жизненный цикл — правило M6: Flow кэшируется
     // remember(repo), обращение к Room при коллекции; экран базу не закрывает).
     val observationFailed = remember(repo) { mutableStateOf(false) }
+    // Care writes the server confirmed on this screen: «First steps» asks for fresh progress after each.
+    var careWrites by remember(repo) { mutableStateOf(0) }
     val observation = remember(repo) { DashboardPlantObservation() }
     DisposableEffect(observation) { onDispose { observation.close() } }
     val room = remember(observation) {
@@ -375,6 +377,7 @@ public fun DashboardScreen(
 
     // ── «Первые шаги» (0.9.1): факты — живой список, след полива, статус напоминаний, виджет.
     val firstSteps = rememberFirstStepsState(
+        careWrites = careWrites,
         userId = userId,
         settings = settings,
         repo = repo,
@@ -517,6 +520,7 @@ public fun DashboardScreen(
         scope.launch {
             try {
                 repo.water(plantId, observation)
+                careWrites++
                 onCareSaved()
             } catch (cancellation: CancellationException) {
                 throw cancellation
@@ -585,6 +589,7 @@ public fun DashboardScreen(
                 }
                 started.offline = false
                 started.requestDone = true
+                careWrites++
                 onCareSaved()
             } catch (cancellation: CancellationException) {
                 throw cancellation
@@ -623,6 +628,7 @@ public fun DashboardScreen(
         scope.launch {
             try {
                 repo.postponeAll()
+                careWrites++
                 onCareSaved()
             } catch (cancellation: CancellationException) {
                 throw cancellation

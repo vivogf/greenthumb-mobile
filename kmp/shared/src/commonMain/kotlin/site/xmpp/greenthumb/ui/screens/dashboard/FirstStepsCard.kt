@@ -161,6 +161,8 @@ internal class FirstStepsState(
 
 @Composable
 internal fun rememberFirstStepsState(
+    /** Bumps after each care write the server confirmed here; a watering there unlocks `first_water`. */
+    careWrites: Int,
     userId: String,
     settings: AppPreferencesStore,
     repo: PlantRepository,
@@ -200,7 +202,7 @@ internal fun rememberFirstStepsState(
         }
     }
     val askWatered = active && hasPlants == true && state.facts.watered != true && flags?.isSkipped(FirstStep.Water) != true
-    LaunchedEffect(repo, resumed, online, askWatered) {
+    LaunchedEffect(repo, resumed, online, askWatered, careWrites) {
         if (!resumed || !online || !askWatered) return@LaunchedEffect
         try {
             repo.progress.refresh()
