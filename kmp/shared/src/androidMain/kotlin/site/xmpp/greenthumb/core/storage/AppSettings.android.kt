@@ -74,6 +74,10 @@ public actual class AppSettings actual constructor(
     actual override suspend fun setWateringSuggestionMark(userId: String, plantId: String, mark: String) =
         delegate.setWateringSuggestionMark(userId, plantId, mark)
 
+    actual override fun observeFirstSteps(userId: String): Flow<String?> = delegate.observeFirstSteps(userId)
+
+    actual override suspend fun setFirstSteps(userId: String, value: String) = delegate.setFirstSteps(userId, value)
+
     actual override suspend fun getPushLanguageSent(userId: String): String? = delegate.getPushLanguageSent(userId)
 
     actual override suspend fun setPushLanguageSent(userId: String, language: String) =

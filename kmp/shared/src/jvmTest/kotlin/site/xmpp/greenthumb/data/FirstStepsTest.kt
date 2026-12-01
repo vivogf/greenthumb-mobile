@@ -1,0 +1,151 @@
+package site.xmpp.greenthumb.data
+
+import io.ktor.http.HttpMethod
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import java.io.IOException
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
+
+/** «First steps» card: ticks come from real data, the user's choices from [FirstStepsFlags]. */
+class FirstStepsTest {
+
+    private fun facts(plant: Boolean = false, water: Boolean = false, reminders: Boolean = false, widget: Boolean? = false) =
+        FirstStepsFacts(hasPlants = plant, watered = water, remindersOn = reminders, widgetPlaced = widget)
+
+    @Test
+    fun new_user_sees_step_1_of_4() {
+        val view = assertIs<FirstStepsView.Open>(firstStepsView(facts(), FirstStepsFlags()))
+        assertEquals(FirstStep.Plant, view.step)
+        assertEquals(1, view.number)
+        assertEquals(4, view.steps.size)
+        assertTrue(view.done.isEmpty())
+    }
+
+    @Test
+    fun steps_done_earlier_tick_themselves_and_the_card_opens_on_the_first_open_one() {
+        val view = assertIs<FirstStepsView.Open>(firstStepsView(facts(plant = true, water = true), FirstStepsFlags()))
+        assertEquals(FirstStep.Reminders, view.step)
+        assertEquals(3, view.number)
+        assertEquals(setOf(FirstStep.Plant, FirstStep.Water), view.done)
+    }
+
+    @Test
+    fun an_open_step_after_a_done_one_keeps_its_number() {
+        val view = assertIs<FirstStepsView.Open>(firstStepsView(facts(water = true), FirstStepsFlags()))
+        assertEquals(FirstStep.Plant, view.step)
+        assertEquals(setOf(FirstStep.Water), view.done)
+    }
+
+    @Test
+    fun existing_user_with_everything_done_never_sees_the_card() {
+        assertEquals(FirstStepsView.Hidden, firstStepsView(facts(true, true, true, true), FirstStepsFlags()))
+        assertEquals(FirstStepsView.Hidden, firstStepsView(facts(true, true, true, null), FirstStepsFlags()))
+    }
+
+    @Test
+    fun a_user_who_saw_an_open_step_gets_all_set_once() {
+        var flags = FirstStepsFlags()
+        val open = firstStepsView(facts(true, true, true, false), flags)
+        flags = flags.afterShowing(open, facts(true, true, true, false), remindersKnown = true)
+        assertTrue(flags.shownOpen)
+        assertIs<FirstStepsView.AllSet>(firstStepsView(facts(true, true, true, true), flags))
+        flags = flags.closeAllSet()
+        assertEquals(FirstStepsView.Hidden, firstStepsView(facts(true, true, true, true), flags))
+    }
+
+    @Test
+    fun header_cross_hides_the_whole_card_and_all_set_too() {
+        val flags = FirstStepsFlags(shownOpen = true).hide()
+        assertEquals(FirstStepsView.Hidden, firstStepsView(facts(), flags))
+        assertEquals(FirstStepsView.Hidden, firstStepsView(facts(true, true, true, true), flags))
+    }
+
+    @Test
+    fun hide_this_step_moves_to_the_next_open_step_without_ticking_it() {
+        val flags = FirstStepsFlags().skip(FirstStep.Plant)
+        val view = assertIs<FirstStepsView.Open>(firstStepsView(facts(), flags))
+        assertEquals(FirstStep.Water, view.step)
+        assertEquals(2, view.number)
+        assertFalse(FirstStep.Plant in view.done)
+    }
+
+    @Test
+    fun skipping_every_open_step_hides_the_card_but_not_all_set() {
+        val flags = FirstStepsFlags(shownOpen = true).skip(FirstStep.Reminders).skip(FirstStep.Widget)
+        assertEquals(FirstStepsView.Hidden, firstStepsView(facts(true, true), flags))
+        // Doing the skipped steps later still ends with «All set».
+        assertIs<FirstStepsView.AllSet>(firstStepsView(facts(true, true, true, true), flags))
+    }
+
+    @Test
+    fun show_again_brings_back_skipped_and_hidden_steps() {
+        val flags = FirstStepsFlags().skip(FirstStep.Plant).hide().showAgain()
+        assertEquals(FirstStep.Plant, assertIs<FirstStepsView.Open>(firstStepsView(facts(), flags)).step)
+    }
+
+    @Test
+    fun show_again_with_everything_done_shows_all_set() {
+        val flags = FirstStepsFlags().showAgain()
+        assertIs<FirstStepsView.AllSet>(firstStepsView(facts(true, true, true, true), flags))
+    }
+
+    @Test
+    fun without_a_widget_platform_there_are_three_steps() {
+        val view = assertIs<FirstStepsView.Open>(firstStepsView(facts(true, widget = null), FirstStepsFlags()))
+        assertEquals(listOf(FirstStep.Plant, FirstStep.Water, FirstStep.Reminders), view.steps)
+        assertEquals(2, view.number)
+    }
+
+    @Test
+    fun after_showing_keeps_sticky_facts_and_returns_the_same_instance_when_nothing_changed() {
+        val flags = FirstStepsFlags(shownOpen = true, watered = true, reminders = false)
+        val view = firstStepsView(facts(plant = true, water = true), flags)
+        assertSame(flags, flags.afterShowing(view, facts(plant = true, water = true), remindersKnown = true))
+        // Reminder status unknown (offline): the last known value stays.
+        assertSame(flags, flags.afterShowing(view, facts(plant = true, water = true, reminders = true), remindersKnown = false))
+        val on = flags.afterShowing(view, facts(plant = true, water = true, reminders = true), remindersKnown = true)
+        assertEquals(true, on.reminders)
+    }
+
+    @Test
+    fun flags_round_trip_and_a_broken_record_reads_as_defaults() {
+        val flags = FirstStepsFlags(hidden = true, skipped = setOf("water"), watered = true, reminders = true, shownOpen = true)
+        assertEquals(flags, FirstStepsFlags.decode(flags.encode()))
+        assertEquals(FirstStepsFlags(), FirstStepsFlags.decode("{not json"))
+        assertEquals(FirstStepsFlags(), FirstStepsFlags.decode(null))
+        assertEquals(FirstStepsFlags(watered = true), FirstStepsFlags.decode("""{"watered":true,"future":1}"""))
+    }
+
+    @Test
+    fun watering_trace_is_false_for_a_new_account() = runBlocking<Unit> {
+        openHarness { _ -> ok("[]") }.use { box ->
+            assertFalse(box.repo.observeWateringTrace().first())
+        }
+    }
+
+    @Test
+    fun watering_trace_comes_from_the_first_water_achievement() = runBlocking<Unit> {
+        val body = """{"streak":{"current":1,"best":1},"achievements":[
+            {"id":"first_water","unlocked":true,"unlocked_at":"2026-10-21T10:00:00.000Z"}]}"""
+        openHarness { _ -> ok(body) }.use { box ->
+            box.repo.progress.refresh()
+            assertTrue(box.repo.observeWateringTrace().first())
+        }
+    }
+
+    @Test
+    fun an_offline_watering_counts_while_it_waits_in_the_queue() = runBlocking<Unit> {
+        openHarness { request ->
+            if (request.method == HttpMethod.Get) ok(plantsJson(listOf(overduePlant()))) else throw IOException("offline")
+        }.use { box ->
+            box.repo.refresh()
+            runCatching { box.repo.water("overdue") }
+            assertTrue(box.repo.observeWateringTrace().first())
+        }
+    }
+}

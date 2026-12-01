@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -127,6 +129,18 @@ public class PlantRepository(
 
     /** Streaks and achievements, cached on the same per-user database. */
     public val progress: PlantProgress = PlantProgress(db, api, session, clocks.nowMillis) { closed }
+
+    /**
+     * A watering by this account: the server's `first_water` achievement in the progress cache, or a
+     * watering still queued on this device (offline). Feeds the «First steps» card.
+     */
+    public fun observeWateringTrace(): Flow<Boolean> =
+        observeWhileOpen {
+            combine(progress.observe(), db.pendingMutations().observeAll()) { cached, pending ->
+                cached?.view?.cells?.any { it.id == AchievementId.FirstWater && it.unlocked } == true ||
+                    pending.any { it.type == MutationType.WATER || it.type == MutationType.WATER_ALL }
+            }.distinctUntilChanged()
+        }
 
     public fun observePlants(): Flow<List<PlantDto>> =
         observeWhileOpen { db.plants().observeAll().map { rows -> rows.map { it.toDto() } } }
