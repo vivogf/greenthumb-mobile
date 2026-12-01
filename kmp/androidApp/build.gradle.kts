@@ -57,8 +57,8 @@ android {
         targetSdk = 36
         // Выше всех активных треков Expo (store versionCode 5) — Stage 1 п.8 плана
         // миграции: KMP-сборка всегда ставится обновлением поверх установленной базы.
-        versionCode = 11
-        versionName = "0.9.0"
+        versionCode = 12
+        versionName = "0.9.1"
         manifestPlaceholders["appLabel"] = "GreenThumb"
     }
 

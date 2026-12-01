@@ -6,13 +6,14 @@ species identification, photo-based diagnosis, progress and an Android home-scre
 Active development happens here; the Expo app in the repository root is legacy
 (see the [root README](../README.md)).
 
-**Current state (0.9.0 / `versionCode 11`):** the 0.9 milestones add
+**Current state (0.9.1 / `versionCode 12`):** the 0.9 milestones add
 local staging, real postpone/snooze and smart watering suggestions, the quiet-check «Water all»
 animation, a direct water button on the Android widget, data export/import, tablet and foldable
 layouts, and 15 UI languages. Arabic was planned as a sixteenth language and was removed from the
-release scope by the owner. The release build of these features is **0.9.0
-(`versionCode 11`)**; Play already holds 0.8.2 (`versionCode 9`), and the previous release is 0.8.1
-(`versionCode 8`). The first signed AAB, 0.8.0 (`versionCode 7`), was built on 2026-11-08 from
+release scope by the owner. These features shipped as **0.9.0 (`versionCode 11`)**, which Play holds
+on the internal and closed testing tracks. **0.9.1 (`versionCode 12`)** adds the dashboard «First steps»
+card for new users, «Show first steps» and «Send feedback» in Profile. Earlier releases: 0.8.2
+(`versionCode 9`), 0.8.1 (`versionCode 8`). The first signed AAB, 0.8.0 (`versionCode 7`), was built on 2026-11-08 from
 `97c4400`; Google Play upload is an owner action. Android is the release target; JVM desktop is the
 development and test harness.
 
@@ -504,8 +505,8 @@ probes never reach the baseline.
 
 ## Release
 
-**Current state:** the build version is **0.9.0 / 11**; Play already holds 0.8.2 / 9, the previous release is 0.8.1 / 8, the first KMP AAB 0.8.0 / 7 (2026-11-08).
-The 0.9 work above is not on Play yet. Its server side is additive and must be deployed before the client release:
+**Current state:** the build version is **0.9.1 / 12**; Play holds 0.9.0 / 11 on the internal and closed testing tracks, earlier releases are 0.8.2 / 9, 0.8.1 / 8 and the first KMP AAB 0.8.0 / 7 (2026-11-08).
+0.9.1 needs no server change. The 0.9 server side (deployed for 0.9.0) is additive:
 `POST /api/plants/:id/postpone`, `{"mode":"snooze"}` on `POST /api/plants/postpone-all` and
 `snoozed_until`, import idempotency (`POST /api/import`, `POST /api/import/photos`), and acceptance of the
 15 language codes in push, diagnosis and species identification. The 0.8.x prerequisites remain the care-entry delete/journal correction deploy and the newer
@@ -618,7 +619,7 @@ account](#after-the-apple-developer-account)).
 | Release | `com.greenthumbplantcare` | GreenThumb | `greenthumb://plant/<id>` | `group.com.greenthumbplantcare` |
 
 The version in `iosApp/project.yml` (`MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`) must equal
-Android `versionName` / `versionCode` (now 0.9.0 / 11); the kill-switch compares build numbers, and
+Android `versionName` / `versionCode` (now 0.9.1 / 12); the kill-switch compares build numbers, and
 `check-ios.sh` fails on a mismatch. Unlike Android, the recovery key survives an uninstall on iOS
 (Keychain, `ThisDeviceOnly`): a reinstalled app signs in by itself.
 
