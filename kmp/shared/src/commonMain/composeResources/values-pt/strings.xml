@@ -720,7 +720,7 @@
     <string name="firstSteps_widgetHowToTitle">Como adicionar o widget</string>
     <string name="firstSteps_widgetHowToBody">Toque e segure um espaço vazio da tela inicial, toque em Widgets, encontre o GreenThumb e arraste-o para o lugar.</string>
     <string name="firstSteps_allSetTitle">Tudo pronto!</string>
-    <string name="firstSteps_allSetBody">Você já conhece o básico. Dá para ver estas dicas de novo em Perfil.</string>
+    <string name="firstSteps_allSetBody">Você já conhece o básico. Dá para ver estas dicas de novo no Perfil.</string>
     <string name="firstSteps_close">Fechar</string>
     <string name="profile_showFirstSteps">Mostrar primeiros passos</string>
     <string name="profile_showFirstStepsBody">Dicas para começar em Minhas plantas</string>

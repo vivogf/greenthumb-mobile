@@ -563,31 +563,35 @@ private fun AllSet(onClose: () -> Unit) {
         delay(Motion.FirstStepsAllSetHoldMs.toLong())
         onClose()
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Box(contentAlignment = Alignment.Center) {
-            Box(
-                modifier = Modifier.size(StepMarkCircle).background(scheme.primary, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) { GtTickMark(tint = scheme.onPrimary, modifier = Modifier.size(Spacing.xl)) }
-            GtWaterParticles(modifier = Modifier.matchParentSize())
-        }
-        Column(modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) {
-            Text(
-                text = stringResource(Res.string.firstSteps_allSetTitle),
-                style = MaterialTheme.typography.titleMedium,
-                color = scheme.onSurface,
-            )
-            Text(
-                text = stringResource(Res.string.firstSteps_allSetBody),
-                style = MaterialTheme.typography.bodyMedium,
-                color = scheme.onSurfaceVariant,
-            )
+    // «Close» gets its own row under the text, so the body keeps the full width at large font and on narrow phones.
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Box(contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier.size(StepMarkCircle).background(scheme.primary, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { GtTickMark(tint = scheme.onPrimary, modifier = Modifier.size(Spacing.xl)) }
+                GtWaterParticles(modifier = Modifier.matchParentSize())
+            }
+            Column(modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) {
+                Text(
+                    text = stringResource(Res.string.firstSteps_allSetTitle),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = scheme.onSurface,
+                )
+                Text(
+                    text = stringResource(Res.string.firstSteps_allSetBody),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
         }
         Text(
             text = stringResource(Res.string.firstSteps_close),
             style = MaterialTheme.typography.labelLarge,
             color = greenThumbExtendedColors().accentText,
             modifier = Modifier
+                .align(Alignment.End)
                 .heightIn(min = Sizes.touch)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },

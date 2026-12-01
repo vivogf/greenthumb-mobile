@@ -705,7 +705,7 @@
     <string name="firstSteps_stepOf">Schritt %1$d von %2$d</string>
     <string name="firstSteps_hideAll">Erste Schritte ausblenden</string>
     <string name="firstSteps_hideStep">Diesen Schritt ausblenden</string>
-    <string name="firstSteps_plantTitle">Füge deine erste Pflanze hinzu</string>
+    <string name="firstSteps_plantTitle">Erste Pflanze hinzufügen</string>
     <string name="firstSteps_plantBody">Mach ein Foto, und die Kamera erkennt die Art.</string>
     <string name="firstSteps_plantAction">Hinzufügen</string>
     <string name="firstSteps_waterTitle">Gießen eintragen</string>

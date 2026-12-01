@@ -220,7 +220,7 @@ class FirstStepsCardScreenTest {
                     assertFalse(exists(hasText("Turn on reminders")), "no step 3 while the watering answer is on its way")
                 }
                 server.progressGate.complete(Unit)
-                waitUntil(timeoutMillis = 10_000) { exists(hasText("Mark a watering")) }
+                waitUntil(timeoutMillis = 10_000) { exists(hasText("Log a watering")) }
                 assertTrue(exists(hasText("Step 2 of 3")))
             }
         }
@@ -249,7 +249,7 @@ class FirstStepsCardScreenTest {
                     if (exists(hasText("Turn on reminders"))) sawStep3 = true
                     if (it == 100) server.progressGate.complete(Unit)
                 }
-                waitUntil(timeoutMillis = 10_000) { exists(hasText("Mark a watering")) }
+                waitUntil(timeoutMillis = 10_000) { exists(hasText("Log a watering")) }
                 assertFalse(sawStep3, "step 3 flashed before step 2")
             }
         }
@@ -262,7 +262,7 @@ class FirstStepsCardScreenTest {
         open(server).use { box ->
             runSkikoComposeUiTest {
                 show(box, settings, Push(subscribed = false))
-                waitUntil(timeoutMillis = 10_000) { exists(hasText("Mark a watering")) }
+                waitUntil(timeoutMillis = 10_000) { exists(hasText("Log a watering")) }
                 assertTrue(exists(hasText("Step 2 of 3")))
                 onAllNodes(hasClickAction() and hasContentDescription("Water plant Fern"))[0]
                     .performSemanticsAction(SemanticsActions.OnClick)

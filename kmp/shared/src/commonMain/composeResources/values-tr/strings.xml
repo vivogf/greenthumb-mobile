@@ -718,8 +718,8 @@
     <string name="firstSteps_widgetBody">Bugünün bitkilerini uygulamayı açmadan gör.</string>
     <string name="firstSteps_widgetAction">Widget ekle</string>
     <string name="firstSteps_widgetHowToTitle">Widget nasıl eklenir</string>
-    <string name="firstSteps_widgetHowToBody">Ana ekranda boş bir yere basılı tut, Widget'lar'a dokun, GreenThumb'ı bul ve yerine sürükle.</string>
-    <string name="firstSteps_allSetTitle">Hepsi tamam!</string>
+    <string name="firstSteps_widgetHowToBody">Ana ekranda boş bir yere basılı tut, Widget'lar seçeneğine dokun, GreenThumb'ı bul ve yerine sürükle.</string>
+    <string name="firstSteps_allSetTitle">Her şey hazır!</string>
     <string name="firstSteps_allSetBody">Temel bilgileri öğrendin. Bu ipuçlarını Profil bölümünden yeniden açabilirsin.</string>
     <string name="firstSteps_close">Kapat</string>
     <string name="profile_showFirstSteps">İlk adımları göster</string>

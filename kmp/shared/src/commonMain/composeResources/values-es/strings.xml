@@ -715,10 +715,10 @@
     <string name="firstSteps_remindBody">Te avisaremos cuando tus plantas necesiten agua. Elige la hora que te venga bien.</string>
     <string name="firstSteps_remindAction">Activar</string>
     <string name="firstSteps_widgetTitle">Agrega el widget a la pantalla de inicio</string>
-    <string name="firstSteps_widgetBody">Ve las plantas de hoy sin abrir la app.</string>
+    <string name="firstSteps_widgetBody">Mira las plantas de hoy sin abrir la app.</string>
     <string name="firstSteps_widgetAction">Agregar widget</string>
     <string name="firstSteps_widgetHowToTitle">Cómo agregar el widget</string>
-    <string name="firstSteps_widgetHowToBody">Mantén pulsado un espacio vacío de la pantalla de inicio, toca Widgets, busca GreenThumb y arrástralo a su lugar.</string>
+    <string name="firstSteps_widgetHowToBody">Mantén presionado un espacio vacío de la pantalla de inicio, toca Widgets, busca GreenThumb y arrástralo a su lugar.</string>
     <string name="firstSteps_allSetTitle">¡Todo listo!</string>
     <string name="firstSteps_allSetBody">Ya conoces lo básico. Puedes volver a ver estos consejos en Perfil.</string>
     <string name="firstSteps_close">Cerrar</string>

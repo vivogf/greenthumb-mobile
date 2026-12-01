@@ -36,6 +36,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -1413,6 +1415,15 @@ private fun HorizontalHairline() {
 @Composable
 internal fun NotificationHourPicker(currentHour: Int, onPick: (String) -> Unit, onDismiss: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val scroll = rememberScrollState()
+    // Top and height of the selected row in the list, once laid out.
+    var selectedRow by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    // Opens with the selected hour in the middle; from 00:00 a new user could pick a night hour by accident.
+    LaunchedEffect(selectedRow, scroll.viewportSize) {
+        val (top, height) = selectedRow ?: return@LaunchedEffect
+        if (scroll.viewportSize == 0) return@LaunchedEffect
+        scroll.scrollTo((top + height / 2 - scroll.viewportSize / 2).coerceAtLeast(0))
+    }
     GtModal(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.padding(Spacing.xxl)) {
             Text(
@@ -1430,7 +1441,7 @@ internal fun NotificationHourPicker(currentHour: Int, onPick: (String) -> Unit, 
                 modifier = Modifier
                     .weight(1f, fill = false)
                     .heightIn(max = TimePickerListHeight)
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(scroll),
                 verticalArrangement = Arrangement.spacedBy(Spacing.xs),
             ) {
                 (0..23).forEach { hour ->
@@ -1453,6 +1464,13 @@ internal fun NotificationHourPicker(currentHour: Int, onPick: (String) -> Unit, 
                             // RN accessibilityState={{selected}} (пикер
                             // времени app/(tabs)/profile.tsx:578).
                             .semantics { this.selected = selected }
+                            .then(
+                                if (selected) {
+                                    Modifier.onGloballyPositioned { selectedRow = it.positionInParent().y.toInt() to it.size.height }
+                                } else {
+                                    Modifier
+                                },
+                            )
                             .padding(Spacing.md + Spacing.xxs),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,

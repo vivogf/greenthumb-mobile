@@ -715,11 +715,11 @@
     <string name="firstSteps_remindBody">Nous vous prévenons quand vos plantes ont besoin d’eau. Choisissez l’heure qui vous convient.</string>
     <string name="firstSteps_remindAction">Activer</string>
     <string name="firstSteps_widgetTitle">Ajoutez le widget à l’écran d’accueil</string>
-    <string name="firstSteps_widgetBody">Voyez les plantes du jour sans ouvrir l’app.</string>
+    <string name="firstSteps_widgetBody">Les plantes du jour, sans ouvrir l’app.</string>
     <string name="firstSteps_widgetAction">Ajouter le widget</string>
     <string name="firstSteps_widgetHowToTitle">Ajouter le widget</string>
     <string name="firstSteps_widgetHowToBody">Appuyez longuement sur un espace vide de l’écran d’accueil, touchez Widgets, trouvez GreenThumb et faites-le glisser à sa place.</string>
-    <string name="firstSteps_allSetTitle">C’est prêt !</string>
+    <string name="firstSteps_allSetTitle">Tout est prêt !</string>
     <string name="firstSteps_allSetBody">Vous connaissez l’essentiel. Vous pouvez revoir ces conseils dans Profil.</string>
     <string name="firstSteps_close">Fermer</string>
     <string name="profile_showFirstSteps">Revoir les premiers pas</string>

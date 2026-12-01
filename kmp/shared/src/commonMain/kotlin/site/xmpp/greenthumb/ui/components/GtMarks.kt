@@ -868,23 +868,30 @@ fun GtGridViewMark(tint: Color, modifier: Modifier = Modifier) {
 }
 
 /**
- * Home-screen widget: the screen frame with a wide widget tile above two app tiles. Same line as
- * [GtBellMark]; reads apart from [GtGridViewMark] (dots) by the wide tile.
+ * Home-screen widget: a phone outline whose screen holds a filled widget above a row of round app icons.
+ * No square keys under the block, so it does not read as a calculator.
  */
 @Composable
 fun GtWidgetMark(tint: Color, modifier: Modifier = Modifier) {
     Canvas(modifier) {
-        val stroke = markStroke()
-        fun tile(left: Float, top: Float, right: Float, bottom: Float) = drawRect(
+        val w = size.width
+        val h = size.height
+        drawRoundRect(
             color = tint,
-            topLeft = Offset(size.width * left, size.height * top),
-            size = Size(size.width * (right - left), size.height * (bottom - top)),
-            style = stroke,
+            topLeft = Offset(w * 0.2f, h * 0.06f),
+            size = Size(w * 0.6f, h * 0.88f),
+            cornerRadius = CornerRadius(w * 0.12f),
+            style = markStroke(),
         )
-        tile(0.14f, 0.14f, 0.86f, 0.86f)
-        tile(0.28f, 0.28f, 0.72f, 0.5f)
-        tile(0.28f, 0.6f, 0.44f, 0.72f)
-        tile(0.56f, 0.6f, 0.72f, 0.72f)
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(w * 0.3f, h * 0.18f),
+            size = Size(w * 0.4f, h * 0.3f),
+            cornerRadius = CornerRadius(w * 0.06f),
+        )
+        listOf(0.36f, 0.5f, 0.64f).forEach { x ->
+            drawCircle(color = tint, radius = w * 0.045f, center = Offset(w * x, h * 0.62f))
+        }
     }
 }
 

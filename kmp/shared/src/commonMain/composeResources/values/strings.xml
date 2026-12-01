@@ -725,8 +725,8 @@
     <string name="firstSteps_hideStep">Hide this step</string>
     <string name="firstSteps_plantTitle">Add your first plant</string>
     <string name="firstSteps_plantBody">Take a photo, and the camera can find the species.</string>
-    <string name="firstSteps_plantAction">Add plant</string>
-    <string name="firstSteps_waterTitle">Mark a watering</string>
+    <string name="firstSteps_plantAction">Add Plant</string>
+    <string name="firstSteps_waterTitle">Log a watering</string>
     <string name="firstSteps_waterBody">Open a plant and tap the drop when you water it.</string>
     <string name="firstSteps_waterAction">Open plant</string>
     <string name="firstSteps_remindTitle">Turn on reminders</string>

@@ -723,7 +723,7 @@
     <string name="firstSteps_allSetBody">Ora conosci le basi. Puoi rivedere questi consigli in Profilo.</string>
     <string name="firstSteps_close">Chiudi</string>
     <string name="profile_showFirstSteps">Mostra i primi passi</string>
-    <string name="profile_showFirstStepsBody">Consigli per iniziare in Le mie piante</string>
+    <string name="profile_showFirstStepsBody">Consigli per iniziare, nella schermata Le mie piante</string>
     <string name="profile_sendFeedback">Invia un feedback</string>
     <string name="profile_sendFeedbackBody">Un’idea, una domanda o un bug: scrivici</string>
 </resources>

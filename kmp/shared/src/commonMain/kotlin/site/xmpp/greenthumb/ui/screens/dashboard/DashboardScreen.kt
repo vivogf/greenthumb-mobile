@@ -1168,7 +1168,9 @@ private fun RefreshableEmptyState(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = viewportHeight),
+                        .heightIn(min = viewportHeight)
+                        // The FAB band stays free: on a narrow phone the text ended right next to the camera button.
+                        .padding(bottom = Sizes.fabBand),
                     contentAlignment = Alignment.Center,
                     content = content,
                 )

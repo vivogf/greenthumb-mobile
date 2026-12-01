@@ -683,6 +683,6 @@
     <string name="firstSteps_close">Закрити</string>
     <string name="profile_showFirstSteps">Показати перші кроки</string>
     <string name="profile_showFirstStepsBody">Підказки для старту на екрані «Мої рослини»</string>
-    <string name="profile_sendFeedback">Надіслати відгук</string>
+    <string name="profile_sendFeedback">Написати нам</string>
     <string name="profile_sendFeedbackBody">Ідея, питання чи помилка — напишіть нам</string>
 </resources>

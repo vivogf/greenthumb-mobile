@@ -724,6 +724,6 @@
     <string name="firstSteps_close">बंद करें</string>
     <string name="profile_showFirstSteps">पहले कदम दिखाएँ</string>
     <string name="profile_showFirstStepsBody">मेरे पौधे पर शुरुआत के सुझाव</string>
-    <string name="profile_sendFeedback">सुझाव भेजें</string>
+    <string name="profile_sendFeedback">प्रतिक्रिया भेजें</string>
     <string name="profile_sendFeedbackBody">कोई विचार, सवाल या गड़बड़ी: हमें लिखें</string>
 </resources>

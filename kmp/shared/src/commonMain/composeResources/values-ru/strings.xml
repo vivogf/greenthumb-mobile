@@ -766,6 +766,6 @@
     <string name="firstSteps_close">Закрыть</string>
     <string name="profile_showFirstSteps">Показать первые шаги</string>
     <string name="profile_showFirstStepsBody">Подсказки для старта на экране «Мои растения»</string>
-    <string name="profile_sendFeedback">Отправить отзыв</string>
+    <string name="profile_sendFeedback">Написать нам</string>
     <string name="profile_sendFeedbackBody">Идея, вопрос или ошибка — напишите нам</string>
 </resources>
