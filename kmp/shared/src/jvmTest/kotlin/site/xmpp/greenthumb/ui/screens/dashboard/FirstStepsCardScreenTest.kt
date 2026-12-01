@@ -14,6 +14,7 @@ import io.ktor.client.engine.mock.MockRequestHandler
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -79,17 +80,19 @@ class FirstStepsCardScreenTest {
     /** Plants and progress; a PATCH (a watering) unlocks `first_water` like the real server. */
     private inner class Server(var plants: List<PlantDto>) {
         @Volatile var watered = false
+        /** The progress answer waits for this; completed by default. */
+        var progressGate: CompletableDeferred<Unit> = CompletableDeferred(Unit)
         val handler: MockRequestHandler = { request ->
             val path = request.url.encodedPath
             when {
                 request.method == HttpMethod.Get && path == "/api/plants" -> ok(plantsJson(plants))
-                request.method == HttpMethod.Get && path == "/api/progress" -> ok(
+                request.method == HttpMethod.Get && path == "/api/progress" -> progressGate.await().let { _ -> ok(
                     if (watered) {
                         """{"streak":{"current":1,"best":1},"achievements":[{"id":"first_water","unlocked":true,"unlocked_at":"2026-12-01T10:00:00.000Z"}]}"""
                     } else {
                         """{"streak":{"current":0,"best":0},"achievements":[]}"""
                     },
-                )
+                ) }
                 request.method == HttpMethod.Patch -> {
                     val id = path.substringAfterLast('/')
                     val updated = plants.single { it.id == id }.copy(lastWateredDate = today.toString())
@@ -109,13 +112,19 @@ class FirstStepsCardScreenTest {
             runBlocking { it.repo.refresh() }
         }
 
-    private fun ComposeUiTest.show(box: RepoHarness, settings: StoringSettings, push: PushTokens, onAddPlant: () -> Unit = {}) {
+    private fun ComposeUiTest.show(
+        box: RepoHarness,
+        settings: StoringSettings,
+        push: PushTokens,
+        visible: androidx.compose.runtime.State<Boolean> = androidx.compose.runtime.mutableStateOf(true),
+        onAddPlant: () -> Unit = {},
+    ) {
         runBlocking { settings.setLayoutMode(LayoutMode.List) }
         val session = SessionManager(MemorySecureStore(), settings, NoHandoffSource, GreenThumbApi(box.client))
         setContent {
             AppEnvironment(customAppLocale = "en") {
                 GreenThumbTheme(darkTheme = false) {
-                    DashboardScreen(
+                    if (visible.value) DashboardScreen(
                         userId = USER,
                         session = session,
                         onlineSession = true,
@@ -147,7 +156,7 @@ class FirstStepsCardScreenTest {
         var addPlant = 0
         open(emptyList()).use { box ->
             runSkikoComposeUiTest {
-                show(box, settings, Push(subscribed = false)) { addPlant++ }
+                show(box, settings, Push(subscribed = false), onAddPlant = { addPlant++ })
                 waitUntil(timeoutMillis = 10_000) { exists(hasTestTag(FirstStepsTags.CARD)) }
                 assertTrue(exists(hasText("First steps")))
                 assertTrue(exists(hasText("Step 1 of 3")))
@@ -193,6 +202,55 @@ class FirstStepsCardScreenTest {
                 settle()
                 assertFalse(exists(hasTestTag(FirstStepsTags.CARD)))
                 assertEquals(false, FirstStepsFlags.decode(settings.firstSteps.value[USER]).shownOpen)
+            }
+        }
+    }
+
+    @Test
+    fun a_slow_watering_answer_does_not_flash_the_next_step() {
+        val settings = StoringSettings()
+        val server = Server(listOf(plant("fern", today.toString(), frequency = 7, name = "Fern")))
+        server.progressGate = CompletableDeferred()
+        open(server).use { box ->
+            runSkikoComposeUiTest {
+                show(box, settings, Push(subscribed = false))
+                waitUntil(timeoutMillis = 10_000) { exists(hasText("Fern")) }
+                repeat(5) {
+                    settle()
+                    assertFalse(exists(hasText("Turn on reminders")), "no step 3 while the watering answer is on its way")
+                }
+                server.progressGate.complete(Unit)
+                waitUntil(timeoutMillis = 10_000) { exists(hasText("Mark a watering")) }
+                assertTrue(exists(hasText("Step 2 of 3")))
+            }
+        }
+    }
+
+    @Test
+    fun the_first_plant_moves_the_card_to_step_2_without_showing_step_3_first() {
+        val settings = StoringSettings()
+        val server = Server(emptyList())
+        open(server).use { box ->
+            runSkikoComposeUiTest {
+                val visible = androidx.compose.runtime.mutableStateOf(true)
+                show(box, settings, Push(subscribed = false), visible)
+                waitUntil(timeoutMillis = 10_000) { exists(hasText("Add your first plant")) }
+                // The add screen covers the dashboard; it comes back as a new composition.
+                visible.value = false
+                settle()
+                server.progressGate = CompletableDeferred()
+                server.plants = listOf(plant("fern", today.toString(), frequency = 7, name = "Fern"))
+                runBlocking { box.repo.refresh() }
+                visible.value = true
+                var sawStep3 = false
+                repeat(200) {
+                    mainClock.advanceTimeByFrame()
+                    Thread.sleep(5)
+                    if (exists(hasText("Turn on reminders"))) sawStep3 = true
+                    if (it == 100) server.progressGate.complete(Unit)
+                }
+                waitUntil(timeoutMillis = 10_000) { exists(hasText("Mark a watering")) }
+                assertFalse(sawStep3, "step 3 flashed before step 2")
             }
         }
     }

@@ -47,6 +47,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -62,8 +63,10 @@ import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
 import site.xmpp.greenthumb.core.platform.Haptics
 import site.xmpp.greenthumb.core.platform.HomeWidgets
@@ -140,6 +143,13 @@ internal class FirstStepsState(
     /** Reminder status the server gave this session; null until it answers. */
     var remindersLive: Boolean? by mutableStateOf(null)
 
+    /** The server answered (or failed) the watering question at least once since this state opened. */
+    var wateringAsked: Boolean by mutableStateOf(false)
+
+    /** See [firstStepsWaiting]. */
+    var waiting: Boolean by mutableStateOf(false)
+        internal set
+
     /** Re-read of [HomeWidgets.isPlaced]: bump after a pin request or a return to the app. */
     var widgetChecks: Int by mutableStateOf(0)
 
@@ -202,15 +212,26 @@ internal fun rememberFirstStepsState(
         }
     }
     val askWatered = active && hasPlants == true && state.facts.watered != true && flags?.isSkipped(FirstStep.Water) != true
+    state.waiting = firstStepsWaiting(
+        active = active,
+        hasPlants = hasPlants,
+        askWatered = askWatered,
+        wateredKnown = state.facts.watered != null,
+        online = online,
+        wateringAsked = state.wateringAsked,
+    )
     LaunchedEffect(repo, resumed, online, askWatered, careWrites) {
         if (!resumed || !online || !askWatered) return@LaunchedEffect
         try {
             repo.progress.refresh()
+            // The cached answer reaches the card through the database a frame later; release the hold after it.
+            withTimeoutOrNull(2_000) { snapshotFlow { state.facts.watered }.first { it != null } }
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (_: Throwable) {
             // Offline or a server error: the cached answer (if any) stays.
         }
+        state.wateringAsked = true
     }
     val view = state.view
     LaunchedEffect(view, state.facts, flags) {
@@ -218,6 +239,20 @@ internal fun rememberFirstStepsState(
     }
     return state
 }
+
+/**
+ * The card keeps what it shows (or stays away) while an answer that comes in a moment is missing: the plant list
+ * is still loading, or the first watering question is on its way. Passing over such a step would flash a later
+ * one (reminders) for a frame. Offline, or once the server answered or failed, an unknown watering is passed over.
+ */
+internal fun firstStepsWaiting(
+    active: Boolean,
+    hasPlants: Boolean?,
+    askWatered: Boolean,
+    wateredKnown: Boolean,
+    online: Boolean,
+    wateringAsked: Boolean,
+): Boolean = active && (hasPlants == null || (askWatered && online && !wateredKnown && !wateringAsked))
 
 /** The step shown on screen; it lags behind [FirstStepsState.view] while a tick plays. */
 private sealed interface Shown {
@@ -248,7 +283,9 @@ internal fun FirstStepsCard(
     val scope = rememberCoroutineScope()
     val target = state.view
     var shown by remember { mutableStateOf<Shown>(Shown.None) }
-    LaunchedEffect(target) {
+    val waiting = state.waiting
+    LaunchedEffect(target, waiting) {
+        if (waiting) return@LaunchedEffect
         val before = shown
         val finished = before is Shown.Step && !before.ticked && when (target) {
             is FirstStepsView.Open -> before.open.step in target.done
