@@ -102,6 +102,9 @@ public class PlantRepository(
     private val renamedIds = MutableStateFlow<Map<String, String>>(emptyMap())
     private val waterAllBusy = MutableStateFlow(false)
 
+    // Set before the confirmed write drops its journal row, so the trace never flickers back to false in between.
+    private val wateredHere = MutableStateFlow(false)
+
     /** The rename map above, for screens: collect it, then ask [liveId]. */
     public val renamedPlantIds: StateFlow<Map<String, String>> = renamedIds.asStateFlow()
     private val json = ApiClient.json
@@ -131,15 +134,18 @@ public class PlantRepository(
     public val progress: PlantProgress = PlantProgress(db, api, session, clocks.nowMillis) { closed }
 
     /**
-     * A watering by this account: a watering still queued on this device (offline), or the server's
-     * `first_water` achievement in the progress cache. Null — no queued watering and no cached progress
-     * yet, so the answer is unknown. Feeds the «First steps» card.
+     * A watering by this account: a watering still queued on this device (offline), a watering the server
+     * confirmed since this repository opened, or the server's `first_water` achievement in the progress cache.
+     * The confirmed watering counts on its own because the server records no care event for a same-day
+     * watering (a new plant already has today's date), so `first_water` stays locked on a new user's first day.
+     * Null — none of these and no cached progress yet, so the answer is unknown. Feeds the «First steps» card.
      */
     public fun observeWateringTrace(): Flow<Boolean?> =
         observeWhileOpen {
-            combine(progress.observe(), db.pendingMutations().observeAll()) { cached, pending ->
+            combine(progress.observe(), db.pendingMutations().observeAll(), wateredHere) { cached, pending, here ->
                 when {
-                    pending.any { it.type == MutationType.WATER || it.type == MutationType.WATER_ALL } -> true
+                    here -> true
+                    pending.any { it.type == MutationType.WATER || it.type == MutationType.WATER_ALL || isWatering(it) } -> true
                     cached == null -> null
                     else -> cached.view.cells.any { it.id == AchievementId.FirstWater && it.unlocked }
                 }
@@ -322,10 +328,12 @@ public class PlantRepository(
         )
     }
 
-    private suspend fun confirmWater(entry: PendingMutationEntity, server: PlantDto) =
+    private suspend fun confirmWater(entry: PendingMutationEntity, server: PlantDto) {
+        wateredHere.value = true
         finishWaterWrite(entry) {
             db.store().replacePlantDropPending(requireNotNull(entry.plantId), server.toEntity(), entry.id)
         }
+    }
 
     private suspend fun finishWaterWrite(entry: PendingMutationEntity, write: suspend () -> Unit) {
         val dashboard = dashboardWaterings[entry.id]
@@ -552,9 +560,23 @@ public class PlantRepository(
             effect = PlantEffect.Updated(plantId),
             request = { id -> api.updatePlant(id, patch) },
             onSuccess = { entry, server ->
+                if (isWatering(entry)) wateredHere.value = true
                 db.store().replacePlantDropPending(requireNotNull(entry.plantId), server.toEntity(), entry.id)
             },
         )
+    }
+
+    /**
+     * An update that only moves the watered date to the plant's date or later: the plant screen's
+     * «Water» button. A care-date correction to an earlier day, or a save of other fields, is not a watering.
+     */
+    private fun isWatering(entry: PendingMutationEntity): Boolean {
+        if (entry.type != MutationType.UPDATE) return false
+        val patch = runCatching { json.decodeFromString<PatchPlantDto>(entry.payload) }.getOrNull() ?: return false
+        val date = (patch.lastWateredDate as? Patch.Value)?.value ?: return false
+        if (patch != PatchPlantDto(lastWateredDate = Patch.Value(date))) return false
+        val before = entry.snapshotJson?.let { runCatching { decodePlant(it) }.getOrNull() }?.lastWateredDate?.take(10)
+        return before == null || date.take(10) >= before
     }
 
     public suspend fun delete(plantId: String) {
@@ -822,6 +844,7 @@ public class PlantRepository(
                 MutationType.WATER_ALL -> {
                     api.waterAll()
                     ensureCurrent(stamp)
+                    wateredHere.value = true
                     db.store().dropPending(entry.id)
                 }
                 MutationType.ADD -> {
@@ -838,6 +861,7 @@ public class PlantRepository(
                     val plantId = requireNotNull(entry.plantId)
                     val server = api.updatePlant(plantId, patch)
                     ensureCurrent(stamp)
+                    if (isWatering(entry)) wateredHere.value = true
                     db.store().replacePlantDropPending(plantId, server.toEntity(), entry.id)
                 }
                 MutationType.DELETE -> {

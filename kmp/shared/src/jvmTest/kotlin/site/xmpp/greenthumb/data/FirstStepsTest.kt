@@ -1,7 +1,11 @@
 package site.xmpp.greenthumb.data
 
+import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.flow.first
+import site.xmpp.greenthumb.core.network.Patch
+import site.xmpp.greenthumb.core.network.PatchPlantDto
 import kotlinx.coroutines.runBlocking
 import java.io.IOException
 import kotlin.test.Test
@@ -190,6 +194,103 @@ class FirstStepsTest {
             box.repo.refresh()
             runCatching { box.repo.water("overdue") }
             assertEquals(true, box.repo.observeWateringTrace().first())
+        }
+    }
+
+    @Test
+    fun a_same_day_watering_the_server_confirmed_counts_while_first_water_stays_locked() = runBlocking<Unit> {
+        // Production records no care event when a new plant (already dated today) is watered the same day.
+        val locked = """{"streak":{"current":0,"best":0},"achievements":[
+            {"id":"first_water","unlocked":false,"unlocked_at":null}]}"""
+        val today = plant("new", TODAY)
+        openHarness { request ->
+            when {
+                request.url.encodedPath.contains("progress") -> ok(locked)
+                request.method == HttpMethod.Get -> ok(plantsJson(listOf(today)))
+                else -> ok(plantJson(today))
+            }
+        }.use { box ->
+            box.repo.refresh()
+            box.repo.progress.refresh()
+            assertEquals(false, box.repo.observeWateringTrace().first())
+            box.repo.water("new")
+            assertFalse(box.repo.hasPendingWrites())
+            box.repo.progress.refresh()
+            assertEquals(true, box.repo.observeWateringTrace().first())
+        }
+    }
+
+    private val lockedProgress = """{"streak":{"current":0,"best":0},"achievements":[
+        {"id":"first_water","unlocked":false,"unlocked_at":null}]}"""
+
+    private fun waterOnly(date: String) = PatchPlantDto(lastWateredDate = Patch.Value(date))
+
+    @Test
+    fun the_plant_screen_water_button_counts_on_the_same_day() = runBlocking<Unit> {
+        val today = plant("new", TODAY)
+        openHarness { request ->
+            when {
+                request.url.encodedPath.contains("progress") -> ok(lockedProgress)
+                request.method == HttpMethod.Get -> ok(plantsJson(listOf(today)))
+                else -> ok(plantJson(today))
+            }
+        }.use { box ->
+            box.repo.refresh()
+            box.repo.progress.refresh()
+            assertIs<SaveOutcome.Saved>(box.repo.updateOrQueue("new", waterOnly(TODAY)))
+            assertEquals(true, box.repo.observeWateringTrace().first())
+        }
+    }
+
+    @Test
+    fun moving_the_watered_date_back_or_saving_other_fields_is_not_a_watering() = runBlocking<Unit> {
+        val p = healthyPlant()
+        openHarness { request ->
+            when {
+                request.url.encodedPath.contains("progress") -> ok(lockedProgress)
+                request.method == HttpMethod.Get -> ok(plantsJson(listOf(p)))
+                else -> ok(plantJson(p))
+            }
+        }.use { box ->
+            box.repo.refresh()
+            box.repo.progress.refresh()
+            box.repo.updateOrQueue(p.id, waterOnly("2026-09-20"))
+            box.repo.updateOrQueue(p.id, PatchPlantDto(name = Patch.Value("Fern"), lastWateredDate = Patch.Value(TODAY)))
+            assertEquals(false, box.repo.observeWateringTrace().first())
+        }
+    }
+
+    @Test
+    fun a_plant_screen_watering_waiting_offline_counts() = runBlocking<Unit> {
+        openHarness { request ->
+            when {
+                request.url.encodedPath.contains("progress") -> ok(lockedProgress)
+                request.method == HttpMethod.Get -> ok(plantsJson(listOf(overduePlant())))
+                else -> throw IOException("offline")
+            }
+        }.use { box ->
+            box.repo.refresh()
+            box.repo.progress.refresh()
+            assertIs<SaveOutcome.Queued>(box.repo.updateOrQueue("overdue", waterOnly(TODAY)))
+            assertEquals(true, box.repo.observeWateringTrace().first())
+        }
+    }
+
+    @Test
+    fun a_watering_the_server_rejected_does_not_count() = runBlocking<Unit> {
+        val locked = """{"streak":{"current":0,"best":0},"achievements":[
+            {"id":"first_water","unlocked":false,"unlocked_at":null}]}"""
+        openHarness { request ->
+            when {
+                request.url.encodedPath.contains("progress") -> ok(locked)
+                request.method == HttpMethod.Get -> ok(plantsJson(listOf(overduePlant())))
+                else -> respond("""{"error":"no"}""", HttpStatusCode.BadRequest, JSON_HEADERS)
+            }
+        }.use { box ->
+            box.repo.refresh()
+            box.repo.progress.refresh()
+            runCatching { box.repo.water("overdue") }
+            assertEquals(false, box.repo.observeWateringTrace().first())
         }
     }
 }
