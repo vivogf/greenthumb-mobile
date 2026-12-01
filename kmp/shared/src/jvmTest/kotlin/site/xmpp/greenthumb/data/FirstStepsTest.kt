@@ -8,13 +8,14 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /** «First steps» card: ticks come from real data, the user's choices from [FirstStepsFlags]. */
 class FirstStepsTest {
 
-    private fun facts(plant: Boolean = false, water: Boolean = false, reminders: Boolean = false, widget: Boolean? = false) =
+    private fun facts(plant: Boolean? = false, water: Boolean? = false, reminders: Boolean? = false, widget: Boolean? = false) =
         FirstStepsFacts(hasPlants = plant, watered = water, remindersOn = reminders, widgetPlaced = widget)
 
     @Test
@@ -51,7 +52,7 @@ class FirstStepsTest {
     fun a_user_who_saw_an_open_step_gets_all_set_once() {
         var flags = FirstStepsFlags()
         val open = firstStepsView(facts(true, true, true, false), flags)
-        flags = flags.afterShowing(open, facts(true, true, true, false), remindersKnown = true)
+        flags = flags.afterShowing(open, facts(true, true, true, false))
         assertTrue(flags.shownOpen)
         assertIs<FirstStepsView.AllSet>(firstStepsView(facts(true, true, true, true), flags))
         flags = flags.closeAllSet()
@@ -105,11 +106,42 @@ class FirstStepsTest {
     fun after_showing_keeps_sticky_facts_and_returns_the_same_instance_when_nothing_changed() {
         val flags = FirstStepsFlags(shownOpen = true, watered = true, reminders = false)
         val view = firstStepsView(facts(plant = true, water = true), flags)
-        assertSame(flags, flags.afterShowing(view, facts(plant = true, water = true), remindersKnown = true))
+        assertSame(flags, flags.afterShowing(view, facts(plant = true, water = true)))
         // Reminder status unknown (offline): the last known value stays.
-        assertSame(flags, flags.afterShowing(view, facts(plant = true, water = true, reminders = true), remindersKnown = false))
-        val on = flags.afterShowing(view, facts(plant = true, water = true, reminders = true), remindersKnown = true)
+        assertSame(flags, flags.afterShowing(view, facts(plant = true, water = true, reminders = null)))
+        val on = flags.afterShowing(view, facts(plant = true, water = true, reminders = true))
         assertEquals(true, on.reminders)
+    }
+
+    @Test
+    fun offline_start_never_asks_for_an_unknown_step() {
+        // Existing user, offline, nothing cached about watering or reminders: no card, and nothing remembered.
+        val unknown = facts(plant = true, water = null, reminders = null, widget = true)
+        val view = firstStepsView(unknown, FirstStepsFlags())
+        assertEquals(FirstStepsView.Hidden, view)
+        assertEquals(FirstStepsFlags(), FirstStepsFlags().afterShowing(view, unknown))
+    }
+
+    @Test
+    fun offline_new_user_still_sees_the_known_open_step() {
+        val view = assertIs<FirstStepsView.Open>(firstStepsView(facts(plant = false, water = null, reminders = null), FirstStepsFlags()))
+        assertEquals(FirstStep.Plant, view.step)
+        assertTrue(view.done.isEmpty())
+    }
+
+    @Test
+    fun an_unknown_step_is_passed_over_not_ticked() {
+        val view = assertIs<FirstStepsView.Open>(firstStepsView(facts(plant = true, water = null, reminders = false), FirstStepsFlags()))
+        assertEquals(FirstStep.Reminders, view.step)
+        assertEquals(setOf(FirstStep.Plant), view.done)
+    }
+
+    @Test
+    fun last_known_reminder_status_keeps_an_offline_start_honest() {
+        // The stored status stands in for the server answer; the caller passes it as the fact.
+        val flags = FirstStepsFlags(reminders = true, watered = true)
+        val view = firstStepsView(facts(plant = true, water = flags.watered, reminders = flags.reminders, widget = true), flags)
+        assertEquals(FirstStepsView.Hidden, view)
     }
 
     @Test
@@ -122,9 +154,13 @@ class FirstStepsTest {
     }
 
     @Test
-    fun watering_trace_is_false_for_a_new_account() = runBlocking<Unit> {
-        openHarness { _ -> ok("[]") }.use { box ->
-            assertFalse(box.repo.observeWateringTrace().first())
+    fun watering_trace_is_unknown_before_progress_is_cached_and_false_after() = runBlocking<Unit> {
+        val body = """{"streak":{"current":0,"best":0},"achievements":[
+            {"id":"first_water","unlocked":false,"unlocked_at":null}]}"""
+        openHarness { _ -> ok(body) }.use { box ->
+            assertNull(box.repo.observeWateringTrace().first())
+            box.repo.progress.refresh()
+            assertEquals(false, box.repo.observeWateringTrace().first())
         }
     }
 
@@ -134,8 +170,16 @@ class FirstStepsTest {
             {"id":"first_water","unlocked":true,"unlocked_at":"2026-10-21T10:00:00.000Z"}]}"""
         openHarness { _ -> ok(body) }.use { box ->
             box.repo.progress.refresh()
-            assertTrue(box.repo.observeWateringTrace().first())
+            assertEquals(true, box.repo.observeWateringTrace().first())
         }
+    }
+
+    @Test
+    fun a_store_that_cannot_keep_flags_keeps_the_card_hidden() = runBlocking<Unit> {
+        val store = site.xmpp.greenthumb.season.MemorySettings()
+        val flags = FirstStepsFlags.decode(store.observeFirstSteps("u1").first())
+        assertTrue(flags.hidden)
+        assertEquals(FirstStepsView.Hidden, firstStepsView(facts(), flags))
     }
 
     @Test
@@ -145,7 +189,7 @@ class FirstStepsTest {
         }.use { box ->
             box.repo.refresh()
             runCatching { box.repo.water("overdue") }
-            assertTrue(box.repo.observeWateringTrace().first())
+            assertEquals(true, box.repo.observeWateringTrace().first())
         }
     }
 }

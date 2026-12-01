@@ -53,6 +53,9 @@ public interface SecureKeyValueStore {
  * DataStore на тот же файл (один активный DataStore на файл на процесс —
  * kmp-toolchain.md, дополнение m3).
  */
+/** Stored «First steps» flags that keep the card hidden (`FirstStepsFlags(hidden = true).encode()`). */
+public const val FIRST_STEPS_HIDDEN: String = """{"hidden":true}"""
+
 public interface AppPreferencesStore {
     public suspend fun getLanguage(): AppLanguage?
 
@@ -98,9 +101,10 @@ public interface AppPreferencesStore {
     /**
      * «First steps» card state of [userId] (`FirstStepsFlags.encode`); null — nothing stored yet. Like the
      * suggestion mark it lives in settings, so it survives sign-out and sign-in with the same account.
-     * Default bodies are for test doubles.
+     * Default bodies are for test doubles: a store that cannot keep the flags reports the card hidden, because
+     * a «Hide» there would be lost and the card would come back on the next start.
      */
-    public fun observeFirstSteps(userId: String): Flow<String?> = flowOf(null)
+    public fun observeFirstSteps(userId: String): Flow<String?> = flowOf(FIRST_STEPS_HIDDEN)
 
     public suspend fun setFirstSteps(userId: String, value: String) {}
 

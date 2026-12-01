@@ -131,14 +131,18 @@ public class PlantRepository(
     public val progress: PlantProgress = PlantProgress(db, api, session, clocks.nowMillis) { closed }
 
     /**
-     * A watering by this account: the server's `first_water` achievement in the progress cache, or a
-     * watering still queued on this device (offline). Feeds the «First steps» card.
+     * A watering by this account: a watering still queued on this device (offline), or the server's
+     * `first_water` achievement in the progress cache. Null — no queued watering and no cached progress
+     * yet, so the answer is unknown. Feeds the «First steps» card.
      */
-    public fun observeWateringTrace(): Flow<Boolean> =
+    public fun observeWateringTrace(): Flow<Boolean?> =
         observeWhileOpen {
             combine(progress.observe(), db.pendingMutations().observeAll()) { cached, pending ->
-                cached?.view?.cells?.any { it.id == AchievementId.FirstWater && it.unlocked } == true ||
-                    pending.any { it.type == MutationType.WATER || it.type == MutationType.WATER_ALL }
+                when {
+                    pending.any { it.type == MutationType.WATER || it.type == MutationType.WATER_ALL } -> true
+                    cached == null -> null
+                    else -> cached.view.cells.any { it.id == AchievementId.FirstWater && it.unlocked }
+                }
             }.distinctUntilChanged()
         }
 

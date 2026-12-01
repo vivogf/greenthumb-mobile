@@ -53,11 +53,14 @@ public data class FirstStepsFlags(
     }
 }
 
-/** Real data behind the ticks. [widgetPlaced] is null where the platform has no widget step. */
+/**
+ * Real data behind the ticks. Null means «not known yet» (first load, offline without a cached answer): such a
+ * step is neither ticked nor shown. [widgetPlaced] is null where the platform has no widget step.
+ */
 public data class FirstStepsFacts(
-    val hasPlants: Boolean,
-    val watered: Boolean,
-    val remindersOn: Boolean,
+    val hasPlants: Boolean?,
+    val watered: Boolean?,
+    val remindersOn: Boolean?,
     val widgetPlaced: Boolean?,
 )
 
@@ -79,17 +82,23 @@ public sealed interface FirstStepsView {
 public fun FirstStepsFacts.steps(): List<FirstStep> =
     if (widgetPlaced == null) FirstStep.entries - FirstStep.Widget else FirstStep.entries
 
-public fun FirstStepsFacts.isDone(step: FirstStep): Boolean = when (step) {
+private fun FirstStepsFacts.fact(step: FirstStep): Boolean? = when (step) {
     FirstStep.Plant -> hasPlants
     FirstStep.Water -> watered
     FirstStep.Reminders -> remindersOn
-    FirstStep.Widget -> widgetPlaced == true
+    FirstStep.Widget -> widgetPlaced
 }
 
+public fun FirstStepsFacts.isDone(step: FirstStep): Boolean = fact(step) == true
+
+/** Known to be not done: only such a step can be the open one. */
+public fun FirstStepsFacts.isKnownOpen(step: FirstStep): Boolean = fact(step) == false
+
 /**
- * What the card shows. A step is done by real data only; «Hide this step» only moves past it. «All set»
- * appears only to a user who saw an open step, so an existing user who already did everything never
- * sees the card.
+ * What the card shows. A step is done by real data only; «Hide this step» only moves past it. A step whose
+ * fact is not known yet is passed over, so an offline start never asks for something already done. «All set»
+ * appears only to a user who saw an open step, so an existing user who already did everything never sees
+ * the card.
  */
 public fun firstStepsView(facts: FirstStepsFacts, flags: FirstStepsFlags): FirstStepsView {
     val steps = facts.steps()
@@ -98,7 +107,7 @@ public fun firstStepsView(facts: FirstStepsFacts, flags: FirstStepsFlags): First
         return if (flags.shownOpen && !flags.allSetClosed && !flags.hidden) FirstStepsView.AllSet(steps) else FirstStepsView.Hidden
     }
     if (flags.hidden) return FirstStepsView.Hidden
-    val current = steps.firstOrNull { it !in done && !flags.isSkipped(it) } ?: return FirstStepsView.Hidden
+    val current = steps.firstOrNull { facts.isKnownOpen(it) && !flags.isSkipped(it) } ?: return FirstStepsView.Hidden
     return FirstStepsView.Open(current, steps.indexOf(current) + 1, steps, done)
 }
 
@@ -106,10 +115,10 @@ public fun firstStepsView(facts: FirstStepsFacts, flags: FirstStepsFlags): First
  * Flags after the card rendered [view] with [facts]: remembers that an open step was shown and keeps the
  * sticky facts. Returns the same instance when nothing changed, so callers can skip the write.
  */
-public fun FirstStepsFlags.afterShowing(view: FirstStepsView, facts: FirstStepsFacts, remindersKnown: Boolean): FirstStepsFlags {
+public fun FirstStepsFlags.afterShowing(view: FirstStepsView, facts: FirstStepsFacts): FirstStepsFlags {
     var next = this
     if (view is FirstStepsView.Open && !shownOpen) next = next.copy(shownOpen = true)
-    if (facts.watered && !watered) next = next.copy(watered = true)
-    if (remindersKnown && reminders != facts.remindersOn) next = next.copy(reminders = facts.remindersOn)
+    if (facts.watered == true && !watered) next = next.copy(watered = true)
+    if (facts.remindersOn != null && reminders != facts.remindersOn) next = next.copy(reminders = facts.remindersOn)
     return next
 }
