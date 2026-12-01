@@ -701,4 +701,29 @@
         <item quantity="one">%1$d Foto</item>
         <item quantity="other">%1$d Fotos</item>
     </plurals>
+    <string name="firstSteps_title">Erste Schritte</string>
+    <string name="firstSteps_stepOf">Schritt %1$d von %2$d</string>
+    <string name="firstSteps_hideAll">Erste Schritte ausblenden</string>
+    <string name="firstSteps_hideStep">Diesen Schritt ausblenden</string>
+    <string name="firstSteps_plantTitle">Füge deine erste Pflanze hinzu</string>
+    <string name="firstSteps_plantBody">Mach ein Foto, und die Kamera erkennt die Art.</string>
+    <string name="firstSteps_plantAction">Hinzufügen</string>
+    <string name="firstSteps_waterTitle">Gießen eintragen</string>
+    <string name="firstSteps_waterBody">Öffne eine Pflanze und tippe auf den Tropfen, wenn du sie gegossen hast.</string>
+    <string name="firstSteps_waterAction">Pflanze öffnen</string>
+    <string name="firstSteps_remindTitle">Erinnerungen einschalten</string>
+    <string name="firstSteps_remindBody">Wir erinnern dich, wenn deine Pflanzen Wasser brauchen. Wähle eine passende Uhrzeit.</string>
+    <string name="firstSteps_remindAction">Einschalten</string>
+    <string name="firstSteps_widgetTitle">Widget zum Startbildschirm hinzufügen</string>
+    <string name="firstSteps_widgetBody">Sieh die heutigen Pflanzen, ohne die App zu öffnen.</string>
+    <string name="firstSteps_widgetAction">Widget hinzufügen</string>
+    <string name="firstSteps_widgetHowToTitle">So fügst du das Widget hinzu</string>
+    <string name="firstSteps_widgetHowToBody">Halte eine freie Stelle auf dem Startbildschirm gedrückt, tippe auf „Widgets“, such GreenThumb und zieh es an seinen Platz.</string>
+    <string name="firstSteps_allSetTitle">Alles erledigt!</string>
+    <string name="firstSteps_allSetBody">Du kennst die Grundlagen. Die Tipps kannst du unter „Profil“ wieder einblenden.</string>
+    <string name="firstSteps_close">Schließen</string>
+    <string name="profile_showFirstSteps">Erste Schritte anzeigen</string>
+    <string name="profile_showFirstStepsBody">Tipps für den Start auf „Meine Pflanzen“</string>
+    <string name="profile_sendFeedback">Feedback senden</string>
+    <string name="profile_sendFeedbackBody">Eine Idee, eine Frage oder ein Fehler: schreib uns</string>
 </resources>

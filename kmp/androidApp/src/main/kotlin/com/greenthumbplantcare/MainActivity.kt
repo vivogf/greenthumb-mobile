@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModelProvider
+import com.greenthumbplantcare.widget.AndroidHomeWidgets
 import kotlin.math.floor
 import site.xmpp.greenthumb.App
 import site.xmpp.greenthumb.core.platform.AppActivityHolder
@@ -114,6 +115,7 @@ class MainActivity : ComponentActivity() {
                             importFiles = AndroidImportFiles(applicationContext),
                         )
                     },
+                    homeWidgets = remember { AndroidHomeWidgets(applicationContext) },
                 )
             }
         }

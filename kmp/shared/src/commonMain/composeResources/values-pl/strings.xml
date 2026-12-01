@@ -731,4 +731,29 @@
         <item quantity="many">%1$d zdjęć</item>
         <item quantity="other">%1$d zdjęcia</item>
     </plurals>
+    <string name="firstSteps_title">Pierwsze kroki</string>
+    <string name="firstSteps_stepOf">Krok %1$d z %2$d</string>
+    <string name="firstSteps_hideAll">Ukryj pierwsze kroki</string>
+    <string name="firstSteps_hideStep">Ukryj ten krok</string>
+    <string name="firstSteps_plantTitle">Dodaj pierwszą roślinę</string>
+    <string name="firstSteps_plantBody">Zrób zdjęcie, a aparat może rozpoznać gatunek.</string>
+    <string name="firstSteps_plantAction">Dodaj roślinę</string>
+    <string name="firstSteps_waterTitle">Zaznacz podlewanie</string>
+    <string name="firstSteps_waterBody">Otwórz roślinę i dotknij kropli, gdy ją podlejesz.</string>
+    <string name="firstSteps_waterAction">Otwórz roślinę</string>
+    <string name="firstSteps_remindTitle">Włącz przypomnienia</string>
+    <string name="firstSteps_remindBody">Przypomnimy, gdy rośliny będą potrzebować wody. Wybierz dogodną godzinę.</string>
+    <string name="firstSteps_remindAction">Włącz</string>
+    <string name="firstSteps_widgetTitle">Dodaj widżet do ekranu głównego</string>
+    <string name="firstSteps_widgetBody">Zobacz dzisiejsze rośliny bez otwierania aplikacji.</string>
+    <string name="firstSteps_widgetAction">Dodaj widżet</string>
+    <string name="firstSteps_widgetHowToTitle">Jak dodać widżet</string>
+    <string name="firstSteps_widgetHowToBody">Przytrzymaj puste miejsce na ekranie głównym, dotknij „Widżety”, znajdź GreenThumb i przeciągnij go na miejsce.</string>
+    <string name="firstSteps_allSetTitle">Gotowe!</string>
+    <string name="firstSteps_allSetBody">Znasz już podstawy. Te wskazówki możesz znowu włączyć w sekcji „Profil”.</string>
+    <string name="firstSteps_close">Zamknij</string>
+    <string name="profile_showFirstSteps">Pokaż pierwsze kroki</string>
+    <string name="profile_showFirstStepsBody">Wskazówki na start na ekranie „Moje rośliny”</string>
+    <string name="profile_sendFeedback">Wyślij opinię</string>
+    <string name="profile_sendFeedbackBody">Pomysł, pytanie lub błąd: napisz do nas</string>
 </resources>

@@ -686,4 +686,29 @@
     <plurals name="data_importPhotos">
         <item quantity="other">%1$d张照片</item>
     </plurals>
+    <string name="firstSteps_title">新手入门</string>
+    <string name="firstSteps_stepOf">第 %1$d 步，共 %2$d 步</string>
+    <string name="firstSteps_hideAll">隐藏新手入门</string>
+    <string name="firstSteps_hideStep">隐藏此步骤</string>
+    <string name="firstSteps_plantTitle">添加你的第一株植物</string>
+    <string name="firstSteps_plantBody">拍张照片，相机就能帮你识别品种。</string>
+    <string name="firstSteps_plantAction">添加植物</string>
+    <string name="firstSteps_waterTitle">记录一次浇水</string>
+    <string name="firstSteps_waterBody">打开一株植物，浇水后点一下水滴。</string>
+    <string name="firstSteps_waterAction">打开植物</string>
+    <string name="firstSteps_remindTitle">开启提醒</string>
+    <string name="firstSteps_remindBody">植物需要浇水时我们会提醒你。选一个方便的时间吧。</string>
+    <string name="firstSteps_remindAction">开启</string>
+    <string name="firstSteps_widgetTitle">把小部件添加到主屏幕</string>
+    <string name="firstSteps_widgetBody">不打开应用也能看到今天要照顾的植物。</string>
+    <string name="firstSteps_widgetAction">添加小部件</string>
+    <string name="firstSteps_widgetHowToTitle">如何添加小部件</string>
+    <string name="firstSteps_widgetHowToBody">长按主屏幕空白处，点按“小部件”，找到 GreenThumb 并拖到合适的位置。</string>
+    <string name="firstSteps_allSetTitle">全部完成！</string>
+    <string name="firstSteps_allSetBody">你已经掌握了基础。可以在“我的”里再次查看这些提示。</string>
+    <string name="firstSteps_close">关闭</string>
+    <string name="profile_showFirstSteps">显示新手入门</string>
+    <string name="profile_showFirstStepsBody">在“我的植物”页显示入门提示</string>
+    <string name="profile_sendFeedback">发送反馈</string>
+    <string name="profile_sendFeedbackBody">想法、问题或错误，都欢迎告诉我们</string>
 </resources>

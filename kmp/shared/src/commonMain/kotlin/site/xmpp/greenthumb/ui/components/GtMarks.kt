@@ -867,6 +867,46 @@ fun GtGridViewMark(tint: Color, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * Home-screen widget: the screen frame with a wide widget tile above two app tiles. Same line as
+ * [GtBellMark]; reads apart from [GtGridViewMark] (dots) by the wide tile.
+ */
+@Composable
+fun GtWidgetMark(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val stroke = markStroke()
+        fun tile(left: Float, top: Float, right: Float, bottom: Float) = drawRect(
+            color = tint,
+            topLeft = Offset(size.width * left, size.height * top),
+            size = Size(size.width * (right - left), size.height * (bottom - top)),
+            style = stroke,
+        )
+        tile(0.14f, 0.14f, 0.86f, 0.86f)
+        tile(0.28f, 0.28f, 0.72f, 0.5f)
+        tile(0.28f, 0.6f, 0.44f, 0.72f)
+        tile(0.56f, 0.6f, 0.72f, 0.72f)
+    }
+}
+
+/** «First steps»: a staircase of three steps rising to the right. */
+@Composable
+fun GtStepsMark(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val stairs = Path().apply {
+            moveTo(size.width * 0.14f, size.height * 0.84f)
+            lineTo(size.width * 0.14f, size.height * 0.62f)
+            lineTo(size.width * 0.38f, size.height * 0.62f)
+            lineTo(size.width * 0.38f, size.height * 0.4f)
+            lineTo(size.width * 0.62f, size.height * 0.4f)
+            lineTo(size.width * 0.62f, size.height * 0.18f)
+            lineTo(size.width * 0.86f, size.height * 0.18f)
+            lineTo(size.width * 0.86f, size.height * 0.84f)
+            close()
+        }
+        drawPath(stairs, tint, style = markStroke())
+    }
+}
+
 /** Вспышка камеры: молния; при [on] = false она перечёркнута. */
 @Composable
 fun GtFlashMark(tint: Color, on: Boolean, modifier: Modifier = Modifier) {

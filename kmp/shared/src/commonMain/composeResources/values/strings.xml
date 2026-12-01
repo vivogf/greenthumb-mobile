@@ -719,4 +719,29 @@
         <item quantity="one">%1$d photo</item>
         <item quantity="other">%1$d photos</item>
     </plurals>
+    <string name="firstSteps_title">First steps</string>
+    <string name="firstSteps_stepOf">Step %1$d of %2$d</string>
+    <string name="firstSteps_hideAll">Hide first steps</string>
+    <string name="firstSteps_hideStep">Hide this step</string>
+    <string name="firstSteps_plantTitle">Add your first plant</string>
+    <string name="firstSteps_plantBody">Take a photo, and the camera can find the species.</string>
+    <string name="firstSteps_plantAction">Add plant</string>
+    <string name="firstSteps_waterTitle">Mark a watering</string>
+    <string name="firstSteps_waterBody">Open a plant and tap the drop when you water it.</string>
+    <string name="firstSteps_waterAction">Open plant</string>
+    <string name="firstSteps_remindTitle">Turn on reminders</string>
+    <string name="firstSteps_remindBody">We will remind you when plants need water. Pick a time that suits you.</string>
+    <string name="firstSteps_remindAction">Turn on</string>
+    <string name="firstSteps_widgetTitle">Add the home screen widget</string>
+    <string name="firstSteps_widgetBody">See today's plants without opening the app.</string>
+    <string name="firstSteps_widgetAction">Add widget</string>
+    <string name="firstSteps_widgetHowToTitle">Add the widget</string>
+    <string name="firstSteps_widgetHowToBody">Touch and hold an empty spot on the home screen, tap Widgets, then find GreenThumb and drag it into place.</string>
+    <string name="firstSteps_allSetTitle">All set!</string>
+    <string name="firstSteps_allSetBody">You know the basics. You can show these tips again in Profile.</string>
+    <string name="firstSteps_close">Close</string>
+    <string name="profile_showFirstSteps">Show first steps</string>
+    <string name="profile_showFirstStepsBody">Tips for a good start on My Plants</string>
+    <string name="profile_sendFeedback">Send feedback</string>
+    <string name="profile_sendFeedbackBody">An idea, a question or a bug: write to us</string>
 </resources>

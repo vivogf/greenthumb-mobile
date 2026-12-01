@@ -50,7 +50,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import site.xmpp.greenthumb.data.FirstStepsFlags
 import org.jetbrains.compose.resources.stringResource
 import site.xmpp.greenthumb.core.SUPPORT_EMAIL
 import site.xmpp.greenthumb.core.network.ApiError
@@ -95,6 +97,7 @@ import site.xmpp.greenthumb.ui.components.GtPaletteMark
 import site.xmpp.greenthumb.ui.components.GtPersonMark
 import site.xmpp.greenthumb.ui.components.GtRefreshMark
 import site.xmpp.greenthumb.ui.components.GtSendMark
+import site.xmpp.greenthumb.ui.components.GtStepsMark
 import site.xmpp.greenthumb.ui.components.GtSignOutMark
 import site.xmpp.greenthumb.ui.components.GtTrashMark
 import site.xmpp.greenthumb.ui.components.GtSunMark
@@ -116,8 +119,10 @@ import site.xmpp.greenthumb.ui.res.common_error
 import site.xmpp.greenthumb.ui.res.handoffModal_copy
 import site.xmpp.greenthumb.ui.res.privacy_aboutBody
 import site.xmpp.greenthumb.ui.res.privacy_aboutTitle
-import site.xmpp.greenthumb.ui.res.privacy_bugBody
-import site.xmpp.greenthumb.ui.res.privacy_bugTitle
+import site.xmpp.greenthumb.ui.res.profile_sendFeedback
+import site.xmpp.greenthumb.ui.res.profile_sendFeedbackBody
+import site.xmpp.greenthumb.ui.res.profile_showFirstSteps
+import site.xmpp.greenthumb.ui.res.profile_showFirstStepsBody
 import site.xmpp.greenthumb.ui.res.profile_anonymous
 import site.xmpp.greenthumb.ui.res.profile_appDescription
 import site.xmpp.greenthumb.ui.res.profile_chooseLanguage
@@ -251,6 +256,8 @@ public fun ProfileScreen(
     onExportData: (() -> Unit)? = null,
     /** Импорт из файла экспорта; null скрывает его строку. */
     onImportData: (() -> Unit)? = null,
+    /** After «Show first steps»: go where the card is. */
+    onShowFirstSteps: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
@@ -861,11 +868,38 @@ public fun ProfileScreen(
                     color = scheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = ProfileRowTextStart),
                 )
-                RowDivider()
+            }
+        }
+
+        // Help (0.9.1): «First steps» again, and feedback by mail (replaces «Found a bug?»).
+        SectionCard {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                val userId = user?.id
+                if (userId != null) {
+                    ProfileRow(
+                        label = stringResource(Res.string.profile_showFirstSteps),
+                        supporting = stringResource(Res.string.profile_showFirstStepsBody),
+                        icon = { GtStepsMark(tint = scheme.secondary, modifier = it) },
+                        chevron = true,
+                        tag = ProfileHelpTags.SHOW_FIRST_STEPS,
+                        onClick = {
+                            scope.launch {
+                                val flags = FirstStepsFlags.decode(settings.observeFirstSteps(userId).first())
+                                settings.setFirstSteps(userId, flags.showAgain().encode())
+                                Haptics.light()
+                                onShowFirstSteps()
+                            }
+                        },
+                    )
+                    RowDivider()
+                }
                 ProfileRow(
-                    label = stringResource(Res.string.privacy_bugTitle),
-                    supporting = stringResource(Res.string.privacy_bugBody),
+                    label = stringResource(Res.string.profile_sendFeedback),
+                    supporting = stringResource(Res.string.profile_sendFeedbackBody),
                     icon = { GtSendMark(tint = scheme.secondary, modifier = it) },
+                    chevron = true,
+                    tag = ProfileHelpTags.SEND_FEEDBACK,
+                    onClick = { OpenUrl.open(feedbackMailto(AppVersion.name)) },
                 )
                 Text(
                     text = SUPPORT_EMAIL,
@@ -924,83 +958,31 @@ public fun ProfileScreen(
     // ------------------------------------------------------------------
 
     if (showTimePicker) {
-        GtModal(onDismissRequest = { showTimePicker = false }) {
-            Column(modifier = Modifier.padding(Spacing.xxl)) {
-                Text(
-                    text = stringResource(Res.string.profile_notificationTime),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = scheme.onSurface,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(modifier = Modifier.height(Spacing.sm))
-                // RN: ScrollView внутри maxHeight: '70%' экрана — 24 опции
-                // не помещаются в окно целиком.
-                // weight: на низком окне список уступает место заголовку и Cancel, а не сжимает их.
-                Column(
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .heightIn(max = TimePickerListHeight)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-                ) {
-                    (0..23).forEach { hour ->
-                        val label = hourLabel(hour)
-                        val selected = hour == currentHour
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(
-                                    if (selected) scheme.primaryContainer else scheme.surfaceVariant,
-                                    RoundedCornerShape(Radii.md),
-                                )
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    role = Role.Button,
-                                ) {
-                                    if (savingTime) return@clickable
-                                    val newTime = hourLabel(hour)
-                                    showTimePicker = false
-                                    if (newTime == currentTimeLabel) return@clickable
-                                    scope.launch {
-                                        savingTime = true
-                                        try {
-                                            session.updateNotificationTime(newTime)
-                                            // RN notificationAsync(Success)
-                                            // (profile.tsx:143).
-                                            Haptics.success()
-                                            success = SuccessEvent.TimeSaved
-                                        } catch (cancellation: CancellationException) {
-                                            throw cancellation
-                                        } catch (e: ApiError) {
-                                            errorText = e.message
-                                        } finally {
-                                            savingTime = false
-                                        }
-                                    }
-                                }
-                                // RN accessibilityState={{selected}} (пикер
-                                // времени app/(tabs)/profile.tsx:578).
-                                .semantics { this.selected = selected }
-                                .padding(Spacing.md + Spacing.xxs),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = scheme.onSurface,
-                            )
-                            if (selected) {
-                                GtCheckMark(tint = scheme.secondary, modifier = Modifier.size(Spacing.xl))
-                            }
-                        }
+        NotificationHourPicker(
+            currentHour = currentHour,
+            onPick = pick@{ newTime ->
+                if (savingTime) return@pick
+                showTimePicker = false
+                if (newTime == currentTimeLabel) return@pick
+                scope.launch {
+                    savingTime = true
+                    try {
+                        session.updateNotificationTime(newTime)
+                        // RN notificationAsync(Success)
+                        // (profile.tsx:143).
+                        Haptics.success()
+                        success = SuccessEvent.TimeSaved
+                    } catch (cancellation: CancellationException) {
+                        throw cancellation
+                    } catch (e: ApiError) {
+                        errorText = e.message
+                    } finally {
+                        savingTime = false
                     }
                 }
-                PickerCancelRow(tag = ProfilePickerTags.TIME_CANCEL) { showTimePicker = false }
-            }
-        }
+            },
+            onDismiss = { showTimePicker = false },
+        )
     }
 
     // ------------------------------------------------------------------
@@ -1424,9 +1406,107 @@ private fun HorizontalHairline() {
     )
 }
 
+/**
+ * Picker of the daily reminder hour (RN Modal 1: 24 whole hours, a mark on the current one); a pick
+ * closes it. Profile and the dashboard «First steps» card share it.
+ */
+@Composable
+internal fun NotificationHourPicker(currentHour: Int, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    GtModal(onDismissRequest = onDismiss) {
+        Column(modifier = Modifier.padding(Spacing.xxl)) {
+            Text(
+                text = stringResource(Res.string.profile_notificationTime),
+                style = MaterialTheme.typography.titleLarge,
+                color = scheme.onSurface,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(Spacing.sm))
+            // RN: ScrollView внутри maxHeight: '70%' экрана — 24 опции
+            // не помещаются в окно целиком.
+            // weight: на низком окне список уступает место заголовку и Cancel, а не сжимает их.
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .heightIn(max = TimePickerListHeight)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+            ) {
+                (0..23).forEach { hour ->
+                    val label = hourLabel(hour)
+                    val selected = hour == currentHour
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                if (selected) scheme.primaryContainer else scheme.surfaceVariant,
+                                RoundedCornerShape(Radii.md),
+                            )
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Button,
+                            ) {
+                                onPick(hourLabel(hour))
+                            }
+                            // RN accessibilityState={{selected}} (пикер
+                            // времени app/(tabs)/profile.tsx:578).
+                            .semantics { this.selected = selected }
+                            .padding(Spacing.md + Spacing.xxs),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = scheme.onSurface,
+                        )
+                        if (selected) {
+                            GtCheckMark(tint = scheme.secondary, modifier = Modifier.size(Spacing.xl))
+                        }
+                    }
+                }
+            }
+            PickerCancelRow(tag = ProfilePickerTags.TIME_CANCEL) { onDismiss() }
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Пикеры-опции (общая строка опции с чекмарком — RN Pressable + checkmark-circle)
 // ---------------------------------------------------------------------------
+
+/** Test tags of the Help card rows. */
+internal object ProfileHelpTags {
+    const val SHOW_FIRST_STEPS = "profile_showFirstSteps"
+    const val SEND_FEEDBACK = "profile_sendFeedback"
+}
+
+/**
+ * Feedback mail: the support address and «GreenThumb <version>» as the subject. Nothing about the user goes
+ * into it; the mail app adds only what the user types.
+ */
+internal fun feedbackMailto(version: String): String {
+    val subject = "GreenThumb $version".encodeMailtoPart()
+    return "mailto:$SUPPORT_EMAIL?subject=$subject"
+}
+
+/** RFC 6068: everything outside the unreserved set is percent-encoded (UTF-8). */
+private fun String.encodeMailtoPart(): String = buildString {
+    for (byte in this@encodeMailtoPart.encodeToByteArray()) {
+        val c = byte.toInt().toChar()
+        if (c.isLetterOrDigit() && c.code < 128 || c in "-._~") {
+            append(c)
+        } else {
+            append('%')
+            append(HEX[(byte.toInt() shr 4) and 0xF])
+            append(HEX[byte.toInt() and 0xF])
+        }
+    }
+}
+
+private const val HEX = "0123456789ABCDEF"
 
 /** Test tags of the iOS-only Cancel rows of the Profile pickers. */
 internal object ProfilePickerTags {

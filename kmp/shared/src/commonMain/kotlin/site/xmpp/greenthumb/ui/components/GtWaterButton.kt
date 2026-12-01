@@ -45,6 +45,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import site.xmpp.greenthumb.core.platform.Haptics
 import site.xmpp.greenthumb.ui.theme.GreenThumbColors
+import site.xmpp.greenthumb.ui.theme.LocalReduceMotion
 import site.xmpp.greenthumb.ui.theme.Motion
 import site.xmpp.greenthumb.ui.theme.Radii
 import site.xmpp.greenthumb.ui.theme.Sizes
@@ -213,9 +214,12 @@ private fun WaterStateIcon(watered: Boolean, size: Dp) {
  * Серия сердец из центра кнопки: вверх веером с вращением и масштабом;
  * прогресс серии — [Motion.OutCubic] на [Motion.WaterParticlesMs] с
  * задержками до [Motion.WaterParticleStaggerMaxMs].
+ *
+ * Also the «All set» burst of the «First steps» card. Draws nothing when the system removes animations.
  */
 @Composable
-private fun BoxScope.GtWaterParticles(modifier: Modifier = Modifier) {
+internal fun BoxScope.GtWaterParticles(modifier: Modifier = Modifier) {
+    if (LocalReduceMotion.current) return
     val scheme = MaterialTheme.colorScheme
     val specs = remember { generateWaterParticles(Random.Default) }
     val shades = remember(scheme) {

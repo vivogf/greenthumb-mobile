@@ -701,4 +701,29 @@
         <item quantity="one">%1$d photo</item>
         <item quantity="other">%1$d photos</item>
     </plurals>
+    <string name="firstSteps_title">Premiers pas</string>
+    <string name="firstSteps_stepOf">Étape %1$d sur %2$d</string>
+    <string name="firstSteps_hideAll">Masquer les premiers pas</string>
+    <string name="firstSteps_hideStep">Masquer cette étape</string>
+    <string name="firstSteps_plantTitle">Ajoutez votre première plante</string>
+    <string name="firstSteps_plantBody">Prenez une photo : l’appareil peut reconnaître l’espèce.</string>
+    <string name="firstSteps_plantAction">Ajouter une plante</string>
+    <string name="firstSteps_waterTitle">Notez un arrosage</string>
+    <string name="firstSteps_waterBody">Ouvrez une plante et touchez la goutte quand vous l’arrosez.</string>
+    <string name="firstSteps_waterAction">Ouvrir la plante</string>
+    <string name="firstSteps_remindTitle">Activez les rappels</string>
+    <string name="firstSteps_remindBody">Nous vous prévenons quand vos plantes ont besoin d’eau. Choisissez l’heure qui vous convient.</string>
+    <string name="firstSteps_remindAction">Activer</string>
+    <string name="firstSteps_widgetTitle">Ajoutez le widget à l’écran d’accueil</string>
+    <string name="firstSteps_widgetBody">Voyez les plantes du jour sans ouvrir l’app.</string>
+    <string name="firstSteps_widgetAction">Ajouter le widget</string>
+    <string name="firstSteps_widgetHowToTitle">Ajouter le widget</string>
+    <string name="firstSteps_widgetHowToBody">Appuyez longuement sur un espace vide de l’écran d’accueil, touchez Widgets, trouvez GreenThumb et faites-le glisser à sa place.</string>
+    <string name="firstSteps_allSetTitle">C’est prêt !</string>
+    <string name="firstSteps_allSetBody">Vous connaissez l’essentiel. Vous pouvez revoir ces conseils dans Profil.</string>
+    <string name="firstSteps_close">Fermer</string>
+    <string name="profile_showFirstSteps">Revoir les premiers pas</string>
+    <string name="profile_showFirstStepsBody">Des conseils pour bien démarrer dans Mes plantes</string>
+    <string name="profile_sendFeedback">Envoyer un avis</string>
+    <string name="profile_sendFeedbackBody">Une idée, une question ou un bug : écrivez-nous</string>
 </resources>

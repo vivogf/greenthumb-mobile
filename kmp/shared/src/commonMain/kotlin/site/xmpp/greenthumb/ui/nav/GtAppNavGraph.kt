@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
 import site.xmpp.greenthumb.core.platform.AppLocalizedContent
 import site.xmpp.greenthumb.core.platform.Connectivity
+import site.xmpp.greenthumb.core.platform.HomeWidgets
 import site.xmpp.greenthumb.core.platform.PushTokens
 import site.xmpp.greenthumb.core.platform.SystemBackHandler
 import site.xmpp.greenthumb.core.platform.platformSupportsDataTransfer
@@ -227,6 +228,8 @@ public fun GtAppNavGraph(
     plantDiagnoser: PlantDiagnoser? = null,
     /** Экспорт данных аккаунта; null (или платформа без диалогов файлов) скрывает Profile «Данные». */
     dataTransfer: DataTransfer? = null,
+    /** Our home-screen widget (Android); null drops the widget step of «First steps». */
+    homeWidgets: HomeWidgets? = null,
 ) {
     val navController = rememberNavController()
     val transfer = dataTransfer?.takeIf { platformSupportsDataTransfer }
@@ -311,6 +314,9 @@ public fun GtAppNavGraph(
                                         onOpenSmartCamera = { navController.navigate("smartcam") },
                                         selectedPlantId = listSelection,
                                         onCareSaved = { listCareSaves++ },
+                                        push = push,
+                                        pushLanguage = pushLanguage,
+                                        homeWidgets = homeWidgets,
                                     )
                                 },
                                 detail = { plantId ->
@@ -362,6 +368,7 @@ public fun GtAppNavGraph(
                                 }
                             },
                             onImportData = pickImport,
+                            onShowFirstSteps = { navController.navigateTab(GtTab.Plants.route) },
                         )
                     }
                 }

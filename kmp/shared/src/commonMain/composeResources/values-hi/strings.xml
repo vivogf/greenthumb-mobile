@@ -701,4 +701,29 @@
         <item quantity="one">%1$d फ़ोटो</item>
         <item quantity="other">%1$d फ़ोटो</item>
     </plurals>
+    <string name="firstSteps_title">पहले कदम</string>
+    <string name="firstSteps_stepOf">चरण %1$d / %2$d</string>
+    <string name="firstSteps_hideAll">पहले कदम छिपाएँ</string>
+    <string name="firstSteps_hideStep">यह चरण छिपाएँ</string>
+    <string name="firstSteps_plantTitle">अपना पहला पौधा जोड़ें</string>
+    <string name="firstSteps_plantBody">फ़ोटो लें, कैमरा प्रजाति पहचान सकता है।</string>
+    <string name="firstSteps_plantAction">पौधा जोड़ें</string>
+    <string name="firstSteps_waterTitle">पानी देना दर्ज करें</string>
+    <string name="firstSteps_waterBody">पौधा खोलें और पानी देने के बाद बूँद पर टैप करें।</string>
+    <string name="firstSteps_waterAction">पौधा खोलें</string>
+    <string name="firstSteps_remindTitle">अनुस्मारक चालू करें</string>
+    <string name="firstSteps_remindBody">जब पौधों को पानी चाहिए, हम आपको याद दिलाएँगे। अपनी सुविधा का समय चुनें।</string>
+    <string name="firstSteps_remindAction">चालू करें</string>
+    <string name="firstSteps_widgetTitle">होम स्क्रीन पर विजेट जोड़ें</string>
+    <string name="firstSteps_widgetBody">ऐप खोले बिना आज के पौधे देखें।</string>
+    <string name="firstSteps_widgetAction">विजेट जोड़ें</string>
+    <string name="firstSteps_widgetHowToTitle">विजेट कैसे जोड़ें</string>
+    <string name="firstSteps_widgetHowToBody">होम स्क्रीन पर किसी खाली जगह को दबाकर रखें, विजेट पर टैप करें, GreenThumb ढूँढें और उसे जगह पर खींचें।</string>
+    <string name="firstSteps_allSetTitle">सब तैयार!</string>
+    <string name="firstSteps_allSetBody">आप बुनियादी बातें जान गए हैं। ये सुझाव प्रोफ़ाइल में फिर से दिखा सकते हैं।</string>
+    <string name="firstSteps_close">बंद करें</string>
+    <string name="profile_showFirstSteps">पहले कदम दिखाएँ</string>
+    <string name="profile_showFirstStepsBody">मेरे पौधे पर शुरुआत के सुझाव</string>
+    <string name="profile_sendFeedback">सुझाव भेजें</string>
+    <string name="profile_sendFeedbackBody">कोई विचार, सवाल या गड़बड़ी: हमें लिखें</string>
 </resources>

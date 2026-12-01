@@ -64,6 +64,8 @@ class GtMarksRenderTest {
         "ListView" to { t, m -> GtListViewMark(t, m) },
         "CardView" to { t, m -> GtCardViewMark(t, m) },
         "GridView" to { t, m -> GtGridViewMark(t, m) },
+        "Widget" to { t, m -> GtWidgetMark(t, m) },
+        "Steps" to { t, m -> GtStepsMark(t, m) },
         "Fertilize" to { t, m -> GtFertilizeMark(t, m) },
         "SmartCamera" to { t, m -> GtSmartCameraMark(t, m) },
         "Diagnosis" to { t, m -> GtDiagnosisMark(t, m) },

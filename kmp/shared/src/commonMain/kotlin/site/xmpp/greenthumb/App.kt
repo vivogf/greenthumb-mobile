@@ -20,6 +20,7 @@ import site.xmpp.greenthumb.core.platform.AppVersion
 import site.xmpp.greenthumb.core.platform.Clipboard
 import site.xmpp.greenthumb.core.platform.Connectivity
 import site.xmpp.greenthumb.core.platform.EndKeptRuns
+import site.xmpp.greenthumb.core.platform.HomeWidgets
 import site.xmpp.greenthumb.core.platform.KillSwitchVerdict
 import site.xmpp.greenthumb.core.platform.OpenUrl
 import site.xmpp.greenthumb.core.platform.PushLanguageFollower
@@ -161,6 +162,8 @@ fun App(
     plantDiagnoser: PlantDiagnoser? = null,
     /** Экспорт данных аккаунта (передаёт Android; null скрывает Profile «Данные»). */
     dataTransfer: DataTransfer? = null,
+    /** Our home-screen widget (passed by Android); null drops the widget step of «First steps». */
+    homeWidgets: HomeWidgets? = null,
 ) {
     // Singleton Coil loader (core/network/Images.kt): https photos through the
     // ApiClient Ktor client + disk cache, data URIs keyed by SHA-256
@@ -383,6 +386,7 @@ fun App(
                         speciesIdentifier = speciesIdentifier,
                         plantDiagnoser = plantDiagnoser,
                         dataTransfer = dataTransfer,
+                        homeWidgets = homeWidgets,
                     )
                     StartRoute.Welcome -> GtAppNavGraph(
                         startDestination = NavRoutes.WELCOME,
