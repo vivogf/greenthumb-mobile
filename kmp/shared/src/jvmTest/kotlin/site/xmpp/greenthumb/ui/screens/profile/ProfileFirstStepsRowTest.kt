@@ -6,6 +6,9 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.performSemanticsAction
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandler
 import io.ktor.client.engine.mock.respond
@@ -16,6 +19,7 @@ import site.xmpp.greenthumb.core.network.ApiClient
 import site.xmpp.greenthumb.core.network.GreenThumbApi
 import site.xmpp.greenthumb.core.network.NoSessionRecoveryProvider
 import site.xmpp.greenthumb.core.platform.AppEnvironment
+import site.xmpp.greenthumb.core.platform.PushOutcome
 import site.xmpp.greenthumb.core.platform.PushTokens
 import site.xmpp.greenthumb.core.storage.AppLanguage
 import site.xmpp.greenthumb.core.storage.SessionManager
@@ -40,8 +44,10 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class ProfileFirstStepsRowTest {
 
-    private class Push : PushTokens() {
-        override suspend fun subscriptionStatus(): Boolean = false
+    private class Push(private val subscribed: Boolean = false) : PushTokens() {
+        override suspend fun subscriptionStatus(): Boolean = subscribed
+
+        override suspend fun requestSubscribe(language: String): PushOutcome = PushOutcome.Subscribed("test-token")
     }
 
     /** A live session: `/api/auth/me` answers the user, nothing else is asked. */
@@ -75,7 +81,7 @@ class ProfileFirstStepsRowTest {
         return SignedIn(session, settings)
     }
 
-    private fun ComposeUiTest.show(facts: FirstStepsFacts?) {
+    private fun ComposeUiTest.show(facts: FirstStepsFacts?, push: PushTokens = Push()) {
         val signed = signedIn()
         setContent {
             AppEnvironment(customAppLocale = "en") {
@@ -83,7 +89,7 @@ class ProfileFirstStepsRowTest {
                     ProfileScreen(
                         session = signed.session,
                         settings = signed.settings,
-                        push = Push(),
+                        push = push,
                         pushLanguage = { "en" },
                         firstSteps = facts,
                     )
@@ -107,7 +113,7 @@ class ProfileFirstStepsRowTest {
     fun finished_user_has_no_row() {
         // No widget on this platform: three steps, all known to be done.
         runSkikoComposeUiTest {
-            show(FirstStepsFacts(hasPlants = true, watered = true, remindersOn = true, widgetPlaced = null))
+            show(FirstStepsFacts(hasPlants = true, watered = true, remindersOn = true, widgetPlaced = null), Push(subscribed = true))
             waitUntil(timeoutMillis = 10_000) { exists(hasText("My Profile")) }
             // Let the rows that appear after the first frame settle, then the row must still be absent.
             settle()
@@ -140,6 +146,28 @@ class ProfileFirstStepsRowTest {
         runSkikoComposeUiTest {
             show(null)
             waitUntil(timeoutMillis = 10_000) { exists(hasTestTag(ProfileHelpTags.SHOW_FIRST_STEPS)) }
+        }
+    }
+
+    @Test
+    fun reminders_off_on_this_screen_keep_the_row_even_when_the_card_thought_they_were_on() {
+        runSkikoComposeUiTest {
+            show(FirstStepsFacts(hasPlants = true, watered = true, remindersOn = true, widgetPlaced = null), Push(subscribed = false))
+            waitUntil(timeoutMillis = 10_000) { exists(hasTestTag(ProfileHelpTags.SHOW_FIRST_STEPS)) }
+        }
+    }
+
+    @Test
+    fun turning_reminders_on_here_removes_the_row_when_it_was_the_last_open_step() {
+        runSkikoComposeUiTest {
+            show(FirstStepsFacts(hasPlants = true, watered = true, remindersOn = false, widgetPlaced = null), Push(subscribed = false))
+            // The switch row merges its label, so it is found in the merged tree.
+            val toggle = hasClickAction() and hasText("Watering Reminders", substring = true)
+            waitUntil(timeoutMillis = 10_000) {
+                exists(hasTestTag(ProfileHelpTags.SHOW_FIRST_STEPS)) && onAllNodes(toggle).fetchSemanticsNodes().isNotEmpty()
+            }
+            onAllNodes(toggle)[0].performSemanticsAction(SemanticsActions.OnClick)
+            waitUntil(timeoutMillis = 10_000) { !exists(hasTestTag(ProfileHelpTags.SHOW_FIRST_STEPS)) }
         }
     }
 

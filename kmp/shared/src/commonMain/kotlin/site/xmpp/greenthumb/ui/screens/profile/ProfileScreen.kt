@@ -884,7 +884,9 @@ public fun ProfileScreen(
         SectionCard {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 val userId = user?.id
-                if (userId != null && (firstSteps == null || firstStepsRowShown(firstSteps))) {
+                // This screen's own reminder status (server on open, then the toggle) is fresher than the card's.
+                val rowFacts = firstSteps?.let { if (pushLoading) it else it.copy(remindersOn = pushEnabled) }
+                if (userId != null && (rowFacts == null || firstStepsRowShown(rowFacts))) {
                     ProfileRow(
                         label = stringResource(Res.string.profile_showFirstSteps),
                         supporting = stringResource(Res.string.profile_showFirstStepsBody),

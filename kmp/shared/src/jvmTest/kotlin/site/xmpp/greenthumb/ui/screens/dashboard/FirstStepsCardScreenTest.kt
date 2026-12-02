@@ -31,7 +31,9 @@ import site.xmpp.greenthumb.core.platform.PushTokens
 import site.xmpp.greenthumb.core.storage.AppPreferencesStore
 import site.xmpp.greenthumb.core.storage.LayoutMode
 import site.xmpp.greenthumb.core.storage.SessionManager
+import site.xmpp.greenthumb.data.FirstStepsFacts
 import site.xmpp.greenthumb.data.FirstStepsFlags
+import site.xmpp.greenthumb.data.FirstStepsView
 import site.xmpp.greenthumb.data.JSON_HEADERS
 import site.xmpp.greenthumb.data.PlantRepositoryOpener
 import site.xmpp.greenthumb.data.RepoHarness
@@ -45,6 +47,7 @@ import site.xmpp.greenthumb.season.MemorySecureStore
 import site.xmpp.greenthumb.season.MemorySettings
 import site.xmpp.greenthumb.season.NoHandoffSource
 import site.xmpp.greenthumb.ui.theme.GreenThumbTheme
+import site.xmpp.greenthumb.ui.theme.Motion
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -269,6 +272,77 @@ class FirstStepsCardScreenTest {
                 waitUntil(timeoutMillis = 15_000) { exists(hasText("Turn on reminders")) }
                 assertTrue(server.watered)
                 assertTrue(FirstStepsFlags.decode(settings.firstSteps.value[USER]).watered, "the watering stays ticked offline")
+            }
+        }
+    }
+
+    @Test
+    fun all_set_holds_only_while_the_app_is_in_front_and_in_full_after_each_return() {
+        // The widget pin check can finish while the user is on the home screen: «All set» must wait for them.
+        val settings = StoringSettings()
+        val state = FirstStepsState(USER, settings).apply {
+            flags = FirstStepsFlags(shownOpen = true)
+            facts = FirstStepsFacts(hasPlants = true, watered = true, remindersOn = true, widgetPlaced = true)
+            resumed = false
+        }
+        val hold = Motion.FirstStepsAllSetHoldMs.toLong()
+        runSkikoComposeUiTest {
+            mainClock.autoAdvance = false
+            setContent {
+                AppEnvironment(customAppLocale = "en") {
+                    GreenThumbTheme(darkTheme = false) { FirstStepsCard(state = state, onAction = {}) }
+                }
+            }
+            mainClock.advanceTimeBy(1_000)
+            assertTrue(exists(hasText("All set!")))
+            mainClock.advanceTimeBy(4 * hold)
+            assertTrue(exists(hasText("All set!")), "no hold while the app is away")
+            state.resumed = true
+            mainClock.advanceTimeBy(hold - 2_000)
+            assertTrue(exists(hasText("All set!")))
+            state.resumed = false
+            mainClock.advanceTimeBy(4 * hold)
+            state.resumed = true
+            mainClock.advanceTimeBy(hold - 2_000)
+            assertTrue(exists(hasText("All set!")), "the hold starts again in full on return")
+            assertEquals(null, settings.firstSteps.value[USER])
+            mainClock.advanceTimeBy(3_000)
+            repeat(20) { mainClock.advanceTimeByFrame() }
+            assertTrue(FirstStepsFlags.decode(settings.firstSteps.value[USER]).allSetClosed, "closed after a full hold in front")
+        }
+    }
+
+    @Test
+    fun a_read_only_host_never_stores_the_flags() {
+        // Profile reads the card state with persist = false; the dashboard (persist = true) is the only writer.
+        for (persist in listOf(false, true)) {
+            val settings = StoringSettings()
+            open(emptyList()).use { box ->
+                runSkikoComposeUiTest {
+                    var host: FirstStepsState? = null
+                    setContent {
+                        host = rememberFirstStepsState(
+                            careWrites = 0,
+                            userId = USER,
+                            settings = settings,
+                            repo = box.repo,
+                            hasPlants = false,
+                            online = true,
+                            resumed = true,
+                            push = Push(subscribed = false),
+                            homeWidgets = null,
+                            persist = persist,
+                        )
+                    }
+                    waitUntil(timeoutMillis = 10_000) { host?.view is FirstStepsView.Open }
+                    settle()
+                    val stored = settings.firstSteps.value[USER]
+                    if (persist) {
+                        assertTrue(FirstStepsFlags.decode(stored).shownOpen, "the writing host stores shownOpen")
+                    } else {
+                        assertEquals(null, stored, "the read-only host stores nothing")
+                    }
+                }
             }
         }
     }

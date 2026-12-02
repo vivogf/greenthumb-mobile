@@ -153,6 +153,12 @@ internal class FirstStepsState(
     /** Re-read of [HomeWidgets.isPlaced]: bump after a pin request or a return to the app. */
     var widgetChecks: Int by mutableStateOf(0)
 
+    /**
+     * The app is in front. The card can turn to «All set» while the user is away (the widget pin check keeps
+     * running), so the «All set» hold counts only while this is true.
+     */
+    var resumed: Boolean by mutableStateOf(true)
+
     val view: FirstStepsView
         get() = flags?.let { firstStepsView(facts, it) } ?: FirstStepsView.Hidden
 
@@ -182,8 +188,14 @@ internal fun rememberFirstStepsState(
     resumed: Boolean,
     push: PushTokens,
     homeWidgets: HomeWidgets?,
+    /**
+     * False for a host that only reads the state (Profile): it never stores flags, so the dashboard card stays
+     * the only writer of the record.
+     */
+    persist: Boolean = true,
 ): FirstStepsState {
     val state = remember(userId) { FirstStepsState(userId, settings) }
+    state.resumed = resumed
     val stored by remember(userId) {
         settings.observeFirstSteps(userId).map { FirstStepsFlags.decode(it) }
     }.collectAsState(initial = null)
@@ -234,7 +246,8 @@ internal fun rememberFirstStepsState(
         state.wateringAsked = true
     }
     val view = state.view
-    LaunchedEffect(view, state.facts, flags) {
+    LaunchedEffect(view, state.facts, flags, persist) {
+        if (!persist) return@LaunchedEffect
         state.update { it.afterShowing(view, state.facts) }
     }
     return state
@@ -316,7 +329,7 @@ internal fun FirstStepsCard(
         if (shown != Shown.None) last = shown
         GtCard(modifier = Modifier.fillMaxWidth().testTag(FirstStepsTags.CARD)) {
             when (val content = last) {
-                is Shown.AllSet -> AllSet(onClose = { scope.launch { state.update { it.closeAllSet() } } })
+                is Shown.AllSet -> AllSet(resumed = state.resumed, onClose = { scope.launch { state.update { it.closeAllSet() } } })
                 is Shown.Step -> {
                     Header(
                         number = content.open.number,
@@ -555,11 +568,16 @@ private fun stepTexts(step: FirstStep): StepTexts = when (step) {
     )
 }
 
-/** «All set»: the app's watering burst from the check, then the card goes away by itself. */
+/**
+ * «All set»: the app's watering burst from the check, then the card goes away by itself. The hold counts only
+ * while the app is in front and starts again in full on each return, so a user who placed the widget and
+ * stayed on the home screen still sees it.
+ */
 @Composable
-private fun AllSet(onClose: () -> Unit) {
+private fun AllSet(resumed: Boolean, onClose: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    LaunchedEffect(Unit) {
+    LaunchedEffect(resumed) {
+        if (!resumed) return@LaunchedEffect
         delay(Motion.FirstStepsAllSetHoldMs.toLong())
         onClose()
     }

@@ -701,9 +701,9 @@ private fun NavHostController.navigateTab(route: String) {
 
 /**
  * Profile with the facts behind its row «Show first steps» (0.9.1). The row goes away once every step is known
- * to be done, so it reads the same state the dashboard card does ([rememberFirstStepsState]); here that state
- * is read-only: nothing is stored on the card's behalf, and the only server question is the one the hook
- * itself asks on resume while the card is still active.
+ * to be done, so it reads the same state the dashboard card does ([rememberFirstStepsState]) with
+ * `persist = false`: Profile never stores the card's flags, the dashboard card is their only writer. The hook
+ * still asks the server about reminders and the first watering while the card is active.
  */
 @Composable
 private fun ProfileTab(
@@ -743,6 +743,7 @@ private fun ProfileTab(
         resumed = true,
         push = push,
         homeWidgets = homeWidgets,
+        persist = false,
     )
     ProfileScreen(
         session = session,
