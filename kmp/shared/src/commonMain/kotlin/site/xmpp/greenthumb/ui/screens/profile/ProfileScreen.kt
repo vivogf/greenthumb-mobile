@@ -54,7 +54,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import site.xmpp.greenthumb.data.FirstStepsFacts
 import site.xmpp.greenthumb.data.FirstStepsFlags
+import site.xmpp.greenthumb.data.firstStepsRowShown
 import org.jetbrains.compose.resources.stringResource
 import site.xmpp.greenthumb.core.SUPPORT_EMAIL
 import site.xmpp.greenthumb.core.network.ApiError
@@ -260,6 +262,11 @@ public fun ProfileScreen(
     onImportData: (() -> Unit)? = null,
     /** After «Show first steps»: go where the card is. */
     onShowFirstSteps: () -> Unit = {},
+    /**
+     * Live facts behind the «First steps» card of this user, or null when the host has no card. The row
+     * «Show first steps» goes away once every step is known to be done ([firstStepsRowShown]); null keeps it.
+     */
+    firstSteps: FirstStepsFacts? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
@@ -877,7 +884,7 @@ public fun ProfileScreen(
         SectionCard {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 val userId = user?.id
-                if (userId != null) {
+                if (userId != null && (firstSteps == null || firstStepsRowShown(firstSteps))) {
                     ProfileRow(
                         label = stringResource(Res.string.profile_showFirstSteps),
                         supporting = stringResource(Res.string.profile_showFirstStepsBody),
@@ -1502,11 +1509,11 @@ internal object ProfileHelpTags {
 }
 
 /**
- * Feedback mail: the support address and «GreenThumb <version>» as the subject. Nothing about the user goes
- * into it; the mail app adds only what the user types.
+ * Feedback mail: the support address and «GreenThumb <version> feedback» as the subject. Nothing about the user
+ * goes into it; the mail app adds only what the user types.
  */
 internal fun feedbackMailto(version: String): String {
-    val subject = "GreenThumb $version".encodeMailtoPart()
+    val subject = "GreenThumb $version feedback".encodeMailtoPart()
     return "mailto:$SUPPORT_EMAIL?subject=$subject"
 }
 

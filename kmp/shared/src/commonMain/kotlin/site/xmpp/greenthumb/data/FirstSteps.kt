@@ -95,6 +95,14 @@ public fun FirstStepsFacts.isDone(step: FirstStep): Boolean = fact(step) == true
 public fun FirstStepsFacts.isKnownOpen(step: FirstStep): Boolean = fact(step) == false
 
 /**
+ * Whether Profile shows «Show first steps». The row stays while any step is open, also when the card is hidden
+ * with «×» (the row is the only way back), and goes away once every step is known to be done. A fact that is
+ * not known yet (first load, offline without a cached answer) keeps the row: hiding it on a guess could leave
+ * an open step with no way back to it, while a row that turns out not to be needed costs one harmless tap.
+ */
+public fun firstStepsRowShown(facts: FirstStepsFacts): Boolean = facts.steps().any { !facts.isDone(it) }
+
+/**
  * What the card shows. A step is done by real data only; «Hide this step» only moves past it. A step whose
  * fact is not known yet is passed over, so an offline start never asks for something already done. «All set»
  * appears only to a user who saw an open step, so an existing user who already did everything never sees

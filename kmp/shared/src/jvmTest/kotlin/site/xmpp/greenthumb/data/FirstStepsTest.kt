@@ -52,6 +52,38 @@ class FirstStepsTest {
         assertEquals(FirstStepsView.Hidden, firstStepsView(facts(true, true, true, null), FirstStepsFlags()))
     }
 
+    // ── Profile row «Show first steps» (0.9.1) ──────────────────────────
+    // No widget on this platform: `widgetPlaced = null` means «no such step» (see [FirstStepsFacts.steps]).
+
+    @Test
+    fun the_row_stays_while_any_step_is_known_to_be_open() {
+        assertTrue(firstStepsRowShown(facts(false, false, false, false)))
+        assertTrue(firstStepsRowShown(facts(true, true, false, null)), "only the reminders step is open")
+        assertTrue(firstStepsRowShown(facts(true, false, true, null)), "only the watering step is open")
+    }
+
+    @Test
+    fun the_row_stays_when_a_step_is_not_known_yet() {
+        // First load, offline without a cached answer: a hidden row could trap an open step.
+        assertTrue(firstStepsRowShown(facts(null, null, null, null)))
+        assertTrue(firstStepsRowShown(facts(null, true, true, null)), "plant fact unknown")
+        assertTrue(firstStepsRowShown(facts(true, null, true, null)), "watering fact unknown")
+        assertTrue(firstStepsRowShown(facts(true, true, null, null)), "reminder fact unknown")
+    }
+
+    @Test
+    fun the_row_goes_away_only_when_every_step_is_known_to_be_done() {
+        assertFalse(firstStepsRowShown(facts(true, true, true, null)))
+        assertFalse(firstStepsRowShown(facts(true, true, true, true)), "a widget platform with the widget placed")
+    }
+
+    @Test
+    fun the_row_follows_the_facts_not_the_hidden_or_skipped_flags() {
+        // Hidden with «×» or skipped: the row is the way back, so it follows the facts only.
+        assertTrue(firstStepsRowShown(facts(false, false, false, false)))
+        assertTrue(firstStepsRowShown(facts(true, true, false, null)))
+    }
+
     @Test
     fun a_user_who_saw_an_open_step_gets_all_set_once() {
         var flags = FirstStepsFlags()

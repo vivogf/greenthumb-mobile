@@ -70,6 +70,7 @@ import site.xmpp.greenthumb.ui.res.plantDetails_deleteQueuedTitle
 import site.xmpp.greenthumb.ui.screens.addplant.AddPlantDraftStore
 import site.xmpp.greenthumb.ui.screens.addplant.AddPlantRoute
 import site.xmpp.greenthumb.ui.screens.dashboard.DashboardScreen
+import site.xmpp.greenthumb.ui.screens.dashboard.rememberFirstStepsState
 import site.xmpp.greenthumb.ui.screens.diagnosis.DiagnosisJournalSaver
 import site.xmpp.greenthumb.ui.screens.diagnosis.DiagnosisLogic
 import site.xmpp.greenthumb.ui.screens.diagnosis.PlantDiagnoser
@@ -350,26 +351,34 @@ public fun GtAppNavGraph(
                 }
                 AppLocalizedContent {
                     TabShell(selected = GtTab.Profile, onSelect = { navController.navigateTab(it.route) }) {
-                        ProfileScreen(
-                            session = session,
-                            settings = settings,
-                            push = push,
-                            pushLanguage = { pushLanguage() },
-                            onAddPlant = { navController.navigate(NavRoutes.ADD_PLANT) },
-                            onDeleteAccount = { navController.navigate(NavRoutes.DELETE_ACCOUNT) },
-                            onShowKeyQr = { navController.navigate(NavRoutes.KEY_QR) },
-                            onOpenProgress = sessionUserId?.let { { navController.navigate(NavRoutes.PROGRESS) } },
-                            onExportData = transfer?.let {
-                                {
-                                    if (navController.currentDestination?.route != NavRoutes.DATA_EXPORT) {
-                                        transfer.offerExport()
-                                        navController.navigate(NavRoutes.DATA_EXPORT) { launchSingleTop = true }
+                        // Same guard as the dashboard: without a user there is no Profile to show.
+                        if (sessionUserId != null) {
+                            ProfileTab(
+                                userId = sessionUserId,
+                                plants = plants,
+                                settings = settings,
+                                session = session,
+                                push = push,
+                                pushLanguage = { pushLanguage() },
+                                onlineSession = onlineSession,
+                                connectivity = connectivity,
+                                homeWidgets = homeWidgets,
+                                onAddPlant = { navController.navigate(NavRoutes.ADD_PLANT) },
+                                onDeleteAccount = { navController.navigate(NavRoutes.DELETE_ACCOUNT) },
+                                onShowKeyQr = { navController.navigate(NavRoutes.KEY_QR) },
+                                onOpenProgress = { navController.navigate(NavRoutes.PROGRESS) },
+                                onExportData = transfer?.let {
+                                    {
+                                        if (navController.currentDestination?.route != NavRoutes.DATA_EXPORT) {
+                                            transfer.offerExport()
+                                            navController.navigate(NavRoutes.DATA_EXPORT) { launchSingleTop = true }
+                                        }
                                     }
-                                }
-                            },
-                            onImportData = pickImport,
-                            onShowFirstSteps = { navController.navigateTab(GtTab.Plants.route) },
-                        )
+                                },
+                                onImportData = pickImport,
+                                onShowFirstSteps = { navController.navigateTab(GtTab.Plants.route) },
+                            )
+                        }
                     }
                 }
             }
@@ -688,6 +697,67 @@ private fun NavHostController.navigateTab(route: String) {
         launchSingleTop = true
         restoreState = true
     }
+}
+
+/**
+ * Profile with the facts behind its row «Show first steps» (0.9.1). The row goes away once every step is known
+ * to be done, so it reads the same state the dashboard card does ([rememberFirstStepsState]); here that state
+ * is read-only: nothing is stored on the card's behalf, and the only server question is the one the hook
+ * itself asks on resume while the card is still active.
+ */
+@Composable
+private fun ProfileTab(
+    userId: String,
+    plants: PlantRepositoryOpener,
+    settings: AppPreferencesStore,
+    session: SessionManager,
+    push: PushTokens,
+    pushLanguage: () -> String,
+    onlineSession: Boolean,
+    connectivity: Connectivity,
+    homeWidgets: HomeWidgets?,
+    onAddPlant: () -> Unit,
+    onDeleteAccount: () -> Unit,
+    onShowKeyQr: () -> Unit,
+    onOpenProgress: () -> Unit,
+    onExportData: (() -> Unit)?,
+    onImportData: (() -> Unit)?,
+    onShowFirstSteps: () -> Unit,
+) {
+    val repo = remember(userId) { plants.open(userId) }
+    val hasPlants by remember(repo) {
+        repo.observePlants()
+            .map { it.isNotEmpty() }
+            .catch { emit(false) }
+    }.collectAsState(initial = null)
+    val onlineNow by connectivity.isOnline.collectAsState(initial = false)
+    // `careWrites` matters where care is written (the plant screen); Profile writes none, so 0 stands.
+    val firstSteps = rememberFirstStepsState(
+        careWrites = 0,
+        userId = userId,
+        settings = settings,
+        repo = repo,
+        hasPlants = hasPlants,
+        online = onlineNow && onlineSession,
+        // True while this tab is composed: it leaves composition when the user switches tabs.
+        resumed = true,
+        push = push,
+        homeWidgets = homeWidgets,
+    )
+    ProfileScreen(
+        session = session,
+        settings = settings,
+        push = push,
+        pushLanguage = pushLanguage,
+        onAddPlant = onAddPlant,
+        onDeleteAccount = onDeleteAccount,
+        onShowKeyQr = onShowKeyQr,
+        onOpenProgress = onOpenProgress,
+        onExportData = onExportData,
+        onImportData = onImportData,
+        onShowFirstSteps = onShowFirstSteps,
+        firstSteps = firstSteps.facts,
+    )
 }
 
 /** Каркас tab-экрана: контент + панель вкладок снизу. */
