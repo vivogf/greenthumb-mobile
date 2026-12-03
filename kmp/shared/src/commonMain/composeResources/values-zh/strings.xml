@@ -705,7 +705,7 @@
     <string name="firstSteps_widgetHowToTitle">如何添加小部件</string>
     <string name="firstSteps_widgetHowToBody">长按主屏幕空白处，点按“小部件”，找到 GreenThumb 并拖到合适的位置。</string>
     <string name="firstSteps_allSetTitle">全部完成！</string>
-    <string name="firstSteps_allSetBody">你已经掌握了基础。可以在“我的”里再次查看这些提示。</string>
+    <string name="firstSteps_allSetBody">你已经掌握了基础。植物有你照顾，尽可放心。</string>
     <string name="firstSteps_close">关闭</string>
     <string name="profile_showFirstSteps">显示新手入门</string>
     <string name="profile_showFirstStepsBody">在“我的植物”页显示入门提示</string>

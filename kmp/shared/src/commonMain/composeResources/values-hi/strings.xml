@@ -720,7 +720,7 @@
     <string name="firstSteps_widgetHowToTitle">विजेट कैसे जोड़ें</string>
     <string name="firstSteps_widgetHowToBody">होम स्क्रीन पर किसी खाली जगह को दबाकर रखें, विजेट पर टैप करें, GreenThumb ढूँढें और उसे जगह पर खींचें।</string>
     <string name="firstSteps_allSetTitle">सब तैयार!</string>
-    <string name="firstSteps_allSetBody">आप बुनियादी बातें जान गए हैं। ये सुझाव प्रोफ़ाइल में फिर से दिखा सकते हैं।</string>
+    <string name="firstSteps_allSetBody">आप बुनियादी बातें जान गए हैं। अब आपके पौधे सही हाथों में हैं।</string>
     <string name="firstSteps_close">बंद करें</string>
     <string name="profile_showFirstSteps">पहले कदम दिखाएँ</string>
     <string name="profile_showFirstStepsBody">मेरे पौधे पर शुरुआत के सुझाव</string>

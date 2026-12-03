@@ -762,7 +762,7 @@
     <string name="firstSteps_widgetHowToTitle">Как добавить виджет</string>
     <string name="firstSteps_widgetHowToBody">Нажмите и удерживайте пустое место на главном экране, выберите «Виджеты», найдите GreenThumb и перетащите его на экран.</string>
     <string name="firstSteps_allSetTitle">Всё готово!</string>
-    <string name="firstSteps_allSetBody">Основы освоены. Подсказки можно вернуть в разделе «Профиль».</string>
+    <string name="firstSteps_allSetBody">Основы освоены. Теперь растения в надёжных руках.</string>
     <string name="firstSteps_close">Закрыть</string>
     <string name="profile_showFirstSteps">Показать первые шаги</string>
     <string name="profile_showFirstStepsBody">Подсказки для старта на экране «Мои растения»</string>
