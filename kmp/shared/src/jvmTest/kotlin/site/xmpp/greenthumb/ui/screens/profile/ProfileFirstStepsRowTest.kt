@@ -172,6 +172,20 @@ class ProfileFirstStepsRowTest {
     }
 
     @Test
+    fun an_unanswered_status_question_leaves_the_card_fact_in_place() {
+        // Offline: Profile cannot ask the server, so «off» is not known and the card's «on» stands.
+        val offline = object : PushTokens() {
+            override suspend fun subscriptionStatus(): Boolean = error("offline")
+        }
+        runSkikoComposeUiTest {
+            show(FirstStepsFacts(hasPlants = true, watered = true, remindersOn = true, widgetPlaced = null), offline)
+            waitUntil(timeoutMillis = 10_000) { exists(hasTestTag(ProfileHelpTags.SEND_FEEDBACK)) }
+            settle()
+            assertFalse(exists(hasTestTag(ProfileHelpTags.SHOW_FIRST_STEPS)), "no row: every step is done by the card's facts")
+        }
+    }
+
+    @Test
     fun feedback_mail_subject_names_the_version_and_feedback() {
         assertEquals(
             "mailto:greenthumbapp@proton.me?subject=GreenThumb%200.9.1%20feedback",

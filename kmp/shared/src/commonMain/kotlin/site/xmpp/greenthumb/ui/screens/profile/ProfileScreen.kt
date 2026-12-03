@@ -290,6 +290,8 @@ public fun ProfileScreen(
     var signingOut by remember { mutableStateOf(false) }
     var pushEnabled by remember { mutableStateOf(false) }
     var pushLoading by remember { mutableStateOf(true) }
+    // The server answered the status question, or the toggle changed it here; a failed question stays unknown.
+    var pushStatusKnown by remember { mutableStateOf(false) }
     var pushToggling by remember { mutableStateOf(false) }
     var testSending by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
@@ -318,8 +320,9 @@ public fun ProfileScreen(
     LaunchedEffect(user?.id) {
         if (user == null) return@LaunchedEffect
         pushLoading = true
+        pushStatusKnown = false
         pushEnabled = try {
-            push.subscriptionStatus()
+            push.subscriptionStatus().also { pushStatusKnown = true }
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (error: Throwable) {
@@ -468,6 +471,7 @@ public fun ProfileScreen(
                         when (val outcome = push.requestSubscribe(pushLanguage())) {
                             is PushOutcome.Subscribed -> {
                                 pushEnabled = true
+                                pushStatusKnown = true
                                 // RN notificationAsync(Success)
                                 // (profile.tsx:95).
                                 Haptics.success()
@@ -479,6 +483,7 @@ public fun ProfileScreen(
                     } else {
                         push.unsubscribe()
                         pushEnabled = false
+                        pushStatusKnown = true
                         // RN impactAsync(Light) на отключение
                         // (profile.tsx:101).
                         Haptics.light()
@@ -884,8 +889,9 @@ public fun ProfileScreen(
         SectionCard {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 val userId = user?.id
-                // This screen's own reminder status (server on open, then the toggle) is fresher than the card's.
-                val rowFacts = firstSteps?.let { if (pushLoading) it else it.copy(remindersOn = pushEnabled) }
+                // This screen's own reminder status (server on open, then the toggle) is fresher than the card's;
+                // when the server could not answer (offline), the card's fact stands.
+                val rowFacts = firstSteps?.let { if (pushStatusKnown) it.copy(remindersOn = pushEnabled) else it }
                 if (userId != null && (rowFacts == null || firstStepsRowShown(rowFacts))) {
                     ProfileRow(
                         label = stringResource(Res.string.profile_showFirstSteps),

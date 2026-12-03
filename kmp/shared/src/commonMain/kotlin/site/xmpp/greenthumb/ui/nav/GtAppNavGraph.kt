@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -38,6 +39,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
+import site.xmpp.greenthumb.core.platform.AppForeground
 import site.xmpp.greenthumb.core.platform.AppLocalizedContent
 import site.xmpp.greenthumb.core.platform.Connectivity
 import site.xmpp.greenthumb.core.platform.HomeWidgets
@@ -731,6 +733,10 @@ private fun ProfileTab(
             .catch { emit(false) }
     }.collectAsState(initial = null)
     val onlineNow by connectivity.isOnline.collectAsState(initial = false)
+    // Like the dashboard: a return to the app re-reads the facts (a widget removed meanwhile, reminders).
+    val foreground = remember(repo) { AppForeground() }
+    DisposableEffect(foreground) { onDispose { foreground.close() } }
+    val resumed by foreground.isResumed.collectAsState()
     // `careWrites` matters where care is written (the plant screen); Profile writes none, so 0 stands.
     val firstSteps = rememberFirstStepsState(
         careWrites = 0,
@@ -739,8 +745,7 @@ private fun ProfileTab(
         repo = repo,
         hasPlants = hasPlants,
         online = onlineNow && onlineSession,
-        // True while this tab is composed: it leaves composition when the user switches tabs.
-        resumed = true,
+        resumed = resumed,
         push = push,
         homeWidgets = homeWidgets,
         persist = false,
