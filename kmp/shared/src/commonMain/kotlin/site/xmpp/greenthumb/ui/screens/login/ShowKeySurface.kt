@@ -5,13 +5,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.systemGesturesPadding
+import androidx.compose.foundation.layout.systemGestures
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -100,7 +104,8 @@ public fun ShowKeySurface(
             .background(scheme.background)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .systemGesturesPadding()
+            // Side gesture insets are the back-swipe zones (40 dp each on a Samsung); as padding they squeeze the content.
+            .windowInsetsPadding(WindowInsets.systemGestures.only(WindowInsetsSides.Vertical))
             .verticalScroll(rememberScrollState())
             .gtReadableWidth()
             .padding(Spacing.xxl),

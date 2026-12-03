@@ -7,14 +7,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.systemGesturesPadding
+import androidx.compose.foundation.layout.systemGestures
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -77,7 +81,7 @@ import site.xmpp.greenthumb.ui.theme.greenThumbExtendedColors
  *   (осознанное отличие, parity-файл).
  *
  * Отличия от RN-исходника, осознанные по parity-файлу:
- * - `SafeAreaView` → statusBars/navigationBars/systemGestures-пэддинги (как у
+ * - `SafeAreaView` → statusBars/navigationBars/вертикальные systemGestures-пэддинги (как у
  *   [site.xmpp.greenthumb.ui.screens.welcome.WelcomeScreen]);
  * - Ionicons `notifications` → Canvas-метка [GtBellMark] (material-icons в
  *   пинах миссии нет, прецедент GtBottomTabs); круг RN 80/радиус 40 и иконка
@@ -137,7 +141,8 @@ public fun EnableNotificationsScreen(
             .background(scheme.background)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .systemGesturesPadding()
+            // Side gesture insets are the back-swipe zones (40 dp each on a Samsung); as padding they squeeze the content.
+            .windowInsetsPadding(WindowInsets.systemGestures.only(WindowInsetsSides.Vertical))
             .gtReadableWidth()
             // RN: View justifyContent center + padding 24 → [Spacing.xxl].
             .padding(Spacing.xxl),

@@ -320,10 +320,11 @@ steps:
 1. compilation of `:shared:compileAndroidMain`, `:shared:compileKotlinJvm`,
    `:desktopApp:compileKotlin`, plus `:shared:jvmTest` and
    `:androidApp:testDebugUnitTest` (widget and window-theme resource tests);
-2. grep rules K1–K5: network only through `core.network`, no unsplash URLs,
+2. grep rules K1–K6: network only through `core.network`, no unsplash URLs,
    `YYYY-MM-DD` dates in request bodies, the database only through
    `PlantRepository`, UI literals (`.dp`, `Color(`, `.sp`) only outside
-   `ui/screens/**`;
+   `ui/screens/**`, no side system-gesture insets as layout padding
+   (only `.only(WindowInsetsSides.Vertical)`);
 3. Maestro flow syntax for the maintained Android flows (`maestro/smoke.yaml`,
    `water-single-scroll.yaml`, `journal.yaml` and the tablet flows; without maestro installed the
    step is skipped, and `GT_SKIP_MAESTRO=1` skips it explicitly);
