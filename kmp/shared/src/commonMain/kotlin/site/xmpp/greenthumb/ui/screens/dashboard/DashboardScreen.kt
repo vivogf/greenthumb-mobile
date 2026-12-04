@@ -1332,6 +1332,7 @@ private fun BulkActionButton(
             text = text,
             style = MaterialTheme.typography.labelLarge,
             color = contentColor,
+            textAlign = TextAlign.Center,
         )
     }
 }

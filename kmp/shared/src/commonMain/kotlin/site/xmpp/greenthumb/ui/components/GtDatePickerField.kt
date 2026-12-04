@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
@@ -176,7 +177,7 @@ fun GtDatePickerDialog(
                 enabled = canConfirm,
                 colors = ButtonDefaults.textButtonColors(contentColor = scheme.tertiary),
             ) {
-                Text(text = confirmLabel)
+                Text(text = confirmLabel, textAlign = TextAlign.Center)
             }
         },
         dismissButton = {
@@ -184,7 +185,7 @@ fun GtDatePickerDialog(
                 onClick = onDismiss,
                 colors = ButtonDefaults.textButtonColors(contentColor = scheme.onSurfaceVariant),
             ) {
-                Text(text = dismissLabel)
+                Text(text = dismissLabel, textAlign = TextAlign.Center)
             }
         },
     ) {

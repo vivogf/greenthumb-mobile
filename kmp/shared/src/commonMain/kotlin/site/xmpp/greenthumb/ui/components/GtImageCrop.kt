@@ -107,7 +107,7 @@ internal fun GtImageCropScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TextButton(onClick = onCancel) {
-                    Text(text = cancelText, color = scheme.onSurfaceVariant)
+                    Text(text = cancelText, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 }
                 Text(
                     text = titleText,
@@ -117,7 +117,7 @@ internal fun GtImageCropScreen(
                     textAlign = TextAlign.Center,
                 )
                 TextButton(onClick = { confirm() }, enabled = intrinsic != null) {
-                    Text(text = doneText, color = scheme.tertiary)
+                    Text(text = doneText, color = scheme.tertiary, textAlign = TextAlign.Center)
                 }
             }
 

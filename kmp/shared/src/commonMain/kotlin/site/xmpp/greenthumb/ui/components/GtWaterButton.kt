@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.random.Random
@@ -183,6 +184,7 @@ public fun GtWaterButton(
                         text = text,
                         style = MaterialTheme.typography.labelLarge,
                         color = scheme.onPrimary,
+                        textAlign = TextAlign.Center,
                     )
                 }
             }

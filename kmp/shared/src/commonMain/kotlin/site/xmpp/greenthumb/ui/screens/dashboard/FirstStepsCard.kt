@@ -60,6 +60,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
@@ -489,6 +490,7 @@ private fun StepBody(
                 text = stringResource(Res.string.firstSteps_hideStep),
                 style = MaterialTheme.typography.labelLarge,
                 color = scheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
                 modifier = Modifier
                     .heightIn(min = Sizes.touch)
                     .clickable(
@@ -608,6 +610,7 @@ private fun AllSet(resumed: Boolean, onClose: () -> Unit) {
             text = stringResource(Res.string.firstSteps_close),
             style = MaterialTheme.typography.labelLarge,
             color = greenThumbExtendedColors().accentText,
+            textAlign = TextAlign.Center,
             modifier = Modifier
                 .align(Alignment.End)
                 .heightIn(min = Sizes.touch)

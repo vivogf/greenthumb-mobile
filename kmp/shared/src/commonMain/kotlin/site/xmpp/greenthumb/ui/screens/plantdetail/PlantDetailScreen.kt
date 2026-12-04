@@ -1003,7 +1003,7 @@ public fun PlantDetailScreen(
                                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                         ),
                                     ) {
-                                        Text(text = cancelText, style = MaterialTheme.typography.labelLarge)
+                                        Text(text = cancelText, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
                                     }
                                     Button(
                                         onClick = {
@@ -1015,7 +1015,7 @@ public fun PlantDetailScreen(
                                         shape = MaterialTheme.shapes.small,
                                         modifier = Modifier.testTag("plantDetail_notesSave"),
                                     ) {
-                                        Text(text = saveText, style = MaterialTheme.typography.labelLarge)
+                                        Text(text = saveText, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
                                     }
                                 }
                             } else {
