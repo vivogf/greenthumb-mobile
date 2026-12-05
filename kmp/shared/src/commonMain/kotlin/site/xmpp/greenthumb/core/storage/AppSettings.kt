@@ -109,6 +109,10 @@ public expect class AppSettings(appContext: Any) : AppPreferencesStore {
 
     override suspend fun setWateringSuggestionMark(userId: String, plantId: String, mark: String)
 
+    override fun observeFirstSteps(userId: String): Flow<String?>
+
+    override suspend fun setFirstSteps(userId: String, value: String)
+
     override suspend fun getPushLanguageSent(userId: String): String?
 
     override suspend fun setPushLanguageSent(userId: String, language: String)
@@ -177,6 +181,9 @@ public object AppSettingsKeys {
     /** Отметка решения по подсказке полива одного растения одного пользователя. */
     public fun wateringSuggestionMark(userId: String, plantId: String): String =
         "watering_suggestion_mark:$userId:$plantId"
+
+    /** State of the dashboard «First steps» card of one user. */
+    public fun firstSteps(userId: String): String = "first_steps:$userId"
 }
 
 /**
@@ -426,6 +433,13 @@ public abstract class PreferencesAppSettingsCore : AppPreferencesStore {
 
     public override suspend fun setWateringSuggestionMark(userId: String, plantId: String, mark: String) {
         writeString(AppSettingsKeys.wateringSuggestionMark(userId, plantId), mark)
+    }
+
+    public override fun observeFirstSteps(userId: String): Flow<String?> =
+        dataStore.data.map { it[stringPreferencesKey(AppSettingsKeys.firstSteps(userId))] }.distinctUntilChanged()
+
+    public override suspend fun setFirstSteps(userId: String, value: String) {
+        writeString(AppSettingsKeys.firstSteps(userId), value)
     }
 
     // ------------------------------------------------------------------

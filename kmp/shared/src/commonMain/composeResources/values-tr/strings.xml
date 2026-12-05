@@ -701,4 +701,29 @@
         <item quantity="one">%1$d fotoğraf</item>
         <item quantity="other">%1$d fotoğraf</item>
     </plurals>
+    <string name="firstSteps_title">İlk adımlar</string>
+    <string name="firstSteps_stepOf">Adım %1$d / %2$d</string>
+    <string name="firstSteps_hideAll">İlk adımları gizle</string>
+    <string name="firstSteps_hideStep">Bu adımı gizle</string>
+    <string name="firstSteps_plantTitle">İlk bitkini ekle</string>
+    <string name="firstSteps_plantBody">Bir fotoğraf çek, kamera türünü bulabilir.</string>
+    <string name="firstSteps_plantAction">Bitki ekle</string>
+    <string name="firstSteps_waterTitle">Bir sulamayı işaretle</string>
+    <string name="firstSteps_waterBody">Bir bitkiyi aç ve suladığında damlaya dokun.</string>
+    <string name="firstSteps_waterAction">Bitkiyi aç</string>
+    <string name="firstSteps_remindTitle">Hatırlatmaları aç</string>
+    <string name="firstSteps_remindBody">Bitkilerin su istediğinde sana hatırlatırız. Sana uygun bir saat seç.</string>
+    <string name="firstSteps_remindAction">Aç</string>
+    <string name="firstSteps_widgetTitle">Ana ekrana widget ekle</string>
+    <string name="firstSteps_widgetBody">Bugünün bitkilerini uygulamayı açmadan gör.</string>
+    <string name="firstSteps_widgetAction">Widget ekle</string>
+    <string name="firstSteps_widgetHowToTitle">Widget nasıl eklenir</string>
+    <string name="firstSteps_widgetHowToBody">Ana ekranda boş bir yere basılı tut, Widget'lar seçeneğine dokun, GreenThumb'ı bul ve yerine sürükle.</string>
+    <string name="firstSteps_allSetTitle">Her şey hazır!</string>
+    <string name="firstSteps_allSetBody">Temel bilgileri öğrendin. Bitkilerin artık emin ellerde.</string>
+    <string name="firstSteps_close">Kapat</string>
+    <string name="profile_showFirstSteps">İlk adımları göster</string>
+    <string name="profile_showFirstStepsBody">Bitkilerim ekranında başlangıç ipuçları</string>
+    <string name="profile_sendFeedback">Geri bildirim gönder</string>
+    <string name="profile_sendFeedbackBody">Bir fikir, soru ya da hata: bize yaz</string>
 </resources>

@@ -436,6 +436,7 @@ private fun CaptionDialog(
                     text = stringResource(Res.string.plantDetails_cancel),
                     style = MaterialTheme.typography.bodyLarge,
                     color = scheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
                     modifier = Modifier
                         .clickable(enabled = !uploading, role = Role.Button, onClick = onClose)
                         .padding(Spacing.sm)
@@ -575,6 +576,7 @@ private fun ViewerAction(label: String, color: Color, enabled: Boolean, onClick:
         text = label,
         style = MaterialTheme.typography.labelLarge,
         color = color,
+        textAlign = TextAlign.Center,
         modifier = Modifier
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(Spacing.sm),

@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.random.Random
@@ -45,6 +46,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import site.xmpp.greenthumb.core.platform.Haptics
 import site.xmpp.greenthumb.ui.theme.GreenThumbColors
+import site.xmpp.greenthumb.ui.theme.LocalReduceMotion
 import site.xmpp.greenthumb.ui.theme.Motion
 import site.xmpp.greenthumb.ui.theme.Radii
 import site.xmpp.greenthumb.ui.theme.Sizes
@@ -182,6 +184,7 @@ public fun GtWaterButton(
                         text = text,
                         style = MaterialTheme.typography.labelLarge,
                         color = scheme.onPrimary,
+                        textAlign = TextAlign.Center,
                     )
                 }
             }
@@ -213,9 +216,12 @@ private fun WaterStateIcon(watered: Boolean, size: Dp) {
  * Серия сердец из центра кнопки: вверх веером с вращением и масштабом;
  * прогресс серии — [Motion.OutCubic] на [Motion.WaterParticlesMs] с
  * задержками до [Motion.WaterParticleStaggerMaxMs].
+ *
+ * Also the «All set» burst of the «First steps» card. Draws nothing when the system removes animations.
  */
 @Composable
-private fun BoxScope.GtWaterParticles(modifier: Modifier = Modifier) {
+internal fun BoxScope.GtWaterParticles(modifier: Modifier = Modifier) {
+    if (LocalReduceMotion.current) return
     val scheme = MaterialTheme.colorScheme
     val specs = remember { generateWaterParticles(Random.Default) }
     val shades = remember(scheme) {

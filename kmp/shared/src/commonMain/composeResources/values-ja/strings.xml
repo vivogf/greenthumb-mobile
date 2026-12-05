@@ -686,4 +686,29 @@
     <plurals name="data_importPhotos">
         <item quantity="other">写真%1$d枚</item>
     </plurals>
+    <string name="firstSteps_title">はじめの一歩</string>
+    <string name="firstSteps_stepOf">ステップ %1$d / %2$d</string>
+    <string name="firstSteps_hideAll">はじめの一歩を非表示</string>
+    <string name="firstSteps_hideStep">このステップを非表示</string>
+    <string name="firstSteps_plantTitle">最初の植物を追加しましょう</string>
+    <string name="firstSteps_plantBody">写真を撮ると、カメラで種類を調べられます。</string>
+    <string name="firstSteps_plantAction">植物を追加</string>
+    <string name="firstSteps_waterTitle">水やりを記録しましょう</string>
+    <string name="firstSteps_waterBody">植物を開き、水やりをしたらしずくをタップします。</string>
+    <string name="firstSteps_waterAction">植物を開く</string>
+    <string name="firstSteps_remindTitle">リマインダーをオンにしましょう</string>
+    <string name="firstSteps_remindBody">水やりが必要なときにお知らせします。都合のよい時間を選んでください。</string>
+    <string name="firstSteps_remindAction">オンにする</string>
+    <string name="firstSteps_widgetTitle">ホーム画面にウィジェットを追加</string>
+    <string name="firstSteps_widgetBody">アプリを開かずに今日の植物を確認できます。</string>
+    <string name="firstSteps_widgetAction">ウィジェットを追加</string>
+    <string name="firstSteps_widgetHowToTitle">ウィジェットの追加方法</string>
+    <string name="firstSteps_widgetHowToBody">ホーム画面の空いている場所を長押しし、［ウィジェット］をタップして GreenThumb を探し、配置したい場所にドラッグします。</string>
+    <string name="firstSteps_allSetTitle">準備完了！</string>
+    <string name="firstSteps_allSetBody">基本はばっちりです。これで植物も安心ですね。</string>
+    <string name="firstSteps_close">閉じる</string>
+    <string name="profile_showFirstSteps">はじめの一歩を表示</string>
+    <string name="profile_showFirstStepsBody">「私の植物」で使い方のヒントを表示</string>
+    <string name="profile_sendFeedback">フィードバックを送る</string>
+    <string name="profile_sendFeedbackBody">アイデア、質問、不具合などをお寄せください</string>
 </resources>

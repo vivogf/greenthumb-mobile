@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import site.xmpp.greenthumb.ui.theme.Motion
 import site.xmpp.greenthumb.ui.theme.Radii
@@ -83,7 +84,7 @@ public fun GtBulkCheckButton(
         ) {
             BulkCheckIcon(progress = progress, queued = queued, side = Spacing.md + Spacing.xxs, tint = scheme.onPrimary)
             if (label != null) {
-                Text(text = label, style = MaterialTheme.typography.labelLarge, color = scheme.onPrimary)
+                Text(text = label, style = MaterialTheme.typography.labelLarge, color = scheme.onPrimary, textAlign = TextAlign.Center)
             }
         }
     }

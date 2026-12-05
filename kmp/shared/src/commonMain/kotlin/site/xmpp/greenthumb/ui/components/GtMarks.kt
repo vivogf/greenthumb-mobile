@@ -867,6 +867,53 @@ fun GtGridViewMark(tint: Color, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * Home-screen widget: a phone outline whose screen holds a filled widget above a row of round app icons.
+ * No square keys under the block, so it does not read as a calculator.
+ */
+@Composable
+fun GtWidgetMark(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(w * 0.2f, h * 0.06f),
+            size = Size(w * 0.6f, h * 0.88f),
+            cornerRadius = CornerRadius(w * 0.12f),
+            style = markStroke(),
+        )
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(w * 0.3f, h * 0.18f),
+            size = Size(w * 0.4f, h * 0.3f),
+            cornerRadius = CornerRadius(w * 0.06f),
+        )
+        listOf(0.36f, 0.5f, 0.64f).forEach { x ->
+            drawCircle(color = tint, radius = w * 0.045f, center = Offset(w * x, h * 0.62f))
+        }
+    }
+}
+
+/** «First steps»: a staircase of three steps rising to the right. */
+@Composable
+fun GtStepsMark(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val stairs = Path().apply {
+            moveTo(size.width * 0.14f, size.height * 0.84f)
+            lineTo(size.width * 0.14f, size.height * 0.62f)
+            lineTo(size.width * 0.38f, size.height * 0.62f)
+            lineTo(size.width * 0.38f, size.height * 0.4f)
+            lineTo(size.width * 0.62f, size.height * 0.4f)
+            lineTo(size.width * 0.62f, size.height * 0.18f)
+            lineTo(size.width * 0.86f, size.height * 0.18f)
+            lineTo(size.width * 0.86f, size.height * 0.84f)
+            close()
+        }
+        drawPath(stairs, tint, style = markStroke())
+    }
+}
+
 /** Вспышка камеры: молния; при [on] = false она перечёркнута. */
 @Composable
 fun GtFlashMark(tint: Color, on: Boolean, modifier: Modifier = Modifier) {

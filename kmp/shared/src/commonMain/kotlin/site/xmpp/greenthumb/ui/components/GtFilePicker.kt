@@ -137,7 +137,7 @@ internal fun GtFilePicker(
                     onClick = onCancel,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text(text = cancelText, color = scheme.onSurfaceVariant)
+                    Text(text = cancelText, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 }
             }
         }

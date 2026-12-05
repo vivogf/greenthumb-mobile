@@ -8,15 +8,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.systemGesturesPadding
+import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -74,7 +78,7 @@ import site.xmpp.greenthumb.ui.theme.Spacing
  *   переход решает граф навигации).
  *
  * Отличия от RN-исходника, осознанные по parity-файлу:
- * - `SafeAreaView` → `statusBarsPadding`/`navigationBarsPadding`/`systemGesturesPadding`
+ * - `SafeAreaView` → `statusBarsPadding`/`navigationBarsPadding`/вертикальные systemGestures
  *   (инсеты решает Compose, не safe-area-библиотека);
  * - `Ionicons leaf/water/notifications` → Canvas-метки [GtLeafMark] /
  *   [GtWaterDropMark] / [GtBellMark] (material-icons в пинах миссии нет,
@@ -112,7 +116,8 @@ fun WelcomeScreen(
             .background(scheme.background)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .systemGesturesPadding()
+            // Side gesture insets are the back-swipe zones (40 dp each on a Samsung); as padding they squeeze the content.
+            .windowInsetsPadding(WindowInsets.systemGestures.only(WindowInsetsSides.Vertical))
             .gtReadableWidth(),
     ) {
         // Skip — справа сверху (RN paddingHorizontal 20, paddingTop 8, hitSlop

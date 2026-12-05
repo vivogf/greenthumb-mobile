@@ -1,6 +1,7 @@
 package site.xmpp.greenthumb.core.storage
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import site.xmpp.greenthumb.core.network.UserDto
 
 /**
@@ -52,6 +53,9 @@ public interface SecureKeyValueStore {
  * DataStore на тот же файл (один активный DataStore на файл на процесс —
  * kmp-toolchain.md, дополнение m3).
  */
+/** Stored «First steps» flags that keep the card hidden (`FirstStepsFlags(hidden = true).encode()`). */
+public const val FIRST_STEPS_HIDDEN: String = """{"hidden":true}"""
+
 public interface AppPreferencesStore {
     public suspend fun getLanguage(): AppLanguage?
 
@@ -93,6 +97,16 @@ public interface AppPreferencesStore {
     public suspend fun getWateringSuggestionMark(userId: String, plantId: String): String? = null
 
     public suspend fun setWateringSuggestionMark(userId: String, plantId: String, mark: String) {}
+
+    /**
+     * «First steps» card state of [userId] (`FirstStepsFlags.encode`); null — nothing stored yet. Like the
+     * suggestion mark it lives in settings, so it survives sign-out and sign-in with the same account.
+     * Default bodies are for test doubles: a store that cannot keep the flags reports the card hidden, because
+     * a «Hide» there would be lost and the card would come back on the next start.
+     */
+    public fun observeFirstSteps(userId: String): Flow<String?> = flowOf(FIRST_STEPS_HIDDEN)
+
+    public suspend fun setFirstSteps(userId: String, value: String) {}
 
     /** Сброс выбора языка: приложение следует системе. Тело по умолчанию — для тестовых двойников. */
     public suspend fun clearLanguage() {}

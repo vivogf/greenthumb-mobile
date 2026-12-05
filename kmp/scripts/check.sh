@@ -35,6 +35,11 @@
 #                     Spacing/Radii (architecture.md §8). K5 сканирует ТОЛЬКО
 #                     ui/screens/**: так реализовано исключение «Modifier.size внутри
 #                     ui/components/**» (AGENTS.md, дополнение m5 в kmp-toolchain.md).
+#   K6               — боковые инсеты жестов как отступ раскладки: systemGesturesPadding(,
+#                     safeGesturesPadding(, safeContentPadding( и WindowInsets.systemGestures/
+#                     safeGestures/safeContent/tappableElement без .only(WindowInsetsSides.
+#                     Vertical|Top|Bottom). Слева и справа это зоны свайпа «назад» (на Samsung
+#                     40 dp каждая): на Android 15+ (edge-to-edge) экран сжимался в узкую колонку.
 #
 # Правила scripts/check.mjs, у которых нет аналога в kmp (не добавлялись):
 #   R2  staleTime: Infinity       — React Query, в KMP её нет;
@@ -84,7 +89,7 @@ find_maestro() {
 }
 
 grep_rules() {
-  echo "== [2/4] grep rules (K1..K5) =="
+  echo "== [2/4] grep rules (K1..K6) =="
   local files hits id title n failed
   files=$(find shared androidApp desktopApp -type f -name '*.kt' -not -path '*/build/*' | sort)
   if [ -z "$files" ]; then
@@ -167,16 +172,26 @@ grep_rules() {
         else if (match($0, /(^|[^a-zA-Z])Color\(/) && !inComment($0, RSTART)) print "K5\t" FILENAME ":" FNR "\t" $0
         else if (match($0, /TextUnit/) && !inComment($0, RSTART)) print "K5\t" FILENAME ":" FNR "\t" $0
       }
+
+      # K6 — боковые инсеты жестов как отступ раскладки. Слева и справа systemGestures —
+      # зоны свайпа «назад» (на Samsung 40 dp каждая); отступом они сжимают экран в
+      # узкую колонку. Разрешено только .only(WindowInsetsSides.Vertical|Top|Bottom).
+      if (match($0, /(systemGestures|safeGestures|safeContent)Padding\(/) && !inComment($0, RSTART))
+        print "K6\t" FILENAME ":" FNR "\t" $0
+      else if (match($0, /WindowInsets\.(systemGestures|safeGestures|safeContent|tappableElement)([^[:alnum:]_]|$)/) &&
+               $0 !~ /\.only\(WindowInsetsSides\.(Vertical|Top|Bottom)\)/ && !inComment($0, RSTART))
+        print "K6\t" FILENAME ":" FNR "\t" $0
     }
   ' $files)
 
-  local ids=(K1 K2 K3 K4 K5)
+  local ids=(K1 K2 K3 K4 K5 K6)
   local titles=(
     "network outside core.network (аналог R1: единственный путь в сеть — ApiClient)"
     "unsplash (аналог R3: плейсхолдер фото — лист)"
     "date-with-time in request body (аналог R7+R8: тело хочет YYYY-MM-DD)"
     "DB/DAO outside core.storage|data (аналог R4: БД только через PlantRepository)"
     "UI literals in ui/screens/** (.dp/Color(/.sp/TextUnit — только токены ui.theme)"
+    "side system-gesture insets as layout padding (только .only(WindowInsetsSides.Vertical|Top|Bottom))"
   )
 
   failed=0

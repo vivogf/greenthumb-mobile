@@ -100,6 +100,17 @@ object Motion {
     const val BulkWaterSuccessBannerMs = 2400
     const val BulkWaterBannerFadeMs = 300
 
+    /** «First steps» card: a done step shows its check this long before the next step slides in. */
+    const val FirstStepsTickHoldMs = 900
+
+    /** The same pause without motion: long enough to read the check. */
+    const val FirstStepsTickReducedMs = 600
+    const val FirstStepsSlideMs = 300
+    const val FirstStepsFillMs = 450
+
+    /** «All set» stays this long, then the card goes away by itself. */
+    const val FirstStepsAllSetHoldMs = 8000
+
     /** `Easing.out(Easing.cubic)` — частицы полива и пыль ThanosSnap. */
     val OutCubic: Easing = Easing { t ->
         val u = 1f - t

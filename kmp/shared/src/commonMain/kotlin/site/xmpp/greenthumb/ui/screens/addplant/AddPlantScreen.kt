@@ -761,7 +761,7 @@ private fun TextAction(text: String, color: Color, modifier: Modifier = Modifier
             .padding(horizontal = Spacing.xs),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = text, style = MaterialTheme.typography.labelLarge, color = color)
+        Text(text = text, style = MaterialTheme.typography.labelLarge, color = color, textAlign = TextAlign.Center)
     }
 }
 /**

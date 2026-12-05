@@ -686,4 +686,29 @@
     <plurals name="data_importPhotos">
         <item quantity="other">사진 %1$d장</item>
     </plurals>
+    <string name="firstSteps_title">첫걸음</string>
+    <string name="firstSteps_stepOf">%2$d단계 중 %1$d단계</string>
+    <string name="firstSteps_hideAll">첫걸음 숨기기</string>
+    <string name="firstSteps_hideStep">이 단계 숨기기</string>
+    <string name="firstSteps_plantTitle">첫 식물을 추가해 보세요</string>
+    <string name="firstSteps_plantBody">사진을 찍으면 카메라가 종을 찾아 줄 수 있어요.</string>
+    <string name="firstSteps_plantAction">식물 추가</string>
+    <string name="firstSteps_waterTitle">물 준 기록 남기기</string>
+    <string name="firstSteps_waterBody">식물을 열고 물을 준 뒤 물방울을 탭하세요.</string>
+    <string name="firstSteps_waterAction">식물 열기</string>
+    <string name="firstSteps_remindTitle">알림 켜기</string>
+    <string name="firstSteps_remindBody">식물에 물이 필요할 때 알려 드려요. 편한 시간을 골라 주세요.</string>
+    <string name="firstSteps_remindAction">켜기</string>
+    <string name="firstSteps_widgetTitle">홈 화면에 위젯 추가</string>
+    <string name="firstSteps_widgetBody">앱을 열지 않고 오늘의 식물을 확인하세요.</string>
+    <string name="firstSteps_widgetAction">위젯 추가</string>
+    <string name="firstSteps_widgetHowToTitle">위젯 추가 방법</string>
+    <string name="firstSteps_widgetHowToBody">홈 화면의 빈 곳을 길게 누르고 위젯을 탭한 다음, GreenThumb을 찾아 원하는 위치로 끌어 놓으세요.</string>
+    <string name="firstSteps_allSetTitle">준비 완료!</string>
+    <string name="firstSteps_allSetBody">기본은 모두 익혔어요. 이제 식물을 잘 돌볼 수 있어요.</string>
+    <string name="firstSteps_close">닫기</string>
+    <string name="profile_showFirstSteps">첫걸음 보기</string>
+    <string name="profile_showFirstStepsBody">내 식물에서 시작 도움말 보기</string>
+    <string name="profile_sendFeedback">의견 보내기</string>
+    <string name="profile_sendFeedbackBody">아이디어, 질문, 버그 등 무엇이든 보내 주세요</string>
 </resources>

@@ -4,7 +4,7 @@
 # Требование контракта: «Каждое правило падает на подсунутом нарушении и проходит
 # на чистых». Скрипт это проверяет МЕХАНИЧЕСКИ:
 #
-#   1. чистый прогон        — все K1..K5 clean, exit 0;
+#   1. чистый прогон        — все K1..K6 clean, exit 0;
 #   2. для каждого правила  — подсовывается ОДНА подставка, ожидается, что
 #                              упадёт РОВНО это правило (остальные — clean);
 #   3. отдельная проверка   — maestro check-syntax на битом флоу (если maestro
@@ -55,6 +55,7 @@ K2_PROBE="$PROBE_DIR/PhotoPlaceholderProbe.kt"
 K3_PROBE="$PROBE_DIR/RequestDateProbe.kt"
 K4_PROBE="$PROBE_DIR/DirectDbProbe.kt"
 K5_PROBE="shared/src/commonMain/kotlin/site/xmpp/greenthumb/ui/screens/login/ScreenLiteralProbe.kt"
+K6_PROBE="$PROBE_DIR/GestureInsetsProbe.kt"
 
 cleanup() {
   for f in ${CREATED_PROBES}; do
@@ -128,7 +129,7 @@ probe_case() {
     bad "$id ($desc): exit $rc, но строк-попаданий $id нет — упало не то правило или попадание непрозрачно"
   else
     others_hit=0
-    for other in K1 K2 K3 K4 K5; do
+    for other in K1 K2 K3 K4 K5 K6; do
       [ "$other" = "$id" ] && continue
       if summary_says_hit "$out" "$other"; then
         others_hit=1
@@ -243,6 +244,23 @@ object ScreenLiteralProbe {
 EOF
 probe_case K5 yes "Color(/.dp/.sp в ui/screens/**"
 
+echo
+echo "== 7b. K6 — боковые инсеты жестов как отступ раскладки =="
+write_probe "$K6_PROBE" <<'PROBE'
+package site.xmpp.greenthumb.greenthrubprobes
+
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.systemGesturesPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.Modifier
+
+// Нарушение K6: зоны свайпа «назад» слева и справа уходят в отступ раскладки.
+object GestureInsetsProbe {
+    val a = Modifier.systemGesturesPadding()
+    val b = Modifier.windowInsetsPadding(WindowInsets.systemGestures)
+}
+PROBE
+probe_case K6 yes "systemGesturesPadding() и WindowInsets.systemGestures без .only"
 # ------------------------------------------------ 8. защиты движка: НЕ должны сработать
 # Если хоть одна из них сработает, правило превращается в «магнит» на легальный код.
 echo
@@ -301,6 +319,24 @@ object ScreenTokensOnlyProbe {
 }
 EOF
 probe_is_clean K5 "Color.Transparent, split(\"/\") и литерал в // -комментарии"
+
+write_probe "$K6_PROBE" <<'PROBE'
+package site.xmpp.greenthumb.greenthrubprobes
+
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemGestures
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.Modifier
+
+// Легальный код: только верх и низ жестов (как LoginCard); в // -комментарии: Modifier.systemGesturesPadding()
+object VerticalGestureInsetsProbe {
+    val a = Modifier.windowInsetsPadding(WindowInsets.systemGestures.only(WindowInsetsSides.Vertical))
+    val b = Modifier.windowInsetsPadding(WindowInsets.systemGestures.only(WindowInsetsSides.Bottom))
+}
+PROBE
+probe_is_clean K6 "systemGestures.only(Vertical|Bottom) и нарушение в // -комментарии"
 
 # Убрать все подставки и убедиться, что дерево снова чистое.
 drop_probes

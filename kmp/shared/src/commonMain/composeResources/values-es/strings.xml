@@ -701,5 +701,29 @@
         <item quantity="one">%1$d foto</item>
         <item quantity="other">%1$d fotos</item>
     </plurals>
+    <string name="firstSteps_title">Primeros pasos</string>
+    <string name="firstSteps_stepOf">Paso %1$d de %2$d</string>
+    <string name="firstSteps_hideAll">Ocultar primeros pasos</string>
+    <string name="firstSteps_hideStep">Ocultar este paso</string>
+    <string name="firstSteps_plantTitle">Agrega tu primera planta</string>
+    <string name="firstSteps_plantBody">Toma una foto y la cámara puede identificar la especie.</string>
+    <string name="firstSteps_plantAction">Agregar planta</string>
+    <string name="firstSteps_waterTitle">Registra un riego</string>
+    <string name="firstSteps_waterBody">Abre una planta y toca la gota cuando la riegues.</string>
+    <string name="firstSteps_waterAction">Abrir planta</string>
+    <string name="firstSteps_remindTitle">Activa los recordatorios</string>
+    <string name="firstSteps_remindBody">Te avisaremos cuando tus plantas necesiten agua. Elige la hora que te venga bien.</string>
+    <string name="firstSteps_remindAction">Activar</string>
+    <string name="firstSteps_widgetTitle">Agrega el widget a la pantalla de inicio</string>
+    <string name="firstSteps_widgetBody">Mira las plantas de hoy sin abrir la app.</string>
+    <string name="firstSteps_widgetAction">Agregar widget</string>
+    <string name="firstSteps_widgetHowToTitle">Cómo agregar el widget</string>
+    <string name="firstSteps_widgetHowToBody">Mantén presionado un espacio vacío de la pantalla de inicio, toca Widgets, busca GreenThumb y arrástralo a su lugar.</string>
+    <string name="firstSteps_allSetTitle">¡Todo listo!</string>
+    <string name="firstSteps_allSetBody">Ya conoces lo básico. Tus plantas están en buenas manos.</string>
+    <string name="firstSteps_close">Cerrar</string>
+    <string name="profile_showFirstSteps">Ver primeros pasos</string>
+    <string name="profile_showFirstStepsBody">Consejos para empezar en Mis plantas</string>
+    <string name="profile_sendFeedback">Enviar comentarios</string>
+    <string name="profile_sendFeedbackBody">Una idea, una pregunta o un error: escríbenos</string>
 </resources>
-

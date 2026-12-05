@@ -659,4 +659,30 @@
     <string name="data_importErrorNewer">Цей файл створено новішою версією GreenThumb. Оновіть застосунок і спробуйте ще раз. Нічого не імпортовано.</string>
     <string name="data_importErrorMissingPhoto">Файл експорту неповний: у ньому немає фото, зазначеного в списку. Нічого не імпортовано.</string>
     <string name="data_importErrorUnreadable">Не вдалося прочитати файл. Спробуйте ще раз або виберіть інший файл. Нічого не імпортовано.</string>
-    <plurals name="data_importPlants"><item quantity="one">%1$d рослина</item><item quantity="few">%1$d рослини</item><item quantity="many">%1$d рослин</item><item quantity="other">%1$d рослини</item></plurals><plurals name="data_importEntries"><item quantity="one">%1$d запис журналу</item><item quantity="few">%1$d записи журналу</item><item quantity="many">%1$d записів журналу</item><item quantity="other">%1$d записи журналу</item></plurals><plurals name="data_importPhotos"><item quantity="one">%1$d фото</item><item quantity="few">%1$d фото</item><item quantity="many">%1$d фото</item><item quantity="other">%1$d фото</item></plurals></resources>
+    <plurals name="data_importPlants"><item quantity="one">%1$d рослина</item><item quantity="few">%1$d рослини</item><item quantity="many">%1$d рослин</item><item quantity="other">%1$d рослини</item></plurals><plurals name="data_importEntries"><item quantity="one">%1$d запис журналу</item><item quantity="few">%1$d записи журналу</item><item quantity="many">%1$d записів журналу</item><item quantity="other">%1$d записи журналу</item></plurals><plurals name="data_importPhotos"><item quantity="one">%1$d фото</item><item quantity="few">%1$d фото</item><item quantity="many">%1$d фото</item><item quantity="other">%1$d фото</item></plurals>
+    <string name="firstSteps_title">Перші кроки</string>
+    <string name="firstSteps_stepOf">Крок %1$d з %2$d</string>
+    <string name="firstSteps_hideAll">Сховати перші кроки</string>
+    <string name="firstSteps_hideStep">Сховати цей крок</string>
+    <string name="firstSteps_plantTitle">Додайте першу рослину</string>
+    <string name="firstSteps_plantBody">Зробіть фото — камера підкаже вид.</string>
+    <string name="firstSteps_plantAction">Додати</string>
+    <string name="firstSteps_waterTitle">Позначте полив</string>
+    <string name="firstSteps_waterBody">Відкрийте рослину й натисніть на краплю, коли поллєте її.</string>
+    <string name="firstSteps_waterAction">Відкрити рослину</string>
+    <string name="firstSteps_remindTitle">Увімкніть нагадування</string>
+    <string name="firstSteps_remindBody">Нагадаємо, коли рослинам потрібна вода. Виберіть зручний час.</string>
+    <string name="firstSteps_remindAction">Увімкнути</string>
+    <string name="firstSteps_widgetTitle">Додайте віджет на головний екран</string>
+    <string name="firstSteps_widgetBody">Рослини на сьогодні видно без запуску застосунку.</string>
+    <string name="firstSteps_widgetAction">Додати віджет</string>
+    <string name="firstSteps_widgetHowToTitle">Як додати віджет</string>
+    <string name="firstSteps_widgetHowToBody">Натисніть і утримуйте вільне місце на головному екрані, виберіть «Віджети», знайдіть GreenThumb і перетягніть його на екран.</string>
+    <string name="firstSteps_allSetTitle">Усе готово!</string>
+    <string name="firstSteps_allSetBody">Основи опановано. Тепер рослини в надійних руках.</string>
+    <string name="firstSteps_close">Закрити</string>
+    <string name="profile_showFirstSteps">Показати перші кроки</string>
+    <string name="profile_showFirstStepsBody">Підказки для старту на екрані «Мої рослини»</string>
+    <string name="profile_sendFeedback">Написати нам</string>
+    <string name="profile_sendFeedbackBody">Ідея, питання чи помилка — напишіть нам</string>
+</resources>

@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import site.xmpp.greenthumb.ui.components.GtModal
@@ -111,6 +112,7 @@ public fun SpeciesIdentifyDialog(
                 text = stringResource(Res.string.common_cancel),
                 style = MaterialTheme.typography.labelLarge,
                 color = scheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
                 modifier = Modifier
                     .align(Alignment.End)
                     .clickable(

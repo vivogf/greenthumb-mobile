@@ -92,6 +92,19 @@ import org.jetbrains.compose.resources.stringResource
 import site.xmpp.greenthumb.core.network.PlantDto
 import site.xmpp.greenthumb.core.platform.AppForeground
 import site.xmpp.greenthumb.core.platform.Connectivity
+import site.xmpp.greenthumb.core.platform.Haptics
+import site.xmpp.greenthumb.core.platform.HomeWidgets
+import site.xmpp.greenthumb.core.platform.PushOutcome
+import site.xmpp.greenthumb.core.platform.PushTokens
+import site.xmpp.greenthumb.core.platform.platformPushIsLocalOnly
+import site.xmpp.greenthumb.core.storage.AppLanguage
+import site.xmpp.greenthumb.data.FirstStep
+import site.xmpp.greenthumb.ui.res.common_done
+import site.xmpp.greenthumb.ui.res.firstSteps_widgetHowToBody
+import site.xmpp.greenthumb.ui.res.firstSteps_widgetHowToTitle
+import site.xmpp.greenthumb.ui.res.profile_pushPermissionDenied
+import site.xmpp.greenthumb.ui.res.profile_pushPermissionDeniedIOS
+import site.xmpp.greenthumb.ui.screens.profile.NotificationHourPicker
 import site.xmpp.greenthumb.core.storage.AppPreferencesStore
 import site.xmpp.greenthumb.core.storage.LayoutMode
 import site.xmpp.greenthumb.core.storage.SessionManager
@@ -269,6 +282,12 @@ public fun DashboardScreen(
     selectedPlantId: String? = null,
     /** The server confirmed a care write made here: the detail pane next to this list reloads its journal. */
     onCareSaved: () -> Unit = {},
+    /** Reminders step of «First steps»: permission, subscription and status. */
+    push: PushTokens = PushTokens(),
+    /** Wire language of the push subscription, read at the moment of the tap. */
+    pushLanguage: () -> String = { AppLanguage.En.wire },
+    /** Our home-screen widget; null (no widget on this platform) drops the widget step. */
+    homeWidgets: HomeWidgets? = null,
 ) {
     val repo = remember(userId) { opener.open(userId) }
     // Источник ON_RESUME (VAL-DASH-010): подписка живёт, пока открыт дашборд.
@@ -283,6 +302,8 @@ public fun DashboardScreen(
     // ── Наблюдение данных (жизненный цикл — правило M6: Flow кэшируется
     // remember(repo), обращение к Room при коллекции; экран базу не закрывает).
     val observationFailed = remember(repo) { mutableStateOf(false) }
+    // Care writes the server confirmed on this screen: «First steps» asks for fresh progress after each.
+    var careWrites by remember(repo) { mutableStateOf(0) }
     val observation = remember(repo) { DashboardPlantObservation() }
     DisposableEffect(observation) { onDispose { observation.close() } }
     val room = remember(observation) {
@@ -324,11 +345,12 @@ public fun DashboardScreen(
 
     // Имя пользователя в шапке (RN user?.name; офлайн-кэш тоже пользователь).
     val sessionState by session.state.collectAsState()
-    val userName = when (val state = sessionState) {
-        is SessionState.SignedIn -> state.user.name
-        is SessionState.Offline -> state.user.name
+    val sessionUser = when (val state = sessionState) {
+        is SessionState.SignedIn -> state.user
+        is SessionState.Offline -> state.user
         else -> null
     }
+    val userName = sessionUser?.name
 
     // До конца хореографии экран показывает данные на момент нажатия: Room уже записан
     // репозиторием, но строки, чип и счётчики меняются только в конце (architecture.md §4).
@@ -351,6 +373,32 @@ public fun DashboardScreen(
     val hasPlants = shownPlants.isNotEmpty()
     val dueCount = needsWaterCount(shownPlants, today, season)
     val filteredPlants = filterAndSortPlants(shownPlants, searchQuery, filter, today, season)
+    val body = dashboardBody(hasPlants, firstLoadSettled, everSynced)
+
+    // ── «Первые шаги» (0.9.1): факты — живой список, след полива, статус напоминаний, виджет.
+    val firstSteps = rememberFirstStepsState(
+        careWrites = careWrites,
+        userId = userId,
+        settings = settings,
+        repo = repo,
+        hasPlants = when (body) {
+            DashboardBody.Plants -> true
+            DashboardBody.Empty -> false
+            else -> null
+        },
+        online = online && onlineSession,
+        resumed = resumed,
+        push = push,
+        homeWidgets = homeWidgets,
+    )
+    var firstStepBusy by remember { mutableStateOf(false) }
+    var firstStepMessage by remember(userId) { mutableStateOf<String?>(null) }
+    var showReminderHourPicker by remember { mutableStateOf(false) }
+    var showWidgetHowTo by remember { mutableStateOf(false) }
+    val reminderDeniedText = stringResource(
+        if (platformPushIsLocalOnly) Res.string.profile_pushPermissionDeniedIOS else Res.string.profile_pushPermissionDenied,
+    )
+    val notificationHour = (sessionUser?.notificationTime ?: "09:00").take(2).toIntOrNull()?.coerceIn(0, 23) ?: 0
 
     // ── Обновления: replay журнала → координатор (первый показ, сеть) —
     // механика интерим-экрана Stage 6 (VAL-OFF-004).
@@ -472,6 +520,7 @@ public fun DashboardScreen(
         scope.launch {
             try {
                 repo.water(plantId, observation)
+                careWrites++
                 onCareSaved()
             } catch (cancellation: CancellationException) {
                 throw cancellation
@@ -540,6 +589,7 @@ public fun DashboardScreen(
                 }
                 started.offline = false
                 started.requestDone = true
+                careWrites++
                 onCareSaved()
             } catch (cancellation: CancellationException) {
                 throw cancellation
@@ -578,6 +628,7 @@ public fun DashboardScreen(
         scope.launch {
             try {
                 repo.postponeAll()
+                careWrites++
                 onCareSaved()
             } catch (cancellation: CancellationException) {
                 throw cancellation
@@ -589,6 +640,52 @@ public fun DashboardScreen(
                 }
             } finally {
                 postponePending = false
+            }
+        }
+    }
+
+    fun firstStepAction(step: FirstStep) {
+        firstStepMessage = null
+        when (step) {
+            FirstStep.Plant -> onAddPlant()
+            // The plant that needs water first; its screen has the big watering button.
+            FirstStep.Water -> filterAndSortPlants(plants, "", DashboardFilter.All, today, season).firstOrNull()
+                ?.let { onOpenPlant(it.id) } ?: onAddPlant()
+            FirstStep.Reminders -> {
+                if (firstStepBusy) return
+                firstStepBusy = true
+                scope.launch {
+                    try {
+                        when (val outcome = push.requestSubscribe(pushLanguage())) {
+                            is PushOutcome.Subscribed -> {
+                                firstSteps.remindersLive = true
+                                showReminderHourPicker = true
+                            }
+                            is PushOutcome.Denied -> firstStepMessage = reminderDeniedText
+                            is PushOutcome.Error -> firstStepMessage = outcome.message
+                        }
+                    } catch (cancellation: CancellationException) {
+                        throw cancellation
+                    } catch (error: Throwable) {
+                        firstStepMessage = error.message ?: error.toString()
+                    } finally {
+                        firstStepBusy = false
+                    }
+                }
+            }
+            FirstStep.Widget -> {
+                val widgets = homeWidgets ?: return
+                if (!widgets.requestPin()) {
+                    showWidgetHowTo = true
+                    return
+                }
+                // The launcher places the widget in its own dialog; look again while it may be open.
+                scope.launch {
+                    repeat(WIDGET_PIN_CHECKS) {
+                        delay(WIDGET_PIN_CHECK_MS)
+                        firstSteps.widgetChecks++
+                    }
+                }
             }
         }
     }
@@ -699,7 +796,15 @@ public fun DashboardScreen(
                 Spacer(modifier = Modifier.height(Spacing.xs))
             }
 
-            when (dashboardBody(hasPlants, firstLoadSettled, everSynced)) {
+            FirstStepsCard(
+                state = firstSteps,
+                onAction = ::firstStepAction,
+                busy = firstStepBusy,
+                message = firstStepMessage,
+                modifier = Modifier.padding(horizontal = Spacing.xl).padding(bottom = Spacing.sm),
+            )
+
+            when (body) {
                 // ── Первая загрузка: скелетон (RN isLoading → SkeletonLoader);
                 // хедер уже виден, кости по текущему режиму.
                 DashboardBody.Loading -> {
@@ -757,11 +862,13 @@ public fun DashboardScreen(
                         onRefresh = { refreshManual() },
                         modifier = Modifier.weight(1f),
                     ) {
+                        // One «Add» on screen: while «First steps» offers it, the empty state does not.
+                        val cardAdds = firstSteps.offersAddPlant
                         GtEmptyState(
                             title = stringResource(Res.string.dashboard_noPlants),
                             message = stringResource(Res.string.dashboard_startTracking),
-                            actionLabel = stringResource(Res.string.dashboard_addPlant),
-                            onAction = onAddPlant,
+                            actionLabel = if (cardAdds) null else stringResource(Res.string.dashboard_addPlant),
+                            onAction = if (cardAdds) null else onAddPlant,
                         )
                     }
                 }
@@ -1001,7 +1108,38 @@ public fun DashboardScreen(
             onDismissRequest = { errorDialogMessage = null },
         )
     }
+    if (showReminderHourPicker) {
+        NotificationHourPicker(
+            currentHour = notificationHour,
+            onPick = { time ->
+                showReminderHourPicker = false
+                scope.launch {
+                    try {
+                        session.updateNotificationTime(time)
+                        Haptics.success()
+                    } catch (cancellation: CancellationException) {
+                        throw cancellation
+                    } catch (error: Throwable) {
+                        errorDialogMessage = error.message ?: error.toString()
+                    }
+                }
+            },
+            onDismiss = { showReminderHourPicker = false },
+        )
+    }
+    if (showWidgetHowTo) {
+        GtAlertDialog(
+            title = stringResource(Res.string.firstSteps_widgetHowToTitle),
+            message = stringResource(Res.string.firstSteps_widgetHowToBody),
+            buttons = listOf(GtAlertButton(text = stringResource(Res.string.common_done))),
+            onDismissRequest = { showWidgetHowTo = false },
+        )
+    }
 }
+
+/** After a pin request: how often and how long the card looks for the new widget. */
+private const val WIDGET_PIN_CHECKS = 15
+private const val WIDGET_PIN_CHECK_MS = 1_000L
 
 /**
  * Empty state inside the same pull-to-refresh as the plant list (RN allowed
@@ -1030,7 +1168,9 @@ private fun RefreshableEmptyState(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = viewportHeight),
+                        .heightIn(min = viewportHeight)
+                        // The FAB band stays free: on a narrow phone the text ended right next to the camera button.
+                        .padding(bottom = Sizes.fabBand),
                     contentAlignment = Alignment.Center,
                     content = content,
                 )
@@ -1192,6 +1332,7 @@ private fun BulkActionButton(
             text = text,
             style = MaterialTheme.typography.labelLarge,
             color = contentColor,
+            textAlign = TextAlign.Center,
         )
     }
 }

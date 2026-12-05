@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -38,8 +39,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
+import site.xmpp.greenthumb.core.platform.AppForeground
 import site.xmpp.greenthumb.core.platform.AppLocalizedContent
 import site.xmpp.greenthumb.core.platform.Connectivity
+import site.xmpp.greenthumb.core.platform.HomeWidgets
 import site.xmpp.greenthumb.core.platform.PushTokens
 import site.xmpp.greenthumb.core.platform.SystemBackHandler
 import site.xmpp.greenthumb.core.platform.platformSupportsDataTransfer
@@ -69,6 +72,7 @@ import site.xmpp.greenthumb.ui.res.plantDetails_deleteQueuedTitle
 import site.xmpp.greenthumb.ui.screens.addplant.AddPlantDraftStore
 import site.xmpp.greenthumb.ui.screens.addplant.AddPlantRoute
 import site.xmpp.greenthumb.ui.screens.dashboard.DashboardScreen
+import site.xmpp.greenthumb.ui.screens.dashboard.rememberFirstStepsState
 import site.xmpp.greenthumb.ui.screens.diagnosis.DiagnosisJournalSaver
 import site.xmpp.greenthumb.ui.screens.diagnosis.DiagnosisLogic
 import site.xmpp.greenthumb.ui.screens.diagnosis.PlantDiagnoser
@@ -227,6 +231,8 @@ public fun GtAppNavGraph(
     plantDiagnoser: PlantDiagnoser? = null,
     /** Экспорт данных аккаунта; null (или платформа без диалогов файлов) скрывает Profile «Данные». */
     dataTransfer: DataTransfer? = null,
+    /** Our home-screen widget (Android); null drops the widget step of «First steps». */
+    homeWidgets: HomeWidgets? = null,
 ) {
     val navController = rememberNavController()
     val transfer = dataTransfer?.takeIf { platformSupportsDataTransfer }
@@ -311,6 +317,9 @@ public fun GtAppNavGraph(
                                         onOpenSmartCamera = { navController.navigate("smartcam") },
                                         selectedPlantId = listSelection,
                                         onCareSaved = { listCareSaves++ },
+                                        push = push,
+                                        pushLanguage = pushLanguage,
+                                        homeWidgets = homeWidgets,
                                     )
                                 },
                                 detail = { plantId ->
@@ -344,25 +353,34 @@ public fun GtAppNavGraph(
                 }
                 AppLocalizedContent {
                     TabShell(selected = GtTab.Profile, onSelect = { navController.navigateTab(it.route) }) {
-                        ProfileScreen(
-                            session = session,
-                            settings = settings,
-                            push = push,
-                            pushLanguage = { pushLanguage() },
-                            onAddPlant = { navController.navigate(NavRoutes.ADD_PLANT) },
-                            onDeleteAccount = { navController.navigate(NavRoutes.DELETE_ACCOUNT) },
-                            onShowKeyQr = { navController.navigate(NavRoutes.KEY_QR) },
-                            onOpenProgress = sessionUserId?.let { { navController.navigate(NavRoutes.PROGRESS) } },
-                            onExportData = transfer?.let {
-                                {
-                                    if (navController.currentDestination?.route != NavRoutes.DATA_EXPORT) {
-                                        transfer.offerExport()
-                                        navController.navigate(NavRoutes.DATA_EXPORT) { launchSingleTop = true }
+                        // Same guard as the dashboard: without a user there is no Profile to show.
+                        if (sessionUserId != null) {
+                            ProfileTab(
+                                userId = sessionUserId,
+                                plants = plants,
+                                settings = settings,
+                                session = session,
+                                push = push,
+                                pushLanguage = { pushLanguage() },
+                                onlineSession = onlineSession,
+                                connectivity = connectivity,
+                                homeWidgets = homeWidgets,
+                                onAddPlant = { navController.navigate(NavRoutes.ADD_PLANT) },
+                                onDeleteAccount = { navController.navigate(NavRoutes.DELETE_ACCOUNT) },
+                                onShowKeyQr = { navController.navigate(NavRoutes.KEY_QR) },
+                                onOpenProgress = { navController.navigate(NavRoutes.PROGRESS) },
+                                onExportData = transfer?.let {
+                                    {
+                                        if (navController.currentDestination?.route != NavRoutes.DATA_EXPORT) {
+                                            transfer.offerExport()
+                                            navController.navigate(NavRoutes.DATA_EXPORT) { launchSingleTop = true }
+                                        }
                                     }
-                                }
-                            },
-                            onImportData = pickImport,
-                        )
+                                },
+                                onImportData = pickImport,
+                                onShowFirstSteps = { navController.navigateTab(GtTab.Plants.route) },
+                            )
+                        }
                     }
                 }
             }
@@ -681,6 +699,71 @@ private fun NavHostController.navigateTab(route: String) {
         launchSingleTop = true
         restoreState = true
     }
+}
+
+/**
+ * Profile with the facts behind its row «Show first steps» (0.9.1). The row goes away once every step is known
+ * to be done, so it reads the same state the dashboard card does ([rememberFirstStepsState]) with
+ * `persist = false`: Profile never stores the card's flags, the dashboard card is their only writer. The hook
+ * still asks the server about reminders and the first watering while the card is active.
+ */
+@Composable
+private fun ProfileTab(
+    userId: String,
+    plants: PlantRepositoryOpener,
+    settings: AppPreferencesStore,
+    session: SessionManager,
+    push: PushTokens,
+    pushLanguage: () -> String,
+    onlineSession: Boolean,
+    connectivity: Connectivity,
+    homeWidgets: HomeWidgets?,
+    onAddPlant: () -> Unit,
+    onDeleteAccount: () -> Unit,
+    onShowKeyQr: () -> Unit,
+    onOpenProgress: () -> Unit,
+    onExportData: (() -> Unit)?,
+    onImportData: (() -> Unit)?,
+    onShowFirstSteps: () -> Unit,
+) {
+    val repo = remember(userId) { plants.open(userId) }
+    val hasPlants by remember(repo) {
+        repo.observePlants()
+            .map { it.isNotEmpty() }
+            .catch { emit(false) }
+    }.collectAsState(initial = null)
+    val onlineNow by connectivity.isOnline.collectAsState(initial = false)
+    // Like the dashboard: a return to the app re-reads the facts (a widget removed meanwhile, reminders).
+    val foreground = remember(repo) { AppForeground() }
+    DisposableEffect(foreground) { onDispose { foreground.close() } }
+    val resumed by foreground.isResumed.collectAsState()
+    // `careWrites` matters where care is written (the plant screen); Profile writes none, so 0 stands.
+    val firstSteps = rememberFirstStepsState(
+        careWrites = 0,
+        userId = userId,
+        settings = settings,
+        repo = repo,
+        hasPlants = hasPlants,
+        online = onlineNow && onlineSession,
+        resumed = resumed,
+        push = push,
+        homeWidgets = homeWidgets,
+        persist = false,
+    )
+    ProfileScreen(
+        session = session,
+        settings = settings,
+        push = push,
+        pushLanguage = pushLanguage,
+        onAddPlant = onAddPlant,
+        onDeleteAccount = onDeleteAccount,
+        onShowKeyQr = onShowKeyQr,
+        onOpenProgress = onOpenProgress,
+        onExportData = onExportData,
+        onImportData = onImportData,
+        onShowFirstSteps = onShowFirstSteps,
+        firstSteps = firstSteps.facts,
+    )
 }
 
 /** Каркас tab-экрана: контент + панель вкладок снизу. */

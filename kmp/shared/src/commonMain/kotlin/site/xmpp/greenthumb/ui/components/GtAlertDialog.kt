@@ -3,13 +3,10 @@ package site.xmpp.greenthumb.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -19,9 +16,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import site.xmpp.greenthumb.ui.theme.Spacing
 
 /**
@@ -128,34 +127,94 @@ fun GtAlertDialog(
             Spacer(modifier = Modifier.height(Spacing.sm))
         }
         HorizontalDivider(color = scheme.outline)
-        Row(modifier = Modifier.fillMaxWidth().height(Spacing.xxl + Spacing.xl)) {
-            resolved.forEachIndexed { index, button ->
+        GtAlertFooter(buttons = resolved, onDismissRequest = onDismissRequest)
+    }
+}
+
+/**
+ * Footer with equal-width buttons separated by full-height dividers.
+ *
+ * The footer height is the tallest button's intrinsic height at the exact
+ * slot width (floor 44 dp), then everything is measured once at that exact
+ * size. A wrapped label (Turkish, font scale 1.15+) grows the footer instead
+ * of clipping at the old fixed 44 dp. Row weights plus intrinsic measurement
+ * are not used on purpose: their weight unit rounds up by up to 1 px, so the
+ * intrinsic pass and the real pass can disagree about the line breaks.
+ */
+@Composable
+private fun GtAlertFooter(
+    buttons: List<GtAlertButton>,
+    onDismissRequest: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val dividerWidth = Spacing.xxs / 4
+    val minHeight = Spacing.xxl + Spacing.xl
+
+    @Composable
+    fun FooterButton(button: GtAlertButton) {
+        val color = when (button.style) {
+            GtAlertButtonStyle.Destructive -> scheme.error
+            GtAlertButtonStyle.Cancel -> scheme.onSurfaceVariant
+            GtAlertButtonStyle.Default -> scheme.tertiary
+        }
+        TextButton(
+            onClick = {
+                onDismissRequest()
+                button.onClick()
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = button.text,
+                color = color,
+                style = MaterialTheme.typography.labelLarge,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+
+    Layout(
+        modifier = Modifier.fillMaxWidth(),
+        content = {
+            buttons.forEachIndexed { index, button ->
                 if (index > 0) {
-                    Box(
-                        modifier = Modifier
-                            .width(Spacing.xxs / 4)
-                            .fillMaxHeight()
-                            .background(scheme.outline),
-                    )
+                    Box(modifier = Modifier.background(scheme.outline))
                 }
-                val color = when (button.style) {
-                    GtAlertButtonStyle.Destructive -> scheme.error
-                    GtAlertButtonStyle.Cancel -> scheme.onSurfaceVariant
-                    GtAlertButtonStyle.Default -> scheme.tertiary
-                }
-                TextButton(
-                    onClick = {
-                        onDismissRequest()
-                        button.onClick()
-                    },
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                ) {
-                    Text(
-                        text = button.text,
-                        color = color,
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
+                FooterButton(button)
+            }
+        },
+    ) { measurables, constraints ->
+        val dividerPx = dividerWidth.roundToPx().coerceAtLeast(1)
+        val count = buttons.size
+        val available = (constraints.maxWidth - dividerPx * (count - 1)).coerceAtLeast(0)
+        val slotWidth = if (count > 0) available / count else 0
+        // The footer height comes from intrinsic measurement at the exact
+        // slot width — no Row weights anywhere, so the weight unit rounding
+        // that clipped a third line at font scale 1.17 cannot happen.
+        val contentHeight = measurables.mapIndexedNotNull { index, measurable ->
+            val isButton = index % 2 == 0
+            if (isButton) measurable.minIntrinsicHeight(slotWidth) else null
+        }.maxOrNull() ?: 0
+        val footerHeight = maxOf(contentHeight, minHeight.roundToPx())
+            .coerceIn(constraints.minHeight, constraints.maxHeight)
+        val childConstraints = measurables.mapIndexed { index, _ ->
+            val isButton = index % 2 == 0
+            Constraints(
+                minWidth = if (isButton) slotWidth else dividerPx,
+                maxWidth = if (isButton) slotWidth else dividerPx,
+                minHeight = footerHeight,
+                maxHeight = footerHeight,
+            )
+        }
+        val placeables = measurables.mapIndexed { index, measurable ->
+            measurable.measure(childConstraints[index])
+        }
+        layout(constraints.maxWidth, footerHeight) {
+            var x = 0
+            placeables.forEachIndexed { index, placeable ->
+                val isButton = index % 2 == 0
+                placeable.place(x, 0)
+                x += if (isButton) slotWidth else dividerPx
             }
         }
     }
