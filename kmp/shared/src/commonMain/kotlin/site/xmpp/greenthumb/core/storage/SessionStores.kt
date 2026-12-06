@@ -45,6 +45,9 @@ public interface SecureKeyValueStore {
     public suspend fun remove(key: String)
 }
 
+/** Stored «First steps» flags that keep the card hidden (`FirstStepsFlags(hidden = true).encode()`). */
+public const val FIRST_STEPS_HIDDEN: String = """{"hidden":true}"""
+
 /**
  * Интерфейс настроек для сессионного слоя: применение значений handoff-файла
  * и кэш последнего пользователя (cached_user). Полный [AppSettings] API
@@ -53,9 +56,6 @@ public interface SecureKeyValueStore {
  * DataStore на тот же файл (один активный DataStore на файл на процесс —
  * kmp-toolchain.md, дополнение m3).
  */
-/** Stored «First steps» flags that keep the card hidden (`FirstStepsFlags(hidden = true).encode()`). */
-public const val FIRST_STEPS_HIDDEN: String = """{"hidden":true}"""
-
 public interface AppPreferencesStore {
     public suspend fun getLanguage(): AppLanguage?
 

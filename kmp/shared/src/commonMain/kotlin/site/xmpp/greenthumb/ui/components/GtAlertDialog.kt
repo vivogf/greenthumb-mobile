@@ -188,6 +188,9 @@ private fun GtAlertFooter(
         val count = buttons.size
         val available = (constraints.maxWidth - dividerPx * (count - 1)).coerceAtLeast(0)
         val slotWidth = if (count > 0) available / count else 0
+        // The pixels lost to integer division go to the last button, so the footer reaches the right edge.
+        val lastSlotWidth = slotWidth + (available - slotWidth * count)
+        val lastIndex = measurables.lastIndex
         // The footer height comes from intrinsic measurement at the exact
         // slot width — no Row weights anywhere, so the weight unit rounding
         // that clipped a third line at font scale 1.17 cannot happen.
@@ -199,9 +202,14 @@ private fun GtAlertFooter(
             .coerceIn(constraints.minHeight, constraints.maxHeight)
         val childConstraints = measurables.mapIndexed { index, _ ->
             val isButton = index % 2 == 0
+            val width = when {
+                !isButton -> dividerPx
+                index == lastIndex -> lastSlotWidth
+                else -> slotWidth
+            }
             Constraints(
-                minWidth = if (isButton) slotWidth else dividerPx,
-                maxWidth = if (isButton) slotWidth else dividerPx,
+                minWidth = width,
+                maxWidth = width,
                 minHeight = footerHeight,
                 maxHeight = footerHeight,
             )
