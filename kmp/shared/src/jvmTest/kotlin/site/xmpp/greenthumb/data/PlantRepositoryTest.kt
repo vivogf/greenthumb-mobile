@@ -207,6 +207,7 @@ class PlantRepositoryTest {
         harness.use { box ->
             box.repo.refresh()
             box.repo.waterAll()
+            box.repo.awaitReadBack()
             val rows = box.repo.currentPlants().byId()
             assertEquals(TODAY, rows.getValue("overdue").lastWateredDate)
             assertEquals("2026-09-24", rows.getValue("healthy").lastWateredDate)
@@ -236,6 +237,7 @@ class PlantRepositoryTest {
         harness.use { box ->
             box.repo.refresh()
             box.repo.waterAll()
+            box.repo.awaitReadBack()
             assertEquals(2, gets, "water-all reads the plants again")
             assertEquals("2026-09-01", box.repo.currentPlants().byId().getValue("overdue").lastWateredDate)
             assertTrue(box.repo.pendingJournal().isEmpty())
@@ -256,6 +258,7 @@ class PlantRepositoryTest {
         harness.use { box ->
             box.repo.refresh()
             box.repo.waterAll()
+            box.repo.awaitReadBack()
             assertEquals(2, gets)
             assertEquals(TODAY, box.repo.currentPlants().single().lastWateredDate)
             assertTrue(box.repo.pendingJournal().isEmpty())

@@ -15,7 +15,7 @@ on the internal and closed testing tracks. **0.9.1 (`versionCode 12`)** adds the
 card for new users, «Show first steps» and «Send feedback» in Profile; Play holds it too (2026-12-06).
 **0.9.2 (`versionCode 13`)** fixes three user reports: «Water all» reads the plants back from the server,
 a fertilize/repot/prune card asks for the date (not before the last one) instead of marking today, and a long
-species name keeps its width in the care sheet. Earlier releases: 0.8.2
+species name keeps its width in the care sheet. **Next (not released, branch `mission/after-0.9.2`, 2026-12-06):** «Water all» sends the phone's due plant ids and date (`{plant_ids, date}`), also on an offline replay, and sends nothing when no plant is due; the read-back runs outside the repository lock; the species links wrap at font 2.0. It needs the server from GreenThumbPWA `2d45947` deployed first: an older server ignores the body and picks its own due set. Earlier releases: 0.8.2
 (`versionCode 9`), 0.8.1 (`versionCode 8`). The first signed AAB, 0.8.0 (`versionCode 7`), was built on 2026-11-08 from
 `97c4400`; Google Play upload is an owner action. Android is the release target; JVM desktop is the
 development and test harness.

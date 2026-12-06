@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.runDesktopComposeUiTest
@@ -68,5 +69,48 @@ class SettingsSpeciesRowTest {
             .config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
         val lines = layouts.single().lineCount
         assertTrue(lines <= 2, "name takes $lines lines at $widthDp dp, font $fontScale")
+    }
+
+    /*
+     * VAL-APP-005: on a narrow sheet (280 dp) at font ×2.0 the old Row squeezed «Убрать» into a narrow column
+     * (2 lines in ru with a species chosen, 3 without; up to 7 in fr). Each link must keep one line; the second
+     * one moves to the next line whole. fr has the longest «choose» pair of all locales.
+     */
+    @Test
+    fun links_keepOneLine_ru280_font20_speciesChosen() = linksCase(locale = "ru", speciesId = "peperomia-magnoliifolia")
+
+    @Test
+    fun links_keepOneLine_ru280_font20_speciesNameOnly() = linksCase(locale = "ru", speciesId = null)
+
+    @Test
+    fun links_keepOneLine_fr280_font20_speciesNameOnly() = linksCase(locale = "fr", speciesId = null)
+
+    private fun linksCase(locale: String, speciesId: String?) = runDesktopComposeUiTest {
+        val linksForm = form.copy(speciesId = speciesId)
+        setContent {
+            AppEnvironment(customAppLocale = locale) {
+                GreenThumbTheme(darkTheme = true) {
+                    val base = LocalDensity.current
+                    CompositionLocalProvider(LocalDensity provides Density(base.density, 2f)) {
+                        Box(modifier = Modifier.width(280.dp).testTag("box")) {
+                            SettingsSpeciesRow(form = linksForm, catalog = null, locale = locale, onChoose = {}, onClear = {})
+                        }
+                    }
+                }
+            }
+        }
+        waitForIdle()
+        val box = onNode(hasTestTag("box")).fetchSemanticsNode().boundsInRoot
+        for (tag in listOf(SettingsSpeciesTags.CHOOSE, SettingsSpeciesTags.CLEAR)) {
+            val node = onNode(hasTestTag(tag), useUnmergedTree = true)
+            node.assertIsDisplayed()
+            val bounds = node.fetchSemanticsNode().boundsInRoot
+            assertTrue(bounds.right <= box.right + 0.5f, "$tag ends at ${bounds.right} past box ${box.right} ($locale)")
+            val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            node.fetchSemanticsNode()
+                .config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+            val lines = layouts.single().lineCount
+            assertTrue(lines == 1, "$tag takes $lines lines at 280 dp, font 2.0 ($locale, speciesId=$speciesId)")
+        }
     }
 }

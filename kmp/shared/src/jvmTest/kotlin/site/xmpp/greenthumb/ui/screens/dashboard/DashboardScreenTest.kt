@@ -1154,7 +1154,7 @@ class DashboardScreenTest {
             assertTrue(!scope.contains("day later") && !scope.contains("by one day"), "no one-day shift promise: $scope")
             assertTrue(scope.none { it.isDigit() }, "no local count claim: $scope")
 
-            // Один POST на кнопку, набор растений выбирает сервер; перенос просит snooze.
+            // Один POST на кнопку; перенос просит snooze, полив шлёт свой набор и дату.
             clickAt(hasClickAction() and hasText("Postpone All"))
             waitUntil(timeoutMillis = TIMEOUT) { graph.server.postponeAllCount == 1 }
             waitForIdle()
@@ -1162,10 +1162,12 @@ class DashboardScreenTest {
             clickAt(hasClickAction() and hasText("Water All"))
             waitUntil(timeoutMillis = TIMEOUT) { graph.server.waterAllCount == 1 }
             waitForIdle()
-            assertEquals(
-                listOf("""POST /api/plants/postpone-all body=[{"mode":"snooze"}]""", "POST /api/plants/water-all body=[]"),
-                graph.server.bulkRequests.toList(),
-            )
+            val bulk = graph.server.bulkRequests.toList()
+            assertEquals(2, bulk.size, bulk.toString())
+            assertEquals("""POST /api/plants/postpone-all body=[{"mode":"snooze"}]""", bulk[0])
+            // water-all несёт набор и дату телефона.
+            assertTrue(bulk[1].startsWith("""POST /api/plants/water-all body=[{"plant_ids":["""), bulk[1])
+            assertTrue(bulk[1].contains(""""date":""""), bulk[1])
 
             runOnIdle { graph.close() }
         }

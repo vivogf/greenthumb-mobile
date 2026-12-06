@@ -38,6 +38,7 @@ class QueuedEditOfUnsyncedPlantTest {
         val patchOfflineIds = mutableSetOf<String>()
         var waterAllOffline = false
         val waterAllCalls = mutableListOf<String>()
+        val waterAllBodies = mutableListOf<String?>()
 
         val handler: MockRequestHandler = { request ->
             when {
@@ -47,6 +48,7 @@ class QueuedEditOfUnsyncedPlantTest {
                 request.method == HttpMethod.Post && request.url.encodedPath.endsWith("/water-all") -> {
                     if (waterAllOffline) throw IOException("offline")
                     waterAllCalls += request.url.encodedPath
+                    waterAllBodies += requestBody(request.body)
                     ok("""{"success":true,"count":1}""")
                 }
                 request.method == HttpMethod.Post -> {
@@ -202,6 +204,28 @@ class QueuedEditOfUnsyncedPlantTest {
             server.waterAllOffline = false
             box.repo.replayPending()
             assertEquals(1, server.waterAllCalls.size)
+            assertTrue(box.repo.pendingJournal().isEmpty())
+        }
+    }
+
+    /**
+     * VAL-APP-001: an online water-all tap while the offline add still waits sends the server id. The drain before
+     * the POST replays the add and renames the id in the stored row; the POST must use that row, not the copy in memory.
+     */
+    @Test
+    fun onlineWaterAllAfterQueuedAdd_sendsTheServerId() = runBlocking<Unit> {
+        val server = FakeServer()
+        openHarness(ids = ArrayDeque(listOf(localId)), handler = server.handler).use { box ->
+            box.repo.refresh()
+            assertIs<SaveOutcome.Queued>(box.repo.addOrQueue(insertFern().copy(lastWateredDate = "2026-09-01")))
+
+            server.online = true
+            box.repo.waterAll()
+            box.repo.awaitReadBack()
+
+            val body = requireNotNull(server.waterAllBodies.single())
+            assertTrue(body.contains("\"server-1\"") && !body.contains(localId), body)
+            assertEquals(listOf("server-1"), box.repo.currentPlants().map { it.id })
             assertTrue(box.repo.pendingJournal().isEmpty())
         }
     }

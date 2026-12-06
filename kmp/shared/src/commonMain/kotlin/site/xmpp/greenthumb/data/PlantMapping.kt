@@ -46,9 +46,10 @@ public data class WaterPayload(
 )
 
 /**
- * Тело досылки `water_all`. Повтор — `POST /api/plants/water-all`
- * (сервер сам выбирает должные), затем refresh. [plantIds] нужны откату
- * и пометке «не сохранено», не второму локальному проставлению даты.
+ * Тело досылки `water_all`. Повтор — `POST /api/plants/water-all` с этими
+ * [plantIds] и [lastWateredDate] (дата нажатия, не дата досылки), затем refresh.
+ * Сервер поливает ровно этот набор. [plantIds] также нужны откату и пометке
+ * «не сохранено»; второго локального проставления даты нет.
  */
 @Serializable
 public data class WaterAllPayload(

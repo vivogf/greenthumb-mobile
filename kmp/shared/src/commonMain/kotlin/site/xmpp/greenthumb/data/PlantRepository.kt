@@ -1,6 +1,12 @@
 package site.xmpp.greenthumb.data
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -90,6 +96,20 @@ public class PlantRepository(
     private val session: AccountSession = AccountSession(),
 ) {
     private val gate = Mutex()
+
+    /**
+     * Растёт на входе и на выходе каждого участка под [gate] (кроме применения перечитывания). Перечитывание после
+     * «Полить все» запоминает его до GET и применяет ответ, только если счётчик не сдвинулся: иначе за время GET
+     * прошла запись или подтверждение, и ответ мог устареть. Пишется только под [gate].
+     */
+    @Volatile
+    private var gateVersion = 0L
+
+    /** Фон репозитория: перечитывание после «Полить все». Живёт до [close], уход с экрана его не обрывает. */
+    private val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    @Volatile
+    private var readBack: Job? = null
     private val plantQueues = PlantMutationQueue()
     // Под gate. Id строки журнала не меняется при замене временного id растения серверным.
     private val dashboardWaterings = mutableMapOf<String, DashboardPlantObservation>()
@@ -234,7 +254,7 @@ public class PlantRepository(
      * сервер ещё не подтвердил локальную правку (VAL-DATA-006).
      */
     public suspend fun refresh() {
-        gate.withLock { refreshUnlocked() }
+        locked { refreshUnlocked() }
     }
 
     /**
@@ -243,9 +263,9 @@ public class PlantRepository(
      * Сеть/таймаут — [ReplayResult.Held], refresh не зовётся.
      * HTTP-отказ строки откатывает её снимок и очередь идёт дальше.
      */
-    public suspend fun replayPending(): ReplayResult = gate.withLock {
+    public suspend fun replayPending(): ReplayResult = locked {
         if (db.pendingMutations().listOldestFirst().isEmpty()) {
-            return@withLock ReplayResult.Idle
+            return@locked ReplayResult.Idle
         }
         when (val drain = drainAll()) {
             is DrainStep.Held -> ReplayResult.Held(drain.cause)
@@ -348,11 +368,12 @@ public class PlantRepository(
     }
 
     /**
-     * Оптимистично только не-healthy. Сервер всё равно вызывается: его набор
-     * может разойтись с локальным фильтром, поэтому после ответа — сразу
-     * перечитывание (см. [readBackAfterWaterAll]).
-     * [season] — тот же сезонный контекст, что у экрана: набор совпадает с
-     * серверным `plantsDueForWatering`.
+     * Оптимистично только не-healthy. Сервер получает тот же набор id и дату
+     * телефона (`WaterAllPayload`), сам набор не выбирает. Пустой набор — без
+     * POST, только досылка очереди. После ответа — перечитывание в фоне
+     * (см. [readBackAfterWaterAll]): старый сервер тело игнорирует.
+     * Возврат и снятие [waterAllInFlight] — сразу после ответа POST, без ожидания GET.
+     * [season] — тот же сезонный контекст, что у экрана.
      */
     public suspend fun waterAll(
         season: SeasonContext = SeasonContext.Off,
@@ -366,7 +387,13 @@ public class PlantRepository(
         } finally {
             waterAllBusy.value = false
         }
+        readBackAfterWaterAll()
         return true
+    }
+
+    /** Для теста: дождаться последнего перечитывания после [waterAll]. */
+    internal suspend fun awaitReadBack() {
+        readBack?.join()
     }
 
     /** Идёт [waterAll] (от вызова до ответа или ошибки), в том числе ожидание [gate]. */
@@ -375,19 +402,20 @@ public class PlantRepository(
     private suspend fun waterAllLocked(season: SeasonContext, onWritten: () -> Unit) {
         val today = clocks.todayString()
         val todayDate = clocks.today()
-        gate.withLock {
+        locked {
             val due = db.plants().listAll().filter { plant ->
                 wateringStatus(plant.lastWateredDate, plant.waterFrequencyDays, todayDate, season, plant.snoozedUntil) !=
                     WateringStatus.Healthy
             }
             if (due.isEmpty()) {
+                // По телефону поливать нечего: POST не шлём (с пустым набором сервер ничего бы не полил),
+                // но очередь досылаем и перечитываем, как раньше.
                 onWritten()
                 when (val older = drainAll()) {
                     is DrainStep.Held -> throw older.cause
-                    else -> api.waterAll()
+                    else -> {}
                 }
-                readBackAfterWaterAll()
-                return@withLock
+                return@locked
             }
             val ids = due.map { it.id }
             val entry = pending(
@@ -406,26 +434,53 @@ public class PlantRepository(
                 is DrainStep.Held -> throw older.cause
                 else -> {}
             }
-            when (val step = sendOne(entry)) {
+            // The drain may have replayed an offline add: the stored row now names the server id, the copy in
+            // memory still has the local one (same re-read as in runOptimistic).
+            val live = db.pendingMutations().getById(entry.id) ?: entry
+            when (val step = sendOne(live)) {
                 is DrainStep.Held -> throw step.cause
                 is DrainStep.Rejected -> throw step.cause
-                is DrainStep.Done -> readBackAfterWaterAll()
+                is DrainStep.Done -> {}
             }
         }
     }
 
     /**
-     * The server chooses its own due set (its time zone and season mode), so it can skip a plant this phone marked.
+     * An older server ignores the body and chooses its own due set (its time zone and season mode), so it can skip a
+     * plant this phone marked.
      * Read the plants again so the screen shows the server's dates, not a watering that exists only here and has no
      * journal row (user report on 0.9.1). The watering itself succeeded: a failed read is ignored, the next refresh
      * catches up.
+     *
+     * The GET runs in [background] without [gate], so the spinner and other writes do not wait for it (up to 10 s).
+     * The answer is applied under [gate] only if [gateVersion] has not moved since before the GET: a write or a
+     * confirmation in between may be newer than the answer, and the next refresh picks the server state up anyway.
      */
-    private suspend fun readBackAfterWaterAll() {
+    private fun readBackAfterWaterAll() {
+        val version = gateVersion
+        readBack = background.launch {
+            try {
+                val stamp = session.current()
+                val remote = fetchPlants()
+                gate.withLock {
+                    // The account may have changed while this waited for the lock, not only during the GET.
+                    ensureCurrent(stamp)
+                    if (gateVersion == version) applyPlants(remote)
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    /** [gate] с отметкой в [gateVersion] на входе и на выходе. */
+    private suspend inline fun <T> locked(block: () -> T): T = gate.withLock {
+        gateVersion++
         try {
-            refreshUnlocked()
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (_: Throwable) {
+            block()
+        } finally {
+            gateVersion++
         }
     }
 
@@ -437,7 +492,7 @@ public class PlantRepository(
      */
     public suspend fun postponeAll() {
         val stamp = session.current()
-        gate.withLock {
+        locked {
             when (val older = drainAll()) {
                 is DrainStep.Held -> throw older.cause
                 else -> {
@@ -691,7 +746,7 @@ public class PlantRepository(
      */
     public suspend fun deleteDatabaseForUser(targetUserId: String) {
         if (targetUserId == userId) {
-            gate.withLock { close() }
+            locked { close() }
         }
         deleteFiles(targetUserId)
     }
@@ -702,13 +757,24 @@ public class PlantRepository(
     public fun close() {
         if (closed) return
         closed = true
+        background.cancel()
         runCatching { db.close() }
     }
 
     private suspend fun refreshUnlocked() {
+        applyPlants(fetchPlants())
+    }
+
+    /** GET с проверкой, что сессия не сменилась, пока шёл запрос. */
+    private suspend fun fetchPlants(): List<PlantDto> {
         val stamp = session.current()
         val remote = api.getPlants()
         ensureCurrent(stamp)
+        return remote
+    }
+
+    /** Замена таблицы ответом GET, кроме строк с открытым журналом. Под [gate]. */
+    private suspend fun applyPlants(remote: List<PlantDto>) {
         val protectedIds = unsavedPlantIds(db.pendingMutations().listOldestFirst())
         val incoming = remote.map { it.toEntity() }.filter { it.id !in protectedIds }
         val remoteIds = remote.map { it.id }.toSet()
@@ -723,7 +789,7 @@ public class PlantRepository(
         effect: PlantEffect,
         request: suspend (plantId: String) -> T,
         onSuccess: suspend (PendingMutationEntity, T) -> Unit,
-    ): T = gate.withLock {
+    ): T = locked {
         val written = write()
         effectSink.tryEmit(effect)
         val older = drainBefore(written.id)
@@ -844,7 +910,7 @@ public class PlantRepository(
      * Отмена корутины строку не снимает.
      *
      * Дата `water` берётся из payload, не из часов на момент досылки.
-     * `water_all` — только POST, без повторного локального проставления даты.
+     * `water_all` — только POST с набором и датой из payload, без повторного локального проставления даты.
      */
     private suspend fun sendOne(entry: PendingMutationEntity): DrainStep {
         val stamp = session.current()
@@ -861,7 +927,8 @@ public class PlantRepository(
                     confirmWater(entry, server)
                 }
                 MutationType.WATER_ALL -> {
-                    api.waterAll()
+                    val payload = json.decodeFromString<WaterAllPayload>(entry.payload)
+                    api.waterAll(payload.plantIds, payload.lastWateredDate)
                     ensureCurrent(stamp)
                     wateredHere.value = true
                     db.store().dropPending(entry.id)
