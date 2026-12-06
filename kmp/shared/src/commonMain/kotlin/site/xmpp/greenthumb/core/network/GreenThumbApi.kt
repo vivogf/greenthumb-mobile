@@ -146,9 +146,17 @@ class GreenThumbApi(private val client: ApiClient) {
     suspend fun deletePlant(id: String): SuccessResult =
         request<SuccessResult>(HttpMethod.Delete, "/api/plants/$id")
 
-    /** POST /api/plants/water-all — поливает только «должные» растения. */
-    suspend fun waterAll(): MassActionResult =
-        request<MassActionResult>(HttpMethod.Post, "/api/plants/water-all")
+    /**
+     * POST /api/plants/water-all {"plant_ids":[...],"date":"YYYY-MM-DD"} — сервер поливает ровно [plantIds]
+     * датой [date] (набор и дата телефона), а не выбирает должные растения сам по своему поясу.
+     * Старый сервер тело игнорирует и выбирает набор сам — это допустимо.
+     */
+    suspend fun waterAll(plantIds: List<String>, date: String): MassActionResult =
+        request<MassActionResult, WaterAllRequest>(
+            HttpMethod.Post,
+            "/api/plants/water-all",
+            WaterAllRequest(plantIds, date),
+        )
 
     /**
      * POST /api/plants/postpone-all {"mode":"snooze"} — сервер откладывает полив должных растений до завтра
@@ -412,6 +420,12 @@ class GreenThumbApi(private val client: ApiClient) {
 
     @kotlinx.serialization.Serializable
     private data class PostponeAllRequest(val mode: String)
+
+    @kotlinx.serialization.Serializable
+    private data class WaterAllRequest(
+        @kotlinx.serialization.SerialName("plant_ids") val plantIds: List<String>,
+        val date: String,
+    )
 
     @kotlinx.serialization.Serializable
     private data class PhotoRequest(val photo: String, val caption: String? = null)

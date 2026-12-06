@@ -305,9 +305,10 @@ class GreenThumbApiTest {
     fun `waterAll and postponeAll POST mass actions`() = runTest {
         val captured = Captured()
         val (api, client) = apiFor(captured, response = """{"success":true,"count":2}""")
-        val watered = api.waterAll()
+        val watered = api.waterAll(listOf("a", "b"), "2026-09-25")
         assertEquals("POST", captured.method)
         assertEquals("https://greenthumb.xmpp.site/api/plants/water-all", captured.url)
+        assertEquals("""{"plant_ids":["a","b"],"date":"2026-09-25"}""", captured.body)
         assertEquals(2, watered.count)
         val postponed = api.postponeAll()
         assertEquals("https://greenthumb.xmpp.site/api/plants/postpone-all", captured.url)
@@ -319,7 +320,7 @@ class GreenThumbApiTest {
     fun `mass action count decodes`() = runTest {
         val captured = Captured()
         val (api, client) = apiFor(captured, response = """{"success":true,"count":2}""")
-        val watered = api.waterAll()
+        val watered = api.waterAll(listOf("a"), "2026-09-25")
         val postponed = api.postponeAll()
         assertEquals(2, watered.count)
         assertEquals(2, postponed.count)
