@@ -6,13 +6,16 @@ species identification, photo-based diagnosis, progress and an Android home-scre
 Active development happens here; the Expo app in the repository root is legacy
 (see the [root README](../README.md)).
 
-**Current state (0.9.1 / `versionCode 12`):** the 0.9 milestones add
+**Current state (0.9.2 / `versionCode 13`):** the 0.9 milestones add
 local staging, real postpone/snooze and smart watering suggestions, the quiet-check «Water all»
 animation, a direct water button on the Android widget, data export/import, tablet and foldable
 layouts, and 15 UI languages. Arabic was planned as a sixteenth language and was removed from the
 release scope by the owner. These features shipped as **0.9.0 (`versionCode 11`)**, which Play holds
 on the internal and closed testing tracks. **0.9.1 (`versionCode 12`)** adds the dashboard «First steps»
-card for new users, «Show first steps» and «Send feedback» in Profile. Earlier releases: 0.8.2
+card for new users, «Show first steps» and «Send feedback» in Profile; Play holds it too (2026-12-06).
+**0.9.2 (`versionCode 13`)** fixes three user reports: «Water all» reads the plants back from the server,
+a fertilize/repot/prune card asks for the date (not before the last one) instead of marking today, and a long
+species name keeps its width in the care sheet. Earlier releases: 0.8.2
 (`versionCode 9`), 0.8.1 (`versionCode 8`). The first signed AAB, 0.8.0 (`versionCode 7`), was built on 2026-11-08 from
 `97c4400`; Google Play upload is an owner action. Android is the release target; JVM desktop is the
 development and test harness.
@@ -506,8 +509,8 @@ probes never reach the baseline.
 
 ## Release
 
-**Current state:** the build version is **0.9.1 / 12**; Play holds 0.9.0 / 11 on the internal and closed testing tracks, earlier releases are 0.8.2 / 9, 0.8.1 / 8 and the first KMP AAB 0.8.0 / 7 (2026-11-08).
-0.9.1 needs no server change. The 0.9 server side (deployed for 0.9.0) is additive:
+**Current state:** the build version is **0.9.2 / 13** (signed AAB built 2026-12-06); Play holds 0.9.1 / 12 and 0.9.0 / 11 on the testing tracks, earlier releases are 0.8.2 / 9, 0.8.1 / 8 and the first KMP AAB 0.8.0 / 7 (2026-11-08).
+0.9.1 and 0.9.2 need no server change. The 0.9 server side (deployed for 0.9.0) is additive:
 `POST /api/plants/:id/postpone`, `{"mode":"snooze"}` on `POST /api/plants/postpone-all` and
 `snoozed_until`, import idempotency (`POST /api/import`, `POST /api/import/photos`), and acceptance of the
 15 language codes in push, diagnosis and species identification. The 0.8.x prerequisites remain the care-entry delete/journal correction deploy and the newer
