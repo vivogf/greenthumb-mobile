@@ -6,6 +6,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -1528,6 +1530,7 @@ private fun SettingsRow(
 }
 
 /** Species line of the care settings sheet: current species, change and remove. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SettingsSpeciesRow(
     form: CareSettingsForm,
@@ -1552,23 +1555,26 @@ internal fun SettingsSpeciesRow(
             color = if (name == null) scheme.onSurfaceVariant else scheme.onSurface,
             modifier = Modifier.fillMaxWidth().testTag(SettingsSpeciesTags.NAME),
         )
-        Row(
+        // FlowRow, not Row: at font ×2.0 on a 280 dp sheet «Убрать» was squeezed into a narrow column.
+        // Now the second link moves to the next line whole.
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+            itemVerticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
         ) {
             Text(
                 text = stringResource(if (form.speciesId == null) Res.string.species_choose else Res.string.species_change),
                 style = MaterialTheme.typography.labelLarge,
                 color = scheme.tertiary,
-                modifier = Modifier.touchTextLink(onChoose),
+                modifier = Modifier.touchTextLink(onChoose).testTag(SettingsSpeciesTags.CHOOSE),
             )
             if (form.speciesId != null || form.speciesName != null) {
                 Text(
                     text = stringResource(Res.string.species_clear),
                     style = MaterialTheme.typography.labelLarge,
                     color = scheme.error,
-                    modifier = Modifier.touchTextLink(onClear),
+                    modifier = Modifier.touchTextLink(onClear).testTag(SettingsSpeciesTags.CLEAR),
                 )
             }
         }
@@ -1578,6 +1584,12 @@ internal fun SettingsSpeciesRow(
 /** Test tags of [SettingsSpeciesRow]. */
 internal object SettingsSpeciesTags {
     const val NAME = "careSettings_speciesName"
+
+    /** Link that chooses or changes the species. */
+    const val CHOOSE = "careSettings_speciesChoose"
+
+    /** Link that removes the species. */
+    const val CLEAR = "careSettings_speciesClear"
 }
 
 /** Species card on the detail screen: name, scientific name, light and tip. */
