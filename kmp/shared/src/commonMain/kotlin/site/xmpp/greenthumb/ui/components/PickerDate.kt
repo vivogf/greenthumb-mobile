@@ -62,7 +62,10 @@ fun pickerMillis(date: LocalDate): Long =
 fun dateFromPickerMillis(utcMillis: Long): LocalDate =
     Instant.fromEpochMilliseconds(utcMillis).toLocalDateTime(TimeZone.UTC).date
 
-fun isSelectablePickerDate(utcMillis: Long, today: LocalDate): Boolean =
-    dateFromPickerMillis(utcMillis) <= today
+fun isSelectablePickerDate(utcMillis: Long, today: LocalDate, min: LocalDate? = null): Boolean {
+    val date = dateFromPickerMillis(utcMillis)
+    return date <= today && (min == null || date >= min)
+}
 
-fun isSelectablePickerYear(year: Int, today: LocalDate): Boolean = year <= today.year
+fun isSelectablePickerYear(year: Int, today: LocalDate, min: LocalDate? = null): Boolean =
+    year <= today.year && (min == null || year >= min.year)

@@ -19,6 +19,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEditable
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isNotEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -498,6 +499,16 @@ class PlantDetailScreenTest {
             androidx.compose.ui.semantics.SemanticsActions.OnClick,
         )
         waitUntilAtLeastOneExists(hasText("Delete this plant?"), TIMEOUT)
+    }
+
+    /** A care card tap opens the date picker on today; «Done» confirms it. */
+    private fun androidx.compose.ui.test.ComposeUiTest.confirmCareDate(
+        title: String = "When was it last done?",
+        done: String = "Done",
+    ) {
+        waitUntil(timeoutMillis = TIMEOUT) { onAllNodes(hasText(title)).fetchSemanticsNodes().isNotEmpty() }
+        onNode(hasClickAction() and hasText(done)).performClick()
+        waitUntil(timeoutMillis = TIMEOUT) { onAllNodes(hasText(title)).fetchSemanticsNodes().isEmpty() }
     }
 
     private fun androidx.compose.ui.test.ComposeUiTest.clickAt(
@@ -1487,9 +1498,12 @@ class PlantDetailScreenTest {
         careNeedsDateCase(locale = "en", expected = "Set the date", title = "Fertilizing", fontScale = 1.3f, widthDp = 320, ru = false)
     }
 
-    /** A dated care card keeps "tap = done today"; TalkBack hears the action ("Fertilize"), not just the title. */
+    /**
+     * A dated care card asks for the date too (0.9.2: users expected a choice, not an instant mark); the picker opens
+     * on today, so «Done» marks today. TalkBack hears the action ("Fertilize"), not just the title.
+     */
     @Test
-    fun careCardWithDate_tapActionIsNamed_andStillMarksToday() {
+    fun careCardWithDate_tapActionIsNamed_andAsksForTheDate() {
         val graph = newHarness()
         val today = site.xmpp.greenthumb.ui.components.pickerToday()
         val repo = graph.opener.open("73")
@@ -1517,9 +1531,64 @@ class PlantDetailScreenTest {
             val label = onNode(card).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.OnClick].label
             assertEquals("Fertilize", label)
             onNode(card).performClick()
+            // The tap alone sends nothing: the picker is open and waits for «Done».
+            waitUntil(timeoutMillis = TIMEOUT) { onAllNodes(hasText("When was it last done?")).fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(null, graph.server.lastPatchBody)
+            confirmCareDate()
             waitUntil(timeoutMillis = TIMEOUT) {
                 graph.server.lastPatchBody?.contains("\"last_fertilized_date\":\"$today\"") == true
             }
+            runOnIdle { graph.close() }
+        }
+    }
+
+    /**
+     * Review of 0.9.2: a day before the last date would be a correction, and the server then deletes the later
+     * journal entries. The card picker blocks those days, so a tap can only add an entry.
+     */
+    @Test
+    fun careCardWithDate_pickerBlocksDaysBeforeTheLastDate() {
+        val today = site.xmpp.greenthumb.ui.components.pickerToday()
+        // Day 1 is the earlier day under test; on the 1st there is none in the shown month.
+        if (today.day == 1) return
+        val graph = newHarness()
+        graph.server.lastFertilizedDate = today.toString()
+        val repo = graph.opener.open("73")
+        runBlocking { repo.refresh() }
+        runSkikoComposeUiTest {
+            setContent {
+                site.xmpp.greenthumb.core.platform.AppEnvironment(customAppLocale = "en") {
+                    site.xmpp.greenthumb.ui.theme.GreenThumbTheme(darkTheme = true) {
+                        androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.width(360.dp)) {
+                            PlantDetailScreen(
+                                userId = "73",
+                                plantId = "det-1",
+                                opener = graph.opener,
+                                onBack = {},
+                                onDeleted = {},
+                                deleteErrorState = PlantDeleteErrorState(),
+                            )
+                        }
+                    }
+                }
+            }
+            val card = hasClickAction() and hasText("Fertilizing", substring = true)
+            waitUntil(timeoutMillis = TIMEOUT) { onAllNodes(card).fetchSemanticsNodes().isNotEmpty() }
+            onNode(card).performClick()
+            waitUntil(timeoutMillis = TIMEOUT) { onAllNodes(hasText("When was it last done?")).fetchSemanticsNodes().isNotEmpty() }
+            val earlier = kotlinx.datetime.LocalDate(today.year, today.month, 1)
+            val earlierText = androidx.compose.material3.DatePickerDefaults.dateFormatter().formatDate(
+                site.xmpp.greenthumb.ui.components.pickerMillis(earlier),
+                site.xmpp.greenthumb.ui.components.calendarLocaleOf("en"),
+                forContentDescription = true,
+            )!!
+            onNode(hasText(earlierText, substring = true, ignoreCase = true)).assertIsNotEnabled()
+            confirmCareDate()
+            waitUntil(timeoutMillis = TIMEOUT) { graph.server.patchCount >= 1 }
+            assertTrue(
+                graph.server.lastPatchBody.orEmpty().contains("\"last_fertilized_date\":\"$today\""),
+                "Done keeps today: ${graph.server.lastPatchBody}",
+            )
             runOnIdle { graph.close() }
         }
     }
@@ -1652,7 +1721,7 @@ class PlantDetailScreenTest {
         }
     }
 
-    /** A dated card: tap marks today, «Отменить» sends the previous date back; ru at font 1.3. */
+    /** A dated card: tap, «Готово» marks today, «Отменить» sends the previous date back; ru at font 1.3. */
     @Test
     fun careCardTap_offersUndo_thatRestoresThePreviousDate() {
         val graph = newHarness()
@@ -1665,12 +1734,14 @@ class PlantDetailScreenTest {
             val card = hasClickAction() and hasText("Удобрение", substring = true)
             waitUntil(timeoutMillis = TIMEOUT) { onAllNodes(card).fetchSemanticsNodes().isNotEmpty() }
             onNode(card).performClick()
+            confirmCareDate(title = "Когда это делали последний раз?", done = "Готово")
             val undo = hasClickAction() and hasText("Отменить")
             waitUntil(timeoutMillis = TIMEOUT) { onAllNodes(undo).fetchSemanticsNodes().isNotEmpty() }
             assertEquals("""{"last_fertilized_date":"$today"}""", graph.server.lastPatchBody)
             assertTrue(onAllNodes(hasText("Отмечено: Удобрение", substring = true)).fetchSemanticsNodes().isNotEmpty(), "snackbar names the care")
             // A second tap while the offer is open: one undo still returns to the date before the first tap.
             onNode(card).performClick()
+            confirmCareDate(title = "Когда это делали последний раз?", done = "Готово")
             waitUntil(timeoutMillis = TIMEOUT) { graph.server.patchCount == 2 }
             waitUntil(timeoutMillis = TIMEOUT) { onAllNodes(undo).fetchSemanticsNodes().isNotEmpty() }
             onNode(undo).performClick()
@@ -1715,6 +1786,7 @@ class PlantDetailScreenTest {
             val card = hasClickAction() and hasText("Fertilizing", substring = true)
             waitUntil(timeoutMillis = TIMEOUT) { onAllNodes(card).fetchSemanticsNodes().isNotEmpty() }
             onNode(card).performClick()
+            confirmCareDate()
             val undo = hasClickAction() and hasText("Undo")
             waitUntil(timeoutMillis = TIMEOUT) { onAllNodes(undo).fetchSemanticsNodes().isNotEmpty() }
             mainClock.advanceTimeBy(2_000)
@@ -1747,6 +1819,7 @@ class PlantDetailScreenTest {
             val card = hasClickAction() and hasText("Fertilizing", substring = true)
             waitUntil(timeoutMillis = TIMEOUT) { onAllNodes(card).fetchSemanticsNodes().isNotEmpty() }
             onNode(card).performClick()
+            confirmCareDate()
             val undo = hasClickAction() and hasText("Undo")
             waitUntil(timeoutMillis = TIMEOUT) { onAllNodes(undo).fetchSemanticsNodes().isNotEmpty() }
             mainClock.advanceTimeBy(60_000)
