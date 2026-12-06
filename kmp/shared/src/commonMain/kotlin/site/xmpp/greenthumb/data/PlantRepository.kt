@@ -434,7 +434,10 @@ public class PlantRepository(
                 is DrainStep.Held -> throw older.cause
                 else -> {}
             }
-            when (val step = sendOne(entry)) {
+            // The drain may have replayed an offline add: the stored row now names the server id, the copy in
+            // memory still has the local one (same re-read as in runOptimistic).
+            val live = db.pendingMutations().getById(entry.id) ?: entry
+            when (val step = sendOne(live)) {
                 is DrainStep.Held -> throw step.cause
                 is DrainStep.Rejected -> throw step.cause
                 is DrainStep.Done -> {}
