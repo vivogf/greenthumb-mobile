@@ -1,7 +1,11 @@
 package site.xmpp.greenthumb.season
 
 import io.ktor.http.HttpMethod
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
@@ -156,17 +160,26 @@ class SeasonWateringStatusTest {
         )) {
             val clocks = clocksAt("2026-01-20", "Europe/Berlin")
             var body: String? = null
+            // The optimistic set is read while the server holds its answer: after the answer the phone reads
+            // the plants back from the (static) fake server.
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
             openHarness(nowMillis = clocks.nowMillis, zone = clocks.zone, handler = { request ->
                 if (request.method == HttpMethod.Get) {
                     ok(plantsJson(fixture))
                 } else {
                     body = requestBody(request.body)
+                    started.complete(Unit)
+                    release.await()
                     ok("""{"success":true,"count":${expected.size}}""")
                 }
             }).use { box ->
                 box.repo.refresh()
-                runCatching { box.repo.waterAll(clocks.season(mode, latitudes)) }
+                val call = async(Dispatchers.IO) { runCatching { box.repo.waterAll(clocks.season(mode, latitudes)) } }
+                withTimeout(10_000) { started.await() }
                 val watered = box.repo.currentPlants().filter { it.lastWateredDate == "2026-01-20" }.map { it.id }
+                release.complete(Unit)
+                call.await()
                 assertEquals(expected, watered.sorted(), "mode $mode, request body $body")
             }
         }

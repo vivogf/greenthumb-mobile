@@ -234,7 +234,7 @@ public class PlantDeleteErrorState {
  * назад/камера), имя и место — окно «Название и место» по тапу на имя
  * (✕/Back отменяют, ✓ сохраняет оба поля одним PATCH; M10 items 5-6), карточка статуса полива с кнопкой «Полить»
  * (частицы — M10), карточки продвинутого ухода 2×N (только настроенные
- * частоты; тап = дата сегодня), строка настроек ухода, заметки (инлайн
+ * частоты; тап = выбор даты, по умолчанию сегодня), строка настроек ухода, заметки (инлайн
  * save/cancel), удаление с подтверждением.
  *
  * Данные — ТОЛЬКО из репозитория (наблюдение таблицы по id): GET
@@ -407,7 +407,7 @@ public fun PlantDetailScreen(
     var deleting by remember { mutableStateOf(false) }
     var errorDialogMessage by remember { mutableStateOf<String?>(null) }
     var speciesPickerOpen by remember { mutableStateOf(false) }
-    // Care whose last date is being picked (card without a date); null when the picker is closed.
+    // Care whose last date is being picked (any card tap); null when the picker is closed.
     var careDatePick by remember { mutableStateOf<AdvancedCare?>(null) }
     val careSnackbar = remember { SnackbarHostState() }
     val careUndo = remember { CareUndoSlot() }
@@ -859,14 +859,11 @@ public fun PlantDetailScreen(
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 val cards = advancedCareCards(plant, countdowns).map { card ->
-                                    // Without a last date the tap asks for it: "today" would add a care event.
+                                    // A tap always asks when it was done (the picker opens on today): users
+                                    // expected a choice, not an instant «done today» (0.9.2 user report).
                                     val onAction = {
-                                        if (card.days == null) {
-                                            focusManager.clearFocus()
-                                            careDatePick = card.care
-                                        } else {
-                                            markCare(card.care, today.toString())
-                                        }
+                                        focusManager.clearFocus()
+                                        careDatePick = card.care
                                     }
                                     when (card.care) {
                                         AdvancedCare.Fertilize -> CareCardData(
@@ -920,6 +917,9 @@ public fun PlantDetailScreen(
                                 dismissLabel = cancelText,
                                 languageTag = locale,
                                 title = careLastDoneTitle,
+                                // Not before the last date: an earlier one is a correction, and the server
+                                // deletes the later journal entries. Corrections stay in the care sheet.
+                                minDate = lastCareDate(plant, care),
                             )
                         }
 
@@ -1400,7 +1400,9 @@ internal fun careUndoTimeoutMillis(screenReaderOn: Boolean): Long? = if (screenR
 
 /**
  * The open «Отменить» offer. A second tap on the same card while the offer is open keeps the date from
- * before the first tap, so one undo returns to where the user started.
+ * before the first tap, so one undo returns to where the user started. Since 0.9.2 a tap opens the date picker
+ * first and the 3 s timer keeps running under it: a second mark confirmed after the offer closed starts a new
+ * offer, and its undo returns only to the first mark (accepted; with a screen reader there is no timer).
  */
 private class CareUndoSlot {
     class Previous(val date: String?)
@@ -1421,7 +1423,7 @@ private data class CareCardData(
     val onAction: () -> Unit,
 )
 
-/** Карточка действия ухода 2×N (RN CareActionCard): тап = дата сегодня, без даты — выбор даты. */
+/** Карточка действия ухода 2×N (RN CareActionCard): тап открывает выбор даты, по умолчанию сегодня. */
 @Composable
 private fun CareCard(card: CareCardData, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
@@ -1542,17 +1544,19 @@ internal fun SettingsSpeciesRow(
             style = MaterialTheme.typography.labelLarge,
             color = scheme.onSurface,
         )
+        // The name gets the full width; the links go on their own row. In one row a long Latin name
+        // («Peperomia magnoliifolia») was squeezed into a column one letter wide.
+        Text(
+            text = name ?: stringResource(Res.string.species_notSet),
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (name == null) scheme.onSurfaceVariant else scheme.onSurface,
+            modifier = Modifier.fillMaxWidth().testTag(SettingsSpeciesTags.NAME),
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
-            Text(
-                text = name ?: stringResource(Res.string.species_notSet),
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (name == null) scheme.onSurfaceVariant else scheme.onSurface,
-                modifier = Modifier.weight(1f),
-            )
             Text(
                 text = stringResource(if (form.speciesId == null) Res.string.species_choose else Res.string.species_change),
                 style = MaterialTheme.typography.labelLarge,
@@ -1569,6 +1573,11 @@ internal fun SettingsSpeciesRow(
             }
         }
     }
+}
+
+/** Test tags of [SettingsSpeciesRow]. */
+internal object SettingsSpeciesTags {
+    const val NAME = "careSettings_speciesName"
 }
 
 /** Species card on the detail screen: name, scientific name, light and tip. */

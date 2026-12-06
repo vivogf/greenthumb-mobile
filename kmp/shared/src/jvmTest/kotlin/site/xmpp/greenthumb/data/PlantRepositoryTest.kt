@@ -186,10 +186,21 @@ class PlantRepositoryTest {
 
     @Test
     fun water_all_200_keeps_non_healthy_dates() = runBlocking<Unit> {
+        var watered = false
         val harness = openHarness { request ->
             when (request.url.encodedPath) {
-                "/api/plants" -> ok(plantsJson(listOf(overduePlant(), healthyPlant())))
-                "/api/plants/water-all" -> ok("""{"success":true,"count":1}""")
+                "/api/plants" -> ok(
+                    plantsJson(
+                        listOf(
+                            if (watered) overduePlant().copy(lastWateredDate = TODAY) else overduePlant(),
+                            healthyPlant(),
+                        ),
+                    ),
+                )
+                "/api/plants/water-all" -> {
+                    watered = true
+                    ok("""{"success":true,"count":1}""")
+                }
                 else -> error("unexpected ${request.url.encodedPath}")
             }
         }
@@ -199,6 +210,54 @@ class PlantRepositoryTest {
             val rows = box.repo.currentPlants().byId()
             assertEquals(TODAY, rows.getValue("overdue").lastWateredDate)
             assertEquals("2026-09-24", rows.getValue("healthy").lastWateredDate)
+            assertTrue(box.repo.pendingJournal().isEmpty())
+        }
+    }
+
+    /**
+     * 0.9.2 user report: the server picks its own due set (its time zone and season mode), so it can skip a plant
+     * the phone marked. After water-all the phone reads the plants again and shows what the server holds, instead
+     * of a watering that exists only on the phone and has no journal row.
+     */
+    @Test
+    fun water_all_200_then_reads_server_dates_back() = runBlocking<Unit> {
+        var gets = 0
+        val harness = openHarness { request ->
+            when (request.url.encodedPath) {
+                "/api/plants" -> {
+                    gets++
+                    // The server watered nothing: its due set was empty.
+                    ok(plantsJson(listOf(overduePlant(), healthyPlant())))
+                }
+                "/api/plants/water-all" -> ok("""{"success":true,"count":0}""")
+                else -> error("unexpected ${request.url.encodedPath}")
+            }
+        }
+        harness.use { box ->
+            box.repo.refresh()
+            box.repo.waterAll()
+            assertEquals(2, gets, "water-all reads the plants again")
+            assertEquals("2026-09-01", box.repo.currentPlants().byId().getValue("overdue").lastWateredDate)
+            assertTrue(box.repo.pendingJournal().isEmpty())
+        }
+    }
+
+    /** The watering succeeded: a failed read-back must not turn it into «offline, queued» or undo the dates. */
+    @Test
+    fun water_all_200_then_failed_read_back_keeps_today() = runBlocking<Unit> {
+        var gets = 0
+        val harness = openHarness { request ->
+            when (request.url.encodedPath) {
+                "/api/plants" -> if (++gets == 1) ok(plantsJson(listOf(overduePlant()))) else serverError()
+                "/api/plants/water-all" -> ok("""{"success":true,"count":1}""")
+                else -> error("unexpected ${request.url.encodedPath}")
+            }
+        }
+        harness.use { box ->
+            box.repo.refresh()
+            box.repo.waterAll()
+            assertEquals(2, gets)
+            assertEquals(TODAY, box.repo.currentPlants().single().lastWateredDate)
             assertTrue(box.repo.pendingJournal().isEmpty())
         }
     }

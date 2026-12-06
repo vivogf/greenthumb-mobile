@@ -130,6 +130,8 @@ fun GtDatePickerField(
 /**
  * The calendar dialog of [GtDatePickerField] without the field. Today is the upper bound and the default.
  * [title] replaces the "Maximum …" line. Confirm returns `YYYY-MM-DD`; dismiss returns nothing.
+ * [minDate] (`YYYY-MM-DD`) is the lower bound: days before it cannot be picked. A care card passes its last date,
+ * because an earlier date is a correction, and the server then deletes the later journal entries.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -141,22 +143,29 @@ fun GtDatePickerDialog(
     dismissLabel: String,
     languageTag: String,
     title: String? = null,
+    minDate: String? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val today = remember { pickerToday() }
-    val selectable = remember(today) { OnOrBeforeToday(today) }
+    // A bound after today (a last date written in a later time zone) is kept: then no day is selectable and
+    // Done stays off, because any pick would be a correction.
+    val min = remember(minDate) {
+        normalizePickerDate(minDate)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    }
+    val selectable = remember(today, min) { OnOrBeforeToday(today, min) }
     // rememberDatePickerState has no locale: its calendar would use the phone language.
     val calendarLocale = remember(languageTag) { calendarLocaleOf(languageTag) }
     val state = remember(calendarLocale, selectable) {
         val initial = normalizePickerDate(initialDate)
             ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-            ?.takeIf { it <= today }
+            ?.takeIf { it <= today && (min == null || it >= min) }
             ?: today
+        val initialSelectable = min == null || initial >= min
         DatePickerState(
             locale = calendarLocale,
-            initialSelectedDateMillis = pickerMillis(initial),
+            initialSelectedDateMillis = if (initialSelectable) pickerMillis(initial) else null,
             initialDisplayedMonthMillis = pickerMillis(initial),
-            yearRange = DatePickerDefaults.YearRange.first..today.year,
+            yearRange = minOf(min?.year ?: DatePickerDefaults.YearRange.first, today.year)..today.year,
             selectableDates = selectable,
         )
     }
@@ -164,11 +173,11 @@ fun GtDatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
             val selected = state.selectedDateMillis
-            val canConfirm = selected != null && isSelectablePickerDate(selected, today)
+            val canConfirm = selected != null && isSelectablePickerDate(selected, today, min)
             TextButton(
                 onClick = {
                     val millis = state.selectedDateMillis
-                    if (millis != null && isSelectablePickerDate(millis, today)) {
+                    if (millis != null && isSelectablePickerDate(millis, today, min)) {
                         onConfirm(dateFromPickerMillis(millis).toString())
                     } else {
                         onDismiss()
@@ -215,10 +224,10 @@ fun GtDatePickerDialog(
         )
     }
 }
-private class OnOrBeforeToday(private val today: LocalDate) : SelectableDates {
+private class OnOrBeforeToday(private val today: LocalDate, private val min: LocalDate?) : SelectableDates {
     override fun isSelectableDate(utcTimeMillis: Long): Boolean =
-        isSelectablePickerDate(utcTimeMillis, today)
+        isSelectablePickerDate(utcTimeMillis, today, min)
 
     override fun isSelectableYear(year: Int): Boolean =
-        isSelectablePickerYear(year, today)
+        isSelectablePickerYear(year, today, min)
 }

@@ -349,7 +349,8 @@ public class PlantRepository(
 
     /**
      * Оптимистично только не-healthy. Сервер всё равно вызывается: его набор
-     * может разойтись с локальным фильтром, сверка — следующим refresh.
+     * может разойтись с локальным фильтром, поэтому после ответа — сразу
+     * перечитывание (см. [readBackAfterWaterAll]).
      * [season] — тот же сезонный контекст, что у экрана: набор совпадает с
      * серверным `plantsDueForWatering`.
      */
@@ -385,6 +386,7 @@ public class PlantRepository(
                     is DrainStep.Held -> throw older.cause
                     else -> api.waterAll()
                 }
+                readBackAfterWaterAll()
                 return@withLock
             }
             val ids = due.map { it.id }
@@ -407,8 +409,23 @@ public class PlantRepository(
             when (val step = sendOne(entry)) {
                 is DrainStep.Held -> throw step.cause
                 is DrainStep.Rejected -> throw step.cause
-                is DrainStep.Done -> {}
+                is DrainStep.Done -> readBackAfterWaterAll()
             }
+        }
+    }
+
+    /**
+     * The server chooses its own due set (its time zone and season mode), so it can skip a plant this phone marked.
+     * Read the plants again so the screen shows the server's dates, not a watering that exists only here and has no
+     * journal row (user report on 0.9.1). The watering itself succeeded: a failed read is ignored, the next refresh
+     * catches up.
+     */
+    private suspend fun readBackAfterWaterAll() {
+        try {
+            refreshUnlocked()
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (_: Throwable) {
         }
     }
 
@@ -575,7 +592,9 @@ public class PlantRepository(
         val patch = runCatching { json.decodeFromString<PatchPlantDto>(entry.payload) }.getOrNull() ?: return false
         val date = (patch.lastWateredDate as? Patch.Value)?.value ?: return false
         if (patch != PatchPlantDto(lastWateredDate = Patch.Value(date))) return false
-        val before = entry.snapshotJson?.let { runCatching { decodePlant(it) }.getOrNull() }?.lastWateredDate?.take(10)
+        // Every queued update carries the plant as it was; without it a backdated care-date fix cannot be told apart.
+        val snapshot = entry.snapshotJson?.let { runCatching { decodePlant(it) }.getOrNull() } ?: return false
+        val before = snapshot.lastWateredDate?.take(10)
         return before == null || date.take(10) >= before
     }
 

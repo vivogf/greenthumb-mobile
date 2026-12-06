@@ -59,6 +59,21 @@ class PickerDateTest {
     }
 
     @Test
+    fun day_before_min_is_not_selectable() {
+        val today = LocalDate(2026, 12, 6)
+        val min = LocalDate(2026, 11, 20)
+        assertTrue(isSelectablePickerDate(pickerMillis(min), today, min))
+        assertTrue(isSelectablePickerDate(pickerMillis(today), today, min))
+        assertFalse(isSelectablePickerDate(pickerMillis(LocalDate(2026, 11, 19)), today, min))
+        assertFalse(isSelectablePickerYear(2025, today, min))
+        assertTrue(isSelectablePickerYear(2026, today, min))
+        // A last date after the phone's today (written in a later time zone): no day can be picked.
+        val ahead = LocalDate(2026, 12, 7)
+        assertFalse(isSelectablePickerDate(pickerMillis(today), today, ahead))
+        assertFalse(isSelectablePickerDate(pickerMillis(LocalDate(2026, 12, 1)), today, ahead))
+    }
+
+    @Test
     fun future_year_is_not_selectable() {
         val today = LocalDate(2026, 9, 25)
         assertTrue(isSelectablePickerYear(2026, today))

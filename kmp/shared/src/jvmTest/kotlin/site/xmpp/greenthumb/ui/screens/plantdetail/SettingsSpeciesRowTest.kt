@@ -1,0 +1,72 @@
+package site.xmpp.greenthumb.ui.screens.plantdetail
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import kotlin.test.Test
+import kotlin.test.assertTrue
+import site.xmpp.greenthumb.core.platform.AppEnvironment
+import site.xmpp.greenthumb.ui.theme.GreenThumbTheme
+
+/**
+ * User report on 0.9.1: in the care sheet a long Latin name («Peperomia magnoliifolia») stood in a column one
+ * letter wide, because «Выбрать вид» and «Убрать» shared its row. The name now takes the full width.
+ */
+@OptIn(ExperimentalTestApi::class)
+class SettingsSpeciesRowTest {
+    private val form = CareSettingsForm(
+        water = 7,
+        fertilize = CareSetting(on = true, value = 30),
+        repot = CareSetting(on = false, value = 365),
+        prune = CareSetting(on = false, value = 90),
+        lastWateredDate = null,
+        lastFertilizedDate = null,
+        lastRepottedDate = null,
+        lastPrunedDate = null,
+        speciesId = "peperomia-magnoliifolia",
+        speciesName = "Peperomia magnoliifolia",
+    )
+
+    @Test
+    fun longLatinName_keepsTheFullWidth_ru320_font13() = case(widthDp = 320, fontScale = 1.3f)
+
+    @Test
+    fun longLatinName_keepsTheFullWidth_ru360_font10() = case(widthDp = 360, fontScale = 1f)
+
+    private fun case(widthDp: Int, fontScale: Float) = runDesktopComposeUiTest {
+        setContent {
+            AppEnvironment(customAppLocale = "ru") {
+                GreenThumbTheme(darkTheme = true) {
+                    val base = LocalDensity.current
+                    CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale)) {
+                        Box(modifier = Modifier.width(widthDp.dp).testTag("box")) {
+                            SettingsSpeciesRow(form = form, catalog = null, locale = "ru", onChoose = {}, onClear = {})
+                        }
+                    }
+                }
+            }
+        }
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText("Убрать")).fetchSemanticsNodes().isNotEmpty() }
+        val box = onNode(hasTestTag("box")).fetchSemanticsNode().boundsInRoot
+        val name = onNode(hasTestTag(SettingsSpeciesTags.NAME), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            name.width >= box.width * 0.9f,
+            "name width ${name.width} of box ${box.width} at $widthDp dp, font $fontScale",
+        )
+        // Two lines at most: the old row broke it into one or two letters per line.
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        onNode(hasTestTag(SettingsSpeciesTags.NAME), useUnmergedTree = true).fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+        val lines = layouts.single().lineCount
+        assertTrue(lines <= 2, "name takes $lines lines at $widthDp dp, font $fontScale")
+    }
+}
