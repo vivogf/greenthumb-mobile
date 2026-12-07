@@ -32,6 +32,10 @@ class WaterAllBodyTest {
             server.calls += "${request.method.value} ${request.url.encodedPath}"
             when {
                 request.method == HttpMethod.Get && request.url.encodedPath == "/api/plants" -> ok(plants())
+                request.method == HttpMethod.Patch && request.url.encodedPath == "/api/plants/healthy" -> {
+                    if (!server.online) throw IOException("airplane mode")
+                    ok(plantJson(healthyPlant().copy(lastWateredDate = TODAY)))
+                }
                 request.url.encodedPath == "/api/plants/water-all" -> {
                     if (!server.online) throw IOException("airplane mode")
                     server.waterAllBodies += requestBody(request.body)
@@ -94,6 +98,27 @@ class WaterAllBodyTest {
 
             assertEquals(0, server.calls.count { it.endsWith("/water-all") }, "water-all calls")
             assertEquals(listOf("GET /api/plants"), server.calls)
+        }
+    }
+
+    /** VAL-APP-103 (а): пустой набор — без POST water-all, но очередь (офлайн-полив другого растения) досылается. */
+    @Test
+    fun nothing_due_still_drains_the_queue() = runBlocking<Unit> {
+        val server = Server()
+        openWith(server, { plantsJson(listOf(healthyPlant())) }).use { box ->
+            box.repo.refresh()
+            server.online = false
+            assertFailsWith<ApiError.Network> { box.repo.water("healthy") }
+            assertEquals(MutationType.WATER, box.repo.pendingJournal().single().type)
+
+            server.online = true
+            server.calls.clear()
+            box.repo.waterAll()
+            box.repo.awaitReadBack()
+
+            assertEquals(0, server.calls.count { it.endsWith("/water-all") }, "water-all calls")
+            assertTrue("PATCH /api/plants/healthy" in server.calls, "the queued watering reached the server: ${server.calls}")
+            assertTrue(box.repo.pendingJournal().isEmpty(), "the queue is empty")
         }
     }
 }
