@@ -69,6 +69,7 @@ class WaterAllReadBackTest {
         }
     }
 
+    /** VAL-APP-103 (b): fails if the read-back skips the `gateVersion` check and applies a stale answer. */
     @Test
     fun single_watering_during_the_slow_get_finishes_first_and_is_not_overwritten() = runBlocking<Unit> {
         val server = Server()

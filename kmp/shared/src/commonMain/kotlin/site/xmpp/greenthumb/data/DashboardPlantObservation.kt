@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import site.xmpp.greenthumb.core.log.GtLog
 import site.xmpp.greenthumb.core.network.PlantDto
 
 internal data class DashboardPlantSnapshot(
@@ -62,7 +63,7 @@ internal class DashboardPlantObservation {
         } catch (error: Exception) {
             // Ошибка чтения для прокрутки не должна отменять уже принятую сервером запись.
             // Без снимка эта запись не держит экран, поэтому сбой пишем в лог, а не глотаем молча.
-            println("GreenThumb: dashboard scroll read failed: ${error::class.simpleName}")
+            GtLog.warn("dashboard scroll read failed: ${GtLog.describe(error)}")
             null
         }
 }

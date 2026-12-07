@@ -14,11 +14,8 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
@@ -27,6 +24,7 @@ import kotlin.time.Instant
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import kotlinx.serialization.encodeToString
+import site.xmpp.greenthumb.core.log.GtLog
 import site.xmpp.greenthumb.core.network.AccountSession
 import site.xmpp.greenthumb.core.network.ApiClient
 import site.xmpp.greenthumb.core.network.ApiError
@@ -42,6 +40,7 @@ import kotlinx.datetime.plus
 import site.xmpp.greenthumb.core.storage.GreenThumbDb
 import site.xmpp.greenthumb.core.storage.PendingMutationEntity
 import site.xmpp.greenthumb.core.storage.PlantDatabases
+import site.xmpp.greenthumb.core.storage.PlantEntity
 import site.xmpp.greenthumb.core.storage.SyncMetaEntity
 import site.xmpp.greenthumb.season.SeasonContext
 import site.xmpp.greenthumb.season.SeasonMode
@@ -161,7 +160,7 @@ public class PlantRepository(
      * Null — none of these and no cached progress yet, so the answer is unknown. Feeds the «First steps» card.
      */
     public fun observeWateringTrace(): Flow<Boolean?> =
-        observeWhileOpen {
+        whileOpen({ closed }) {
             combine(progress.observe(), db.pendingMutations().observeAll(), wateredHere) { cached, pending, here ->
                 when {
                     here -> true
@@ -173,10 +172,10 @@ public class PlantRepository(
         }
 
     public fun observePlants(): Flow<List<PlantDto>> =
-        observeWhileOpen { db.plants().observeAll().map { rows -> rows.map { it.toDto() } } }
+        whileOpen({ closed }) { db.plants().observeAll().map { rows -> rows.map { it.toDto() } } }
 
     internal fun observeDashboardPlants(observation: DashboardPlantObservation): Flow<DashboardPlantSnapshot> =
-        observeWhileOpen {
+        whileOpen({ closed }) {
             db.invalidationTracker.createFlow("plants").map { observation.readPlants(::currentPlants) }
         }
 
@@ -207,7 +206,7 @@ public class PlantRepository(
     }
 
     public fun observePending(): Flow<List<PendingMutationEntity>> =
-        observeWhileOpen { db.pendingMutations().observeAll() }
+        whileOpen({ closed }) { db.pendingMutations().observeAll() }
 
     /**
      * Id растений с открытым журналом. Экраны рисуют локализованную метку
@@ -230,23 +229,6 @@ public class PlantRepository(
         syncBanner(lastSyncedAtMillis(), nowMillis, clocks.zone)
 
     /**
-     * Наблюдение с учётом жизненного цикла владельца (фикс M6 FATAL
-     * «Database is closed», прод-трасса user-testing раунда 1): обращение к
-     * Room — при КОЛЛЕКЦИИ, а не при создании Flow. Room проверяет закрытие
-     * жадно (`InvalidationTracker.createFlow` → `throwIfClosed`), поэтому
-     * прежнее создание наблюдения в теле комозабла падало при поздней
-     * рекомпозиции по уже закрытому репозиторию; `catch` на Flow от ошибки
-     * создания не спасает.
-     *
-     * Ошибка при закрытом репозитории ([closed] — владелец закрыл его при
-     * выходе/смене аккаунта) тихо завершает Flow: это не сбой данных, а конец
-     * наблюдения. Ошибка живой базы доходит до коллекционера — пустым
-     * списком не маскируется (architecture §7).
-     */
-    private fun <T> observeWhileOpen(create: () -> Flow<T>): Flow<T> =
-        flow { emitAll(create()) }.catch { if (!closed) throw it }
-
-    /**
      * GET → транзакция → sync_meta. Бросает [ApiError] (и транспорт), не
      * очищая таблицу. Пустой 200 — успешная очистка, это не ошибка.
      *
@@ -264,13 +246,19 @@ public class PlantRepository(
      * HTTP-отказ строки откатывает её снимок и очередь идёт дальше.
      */
     public suspend fun replayPending(): ReplayResult = locked {
-        if (db.pendingMutations().listOldestFirst().isEmpty()) {
+        val rows = db.pendingMutations().listOldestFirst().size
+        if (rows == 0) {
+            GtLog.info("replay Idle rows=0")
             return@locked ReplayResult.Idle
         }
-        when (val drain = drainAll()) {
-            is DrainStep.Held -> ReplayResult.Held(drain.cause)
+        when (val drain = drainUntil(null)) {
+            is DrainStep.Held -> {
+                GtLog.info("replay Held rows=$rows: ${GtLog.describe(drain.cause)}")
+                ReplayResult.Held(drain.cause)
+            }
             else -> {
                 refreshUnlocked()
+                GtLog.info("replay Converged rows=$rows")
                 ReplayResult.Converged
             }
         }
@@ -293,7 +281,8 @@ public class PlantRepository(
                     refresh()
                 } catch (cancellation: CancellationException) {
                     throw cancellation
-                } catch (_: Throwable) {
+                } catch (refreshError: Throwable) {
+                    GtLog.warn("replayThenRefresh: refresh failed: ${GtLog.describe(refreshError)}")
                     // Наружу идёт причина задержки записи. addSuppressed нельзя: ApiError.Timeout и
                     // Network — общие data object, ошибки копились бы на них по всему приложению.
                 }
@@ -318,8 +307,7 @@ public class PlantRepository(
         val today = clocks.todayString()
         runOptimistic(
             write = {
-                val current = db.plants().getById(plantId)
-                    ?: error("plant $plantId is not in the local cache")
+                val current = requireCached(plantId)
                 val entry = pending(
                     type = MutationType.WATER,
                     plantId = plantId,
@@ -411,10 +399,7 @@ public class PlantRepository(
                 // По телефону поливать нечего: POST не шлём (с пустым набором сервер ничего бы не полил),
                 // но очередь досылаем и перечитываем, как раньше.
                 onWritten()
-                when (val older = drainAll()) {
-                    is DrainStep.Held -> throw older.cause
-                    else -> {}
-                }
+                throwIfHeld(drainUntil(null))
                 return@locked
             }
             val ids = due.map { it.id }
@@ -430,18 +415,13 @@ public class PlantRepository(
             )
             effectSink.tryEmit(PlantEffect.WaterAll(ids))
             onWritten()
-            when (val older = drainBefore(entry.id)) {
-                is DrainStep.Held -> throw older.cause
-                else -> {}
-            }
+            throwIfHeld(drainUntil(entry.id))
             // The drain may have replayed an offline add: the stored row now names the server id, the copy in
             // memory still has the local one (same re-read as in runOptimistic).
             val live = db.pendingMutations().getById(entry.id) ?: entry
-            when (val step = sendOne(live)) {
-                is DrainStep.Held -> throw step.cause
-                is DrainStep.Rejected -> throw step.cause
-                is DrainStep.Done -> {}
-            }
+            val step = sendOne(live)
+            throwIfHeld(step)
+            if (step is DrainStep.Rejected) throw step.cause
         }
     }
 
@@ -464,12 +444,18 @@ public class PlantRepository(
                 val remote = fetchPlants()
                 gate.withLock {
                     // The account may have changed while this waited for the lock, not only during the GET.
-                    ensureCurrent(stamp)
-                    if (gateVersion == version) applyPlants(remote)
+                    session.ensureCurrent(stamp)
+                    if (gateVersion == version) {
+                        applyPlants(remote)
+                        GtLog.info("water-all read-back applied")
+                    } else {
+                        GtLog.info("water-all read-back stale")
+                    }
                 }
             } catch (cancellation: CancellationException) {
                 throw cancellation
-            } catch (_: Throwable) {
+            } catch (readError: Throwable) {
+                GtLog.warn("water-all read-back failed: ${GtLog.describe(readError)}")
             }
         }
     }
@@ -493,14 +479,10 @@ public class PlantRepository(
     public suspend fun postponeAll() {
         val stamp = session.current()
         locked {
-            when (val older = drainAll()) {
-                is DrainStep.Held -> throw older.cause
-                else -> {
-                    api.postponeAll()
-                    ensureCurrent(stamp)
-                    refreshUnlocked()
-                }
-            }
+            throwIfHeld(drainUntil(null))
+            api.postponeAll()
+            session.ensureCurrent(stamp)
+            refreshUnlocked()
         }
     }
 
@@ -520,8 +502,7 @@ public class PlantRepository(
     private suspend fun postponeQueued(plantId: String, payload: PostponePayload): PlantDto {
         val response = runOptimistic(
             write = {
-                val current = db.plants().getById(plantId)
-                    ?: error("plant $plantId is not in the local cache")
+                val current = requireCached(plantId)
                 val entry = pending(
                     type = MutationType.POSTPONE,
                     plantId = plantId,
@@ -569,13 +550,17 @@ public class PlantRepository(
             effect = PlantEffect.Added(localId),
             // The local id is the add's idempotency key: the replay below sends the same one.
             request = { api.addPlant(plant, idempotencyKey = localId) },
-            onSuccess = { entry, server ->
-                // The rename goes first: the screen maps rows through the map, and a row swap the map does not
-                // know yet would read as «plant not found» for one frame.
-                recordRename(localId, server.id)
-                db.store().replacePlantDropPending(localId, server.toEntity(), entry.id)
-            },
+            onSuccess = ::confirmAdd,
         )
+    }
+
+    /** Живая отправка и досылка ADD: локальный id растения — ключ идемпотентности, сервер даёт свой. */
+    private suspend fun confirmAdd(entry: PendingMutationEntity, server: PlantDto) {
+        val localId = requireNotNull(entry.plantId)
+        // The rename goes first: the screen maps rows through the map, and a row swap the map does not
+        // know yet would read as «plant not found» for one frame.
+        recordRename(localId, server.id)
+        db.store().replacePlantDropPending(localId, server.toEntity(), entry.id)
     }
 
     /**
@@ -603,7 +588,7 @@ public class PlantRepository(
             throw cancellation
         } catch (error: Throwable) {
             val currentId = liveId(renamedIds.value, plantId)
-            val queued = keepForReplay(error) &&
+            val queued = isHeldForReplay(error) &&
                 db.pendingMutations().listOldestFirst().any { it.plantId == currentId }
             if (!queued) throw error
             SaveOutcome.Queued(currentId)
@@ -618,8 +603,7 @@ public class PlantRepository(
     private suspend fun updateQueued(plantId: String, patch: PatchPlantDto): PlantDto {
         return runOptimistic(
             write = {
-                val current = db.plants().getById(plantId)
-                    ?: error("plant $plantId is not in the local cache")
+                val current = requireCached(plantId)
                 val entry = pending(
                     type = MutationType.UPDATE,
                     plantId = plantId,
@@ -631,11 +615,13 @@ public class PlantRepository(
             },
             effect = PlantEffect.Updated(plantId),
             request = { id -> api.updatePlant(id, patch) },
-            onSuccess = { entry, server ->
-                if (isWatering(entry)) wateredHere.value = true
-                db.store().replacePlantDropPending(requireNotNull(entry.plantId), server.toEntity(), entry.id)
-            },
+            onSuccess = ::confirmUpdate,
         )
+    }
+
+    private suspend fun confirmUpdate(entry: PendingMutationEntity, server: PlantDto) {
+        if (isWatering(entry)) wateredHere.value = true
+        db.store().replacePlantDropPending(requireNotNull(entry.plantId), server.toEntity(), entry.id)
     }
 
     /**
@@ -662,8 +648,7 @@ public class PlantRepository(
     private suspend fun deleteQueued(plantId: String) {
         runOptimistic(
             write = {
-                val current = db.plants().getById(plantId)
-                    ?: error("plant $plantId is not in the local cache")
+                val current = requireCached(plantId)
                 val entry = pending(
                     type = MutationType.DELETE,
                     plantId = plantId,
@@ -675,10 +660,12 @@ public class PlantRepository(
             },
             effect = PlantEffect.Deleted(plantId),
             request = { id -> api.deletePlant(id) },
-            onSuccess = { entry, _ ->
-                db.store().dropPending(entry.id)
-            },
+            onSuccess = { entry, _ -> confirmDelete(entry) },
         )
+    }
+
+    private suspend fun confirmDelete(entry: PendingMutationEntity) {
+        db.store().dropPending(entry.id)
     }
 
     /**
@@ -701,8 +688,7 @@ public class PlantRepository(
                 val event = db.careEvents().getById(eventId)?.takeIf { it.plantId == plantId }
                 requireNotNull(event) { "entry $eventId is not in the journal of $plantId" }
                 require(event.type in DELETABLE_CARE_ENTRY_TYPES) { "a ${event.type} entry is not a care entry" }
-                val current = db.plants().getById(plantId)
-                    ?: error("plant $plantId is not in the local cache")
+                val current = requireCached(plantId)
                 val entry = pending(
                     type = MutationType.DELETE_EVENT,
                     plantId = plantId,
@@ -769,7 +755,7 @@ public class PlantRepository(
     private suspend fun fetchPlants(): List<PlantDto> {
         val stamp = session.current()
         val remote = api.getPlants()
-        ensureCurrent(stamp)
+        session.ensureCurrent(stamp)
         return remote
     }
 
@@ -792,14 +778,14 @@ public class PlantRepository(
     ): T = locked {
         val written = write()
         effectSink.tryEmit(effect)
-        val older = drainBefore(written.id)
+        val older = drainUntil(written.id)
         // The drain may have replayed this plant's offline add (even when a later row is held): the row now
         // names the server id.
         val entry = db.pendingMutations().getById(written.id) ?: written
         val oldId = written.plantId
         val liveId = entry.plantId
         if (oldId != null && liveId != null) recordRename(oldId, liveId)
-        if (older is DrainStep.Held) throw older.cause
+        throwIfHeld(older)
         val stamp = session.current()
         val result = try {
             request(requireNotNull(liveId) { "runOptimistic needs a plant row" })
@@ -808,18 +794,13 @@ public class PlantRepository(
         } catch (error: Throwable) {
             fail(entry, error)
         }
-        ensureCurrent(stamp)
+        session.ensureCurrent(stamp)
         onSuccess(entry, result)
         result
     }
 
-    /** Ответ после смены сессии в базу не пишем. Журнал остаётся. */
-    private suspend fun ensureCurrent(stamp: Long) {
-        if (!session.isCurrent(stamp)) throw SessionSuperseded()
-    }
-
     private suspend fun fail(entry: PendingMutationEntity, error: Throwable): Nothing {
-        if (!keepForReplay(error)) {
+        if (!isHeldForReplay(error)) {
             try {
                 rollback(entry)
             } catch (rollbackError: Throwable) {
@@ -879,30 +860,27 @@ public class PlantRepository(
     }
 
     /**
-     * Досылает весь журнал. HTTP-отказ строки откатывает её и идёт дальше.
+     * Досылает журнал по порядку. [stopAt] = null — весь журнал; иначе строки старше [stopAt],
+     * саму строку не трогает — её шлёт вызывающий. HTTP-отказ строки откатывает её и идёт дальше.
      * Сеть/таймаут останавливают очередь, строка остаётся.
      */
-    private suspend fun drainAll(): DrainStep {
+    private suspend fun drainUntil(stopAt: String?): DrainStep {
         while (true) {
             val next = db.pendingMutations().listOldestFirst().firstOrNull() ?: return DrainStep.Done
-            when (val step = sendOne(next)) {
-                is DrainStep.Held -> return step
-                else -> {}
-            }
+            if (next.id == stopAt) return DrainStep.Done
+            val step = sendOne(next)
+            if (step is DrainStep.Held) return step
         }
     }
 
-    /** Досылает строки старше [entryId]. Саму строку не трогает — её шлёт вызывающий. */
-    private suspend fun drainBefore(entryId: String): DrainStep {
-        while (true) {
-            val next = db.pendingMutations().listOldestFirst().firstOrNull() ?: return DrainStep.Done
-            if (next.id == entryId) return DrainStep.Done
-            when (val step = sendOne(next)) {
-                is DrainStep.Held -> return step
-                else -> {}
-            }
-        }
+    /** Очередь встала на сети/таймауте: причина идёт вызывающему. */
+    private fun throwIfHeld(step: DrainStep) {
+        if (step is DrainStep.Held) throw step.cause
     }
+
+    /** Строка растения из локального кэша; её отсутствие — ошибка вызывающего. */
+    private suspend fun requireCached(plantId: String): PlantEntity =
+        db.plants().getById(plantId) ?: error("plant $plantId is not in the local cache")
 
     /**
      * Одна строка журнала. Успех применяет ответ и снимает строку.
@@ -923,74 +901,74 @@ public class PlantRepository(
                         plantId,
                         PatchPlantDto(lastWateredDate = Patch.Value(payload.lastWateredDate)),
                     )
-                    ensureCurrent(stamp)
+                    session.ensureCurrent(stamp)
                     confirmWater(entry, server)
                 }
                 MutationType.WATER_ALL -> {
                     val payload = json.decodeFromString<WaterAllPayload>(entry.payload)
                     api.waterAll(payload.plantIds, payload.lastWateredDate)
-                    ensureCurrent(stamp)
+                    session.ensureCurrent(stamp)
                     wateredHere.value = true
                     db.store().dropPending(entry.id)
                 }
                 MutationType.ADD -> {
                     val body = json.decodeFromString<InsertPlantDto>(entry.payload)
-                    val localId = requireNotNull(entry.plantId)
-                    val server = api.addPlant(body, idempotencyKey = localId)
-                    ensureCurrent(stamp)
-                    // Same order as the queued add: the map learns the new id before the row moves under it.
-                    recordRename(localId, server.id)
-                    db.store().replacePlantDropPending(localId, server.toEntity(), entry.id)
+                    val server = api.addPlant(body, idempotencyKey = requireNotNull(entry.plantId))
+                    session.ensureCurrent(stamp)
+                    confirmAdd(entry, server)
                 }
                 MutationType.UPDATE -> {
                     val patch = json.decodeFromString<PatchPlantDto>(entry.payload)
-                    val plantId = requireNotNull(entry.plantId)
-                    val server = api.updatePlant(plantId, patch)
-                    ensureCurrent(stamp)
-                    if (isWatering(entry)) wateredHere.value = true
-                    db.store().replacePlantDropPending(plantId, server.toEntity(), entry.id)
+                    val server = api.updatePlant(requireNotNull(entry.plantId), patch)
+                    session.ensureCurrent(stamp)
+                    confirmUpdate(entry, server)
                 }
                 MutationType.DELETE -> {
-                    val plantId = requireNotNull(entry.plantId)
-                    api.deletePlant(plantId)
-                    ensureCurrent(stamp)
-                    db.store().dropPending(entry.id)
+                    api.deletePlant(requireNotNull(entry.plantId))
+                    session.ensureCurrent(stamp)
+                    confirmDelete(entry)
                 }
                 MutationType.DELETE_EVENT -> {
                     val payload = json.decodeFromString<DeleteEventPayload>(entry.payload)
                     val plantId = requireNotNull(entry.plantId)
                     val server = deleteEventOnServer(plantId, payload.event.id)
-                    ensureCurrent(stamp)
+                    session.ensureCurrent(stamp)
                     confirmEntryDelete(plantId, entry, server)
                 }
                 MutationType.POSTPONE -> {
                     val payload = json.decodeFromString<PostponePayload>(entry.payload)
                     val plantId = requireNotNull(entry.plantId)
                     val server = api.postponePlant(plantId, payload.toRequest())
-                    ensureCurrent(stamp)
+                    session.ensureCurrent(stamp)
                     confirmPostpone(plantId, entry, server)
                 }
-                else -> rollback(entry)
+                else -> {
+                    GtLog.warn("replay row=${entry.id} type=${entry.type} unknown type, rolled back")
+                    rollback(entry)
+                }
             }
             return DrainStep.Done
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (error: Throwable) {
-            if (keepForReplay(error)) return DrainStep.Held(error)
+            val row = "row=${entry.id} type=${entry.type} plant=${entry.plantId}"
+            if (isHeldForReplay(error)) {
+                GtLog.warn("replay $row held: ${GtLog.describe(error)}")
+                return DrainStep.Held(error)
+            }
+            GtLog.warn("replay $row rejected: ${GtLog.describe(error)}")
             return try {
                 rollback(entry)
                 DrainStep.Rejected(error)
             } catch (rollbackError: Throwable) {
                 if (rollbackError is CancellationException) throw rollbackError
+                GtLog.warn("replay $row rollback failed: ${GtLog.describe(rollbackError)}")
                 // Наружу идёт rollbackError: причина отказа едет на нём, а не наоборот.
                 attachSuppressed(rollbackError, error)
                 DrainStep.Held(rollbackError)
             }
         }
     }
-
-    /** Сеть/таймаут — ответ не подтверждён. HTTP-отказ — подтверждённый провал. */
-    private fun keepForReplay(error: Throwable): Boolean = isHeldForReplay(error)
 
     /**
      * [Throwable.addSuppressed], кроме общих data object [ApiError]: они одни на всё приложение,
@@ -1007,7 +985,7 @@ public class PlantRepository(
  * остаётся и досылается после подключения; HTTP-отказ (4xx/5xx) —
  * подтверждённый провал, снимок откатывается и журнал снимается.
  *
- * Единый источник для репозитория (`keepForReplay`) и UI (ветка
+ * Единый источник для репозитория (`PlantRepository`) и UI (ветка
  * `deleteFailureBranch`, VAL-DETAIL-004): экран обязан говорить об очереди
  * ровно тогда, когда очередь действительно хранит мутацию.
  */

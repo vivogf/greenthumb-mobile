@@ -184,7 +184,7 @@ class PlantDetailLogicTest {
 
     @Test
     fun deleteFailureBranch_matchesRepositoryReplayRule() {
-        // Ветка UI обязана совпадать с keepForReplay репозитория: всё, что
+        // Ветка UI обязана совпадать с isHeldForReplay репозитория: всё, что
         // остаётся в очереди, — Queued; всё, что откатывается, — Rejected.
         listOf(ApiError.Network, ApiError.Timeout).forEach { error ->
             assertEquals(DeleteFailureBranch.Queued, deleteFailureBranch(error), "$error")

@@ -153,7 +153,7 @@ class WidgetSnapshotFileTest {
         assertEquals(listOf("2 d overdue", "Today"), en.days[0].rows.map { it.dueText })
 
         assertEquals("ru", build(signedIn(plants, language = null), device = "ru-RU").language)
-        assertEquals("en", build(signedIn(plants, language = null), device = "de").language)
+        assertEquals("en", build(signedIn(plants, language = null), device = "nl").language)
         val signedOutRu = build(WidgetSnapshot(AppLanguage.Ru, null), device = "en").days[0]
         assertEquals("Откройте приложение", signedOutRu.message)
         assertEquals("ещё 2", build(signedIn(sevenOverdueOneSoon, AppLanguage.Ru)).days[0].message)

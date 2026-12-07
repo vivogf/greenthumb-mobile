@@ -42,6 +42,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import site.xmpp.greenthumb.core.log.GtLog
 
 /**
  * Метка контекста вызывающего: его отмена отменяет и запрос в полёте. Без метки запрос
@@ -196,13 +197,7 @@ class ApiClient(
         timeoutMillis: Long?,
         headers: Map<String, String>,
     ): HttpResponse {
-        val first = try {
-            requestVia(client, method, path, body, timeoutMillis, headers)
-        } catch (cancellation: CancellationException) {
-            throw mapTransportException(cancellation)
-        } catch (cause: Throwable) {
-            throw mapTransportException(cause)
-        }
+        val first = requestMapped(method, path, body, timeoutMillis, headers)
         if (first.status.value != 401 || path == LOGIN_RECOVERY_PATH) return first
 
         // Восстановление сессии (только на 401): re-login сохранённым ключом,
@@ -226,13 +221,7 @@ class ApiClient(
         val response = raw(method, path, body, timeoutMillis, headers)
         val status = response.status.value
         if (status in 200..299) return response
-        val text =
-            try {
-                response.bodyAsText()
-            } catch (_: Throwable) {
-                ""
-            }
-        throw ApiError.fromStatus(status, text)
+        throw ApiError.fromStatus(status, response.bodyOrEmpty())
     }
 
     /**
@@ -300,21 +289,21 @@ class ApiClient(
     ): HttpResponse? = recoveryMutex.withLock {
         // Every held key in order (confirmed, then pending); the next one only after a 401.
         val keys = recoveryProvider.getRecoveryKeys()
+        // Строки лога: путь без query и число слотов, сами ключи — никогда.
+        val logPath = path.substringBefore('?')
+        val slots = keys.size
         if (keys.isEmpty()) return@withLock null
-        for (key in keys) {
-            val login = try {
-                requestVia(client, HttpMethod.Post, LOGIN_RECOVERY_PATH, json.encodeToString(RecoveryKeyRequest(key)))
-            } catch (cancellation: CancellationException) {
-                throw mapTransportException(cancellation)
-            } catch (cause: Throwable) {
-                throw mapTransportException(cause)
-            }
+        GtLog.info("relogin after 401 on $logPath: slots=$slots")
+        for ((slot, key) in keys.withIndex()) {
+            val login = requestMapped(HttpMethod.Post, LOGIN_RECOVERY_PATH, json.encodeToString(RecoveryKeyRequest(key)))
             when (login.status.value) {
                 in 200..299 -> {
                     // A pending key that worked is the account's key now (the manager promotes it).
                     recoveryProvider.onReloginSucceeded(key)
+                    GtLog.info("relogin slot=$slot ok, retrying $logPath")
                     val retry = retryAfterRelogin(method, path, body, timeoutMillis, headers)
                     if (retry.status.value == 401) {
+                        GtLog.warn("relogin slot=$slot: retry of $logPath got 401 again, session ends")
                         // Второй 401 (вторая ветка): re-login удался, но повтор снова
                         // 401 — сессия не ожила. The server just accepted the key, so only the
                         // session ends; the key stays (erased only on a 401 from login-recovery).
@@ -322,23 +311,22 @@ class ApiClient(
                     }
                     return@withLock retry
                 }
-                401 -> continue
-                else ->
+                401 -> {
+                    GtLog.info("relogin slot=$slot rejected: 401")
+                    continue
+                }
+                else -> {
+                    GtLog.warn("relogin slot=$slot failed on $logPath: status=${login.status.value}")
                     // Не-401 сбой re-login (4xx/5xx): ключ НЕ трогается; наверх уходит
                     // ошибка re-login («сервис недоступен»), НЕ исходный 401 — иначе
                     // серверный сбой выглядел бы как «неверный ключ» (пarity-ловушка
                     // квот Neon; только явный 401 = неверный ключ).
-                    throw ApiError.fromStatus(
-                        login.status.value,
-                        try {
-                            login.bodyAsText()
-                        } catch (_: Throwable) {
-                            ""
-                        },
-                    )
+                    throw ApiError.fromStatus(login.status.value, login.bodyOrEmpty())
+                }
             }
         }
         // Второй 401 на каждый ключ: сброс сессии, экран входа; сам re-login не рекурсивен.
+        GtLog.warn("relogin: all $slots slots rejected, signing out")
         recoveryProvider.onRecoveryKeysRejected(keys)
         null
     }
@@ -350,12 +338,47 @@ class ApiClient(
         body: String?,
         timeoutMillis: Long?,
         headers: Map<String, String>,
+    ): HttpResponse = requestMapped(method, path, body, timeoutMillis, headers)
+
+    /**
+     * Один запрос через [client] с маппингом транспорта ([transportFailure]): сеть/таймаут →
+     * [ApiError.Network]/[ApiError.Timeout]. Чистая отмена корутины пробрасывается как есть
+     * ([mapTransportException] возвращает её саму); отмена с сетевой причиной маппится.
+     */
+    private suspend fun requestMapped(
+        method: HttpMethod,
+        path: String,
+        body: String? = null,
+        timeoutMillis: Long? = null,
+        headers: Map<String, String> = emptyMap(),
     ): HttpResponse = try {
         requestVia(client, method, path, body, timeoutMillis, headers)
-    } catch (cancellation: CancellationException) {
-        throw mapTransportException(cancellation)
     } catch (cause: Throwable) {
-        throw mapTransportException(cause)
+        throw transportFailure(method, path, cause)
+    }
+
+    /** Тело ответа для [ApiError.fromStatus] или пустая строка, если его не прочитать. */
+    private suspend fun HttpResponse.bodyOrEmpty(): String =
+        try {
+            bodyAsText()
+        } catch (_: Throwable) {
+            ""
+        }
+
+    /**
+     * [mapTransportException] плюс строка лога (0.9.4, VAL-APP-104), если вышла сетевая
+     * ошибка: метод, путь без query, Network|Timeout и класс корневой причины.
+     * Чистая отмена корутины в лог не идёт.
+     */
+    private fun transportFailure(method: HttpMethod, path: String, cause: Throwable): Throwable {
+        val mapped = mapTransportException(cause)
+        if (mapped === ApiError.Network || mapped === ApiError.Timeout) {
+            GtLog.warn(
+                "http ${method.value} ${path.substringBefore('?')}: ${GtLog.describe(mapped)}" +
+                    " root=${rootCause(cause)::class.simpleName}",
+            )
+        }
+        return mapped
     }
 
     companion object {
@@ -444,6 +467,16 @@ class ApiClient(
                 return asTimeoutOrNetwork(root)
             }
             return asTimeoutOrNetwork(cause)
+        }
+
+        /** Самая глубокая причина цепочки (для строки лога: только её класс). */
+        private fun rootCause(cause: Throwable): Throwable {
+            var current = cause
+            while (true) {
+                val next = current.cause ?: return current
+                if (next === current) return current
+                current = next
+            }
         }
 
         private fun asTimeoutOrNetwork(cause: Throwable): Throwable =

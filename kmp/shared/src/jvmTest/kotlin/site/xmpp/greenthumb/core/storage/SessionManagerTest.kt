@@ -106,8 +106,17 @@ class SessionManagerTest {
 
         override suspend fun isIntroSeen(): Boolean = values[AppSettingsKeys.INTRO_SEEN] == "1"
 
+        /** Запись отметки интро / «сессия закончилась» падает (best-effort, F-006). */
+        var failIntroWrite = false
+        var failSessionEndedWrite = false
+
         override suspend fun setIntroSeen() {
+            if (failIntroWrite) throw IllegalStateException("injected intro write failure")
             values[AppSettingsKeys.INTRO_SEEN] = "1"
+        }
+
+        override suspend fun setSessionEnded(ended: Boolean) {
+            if (failSessionEndedWrite) throw IllegalStateException("injected session-ended write failure")
         }
 
         override suspend fun getCachedUser(): UserDto? = storedUser
@@ -913,6 +922,36 @@ class SessionManagerTest {
         secure.map[SecureStoreKeys.RECOVERY_KEY] = "stored-key"
         assertSignedIn(newManager().initSession())
         assertTrue(settings.isIntroSeen(), "after startup sign-in with the stored key")
+    }
+
+    /**
+     * 0.9.4 F-006: best-effort записи идут через один хелпер, и он печатает класс ошибки. Раньше провал
+     * записи отметки интро и отметки «сессия закончилась» молча глотался — это единственное изменение поведения.
+     */
+    @Test
+    fun `failed intro and session-ended writes do not break the flow and print one log line each`() = runBlocking {
+        val sink = site.xmpp.greenthumb.core.log.RecordingLogSink().install()
+        try {
+            settings.failIntroWrite = true
+            settings.failSessionEndedWrite = true
+            val manager = newManager()
+
+            assertSignedIn(manager.createAnonymousAccount())
+            assertEquals(SessionState.SignedOut, manager.signOut())
+
+            val warnings = sink.warnings()
+            assertTrue(
+                warnings.contains("intro flag write failed: IllegalStateException"),
+                "строка про отметку интро: $warnings",
+            )
+            assertTrue(
+                warnings.contains("session-ended flag write failed: IllegalStateException"),
+                "строка про отметку выхода: $warnings",
+            )
+            assertTrue(warnings.none { "injected" in it }, "в строке только класс ошибки, не message: $warnings")
+        } finally {
+            sink.restore()
+        }
     }
 
     @Test

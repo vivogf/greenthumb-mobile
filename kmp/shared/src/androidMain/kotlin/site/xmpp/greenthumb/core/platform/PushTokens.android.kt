@@ -13,6 +13,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import site.xmpp.greenthumb.core.log.GtLog
 
 /**
  * Android-актуал push-подсистемы — РЕАЛЬНЫЙ FCM-конвейер (M9 push-android,
@@ -67,6 +68,7 @@ public actual open class PushTokens {
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (error: Throwable) {
+            GtLog.warn("push subscribe failed: ${GtLog.describe(error)}")
             PushOutcome.Error(error.message ?: error.toString())
         }
     }
@@ -91,6 +93,7 @@ public actual open class PushTokens {
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (error: Throwable) {
+            GtLog.warn("push subscribe failed: ${GtLog.describe(error)}")
             PushOutcome.Error(error.message ?: error.toString())
         }
     }

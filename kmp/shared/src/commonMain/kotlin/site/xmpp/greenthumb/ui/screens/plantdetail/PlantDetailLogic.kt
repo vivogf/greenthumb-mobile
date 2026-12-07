@@ -28,7 +28,7 @@ import site.xmpp.greenthumb.season.SeasonContext
  * - [Rejected] — определённый 4xx/5xx: репозиторий уже откатил снимок и снял
  *   журнал, UI показывает сообщение об ошибке (RN onError-паритет).
  *
- * Отделение веток обязано совпадать с `keepForReplay` репозитория — иначе
+ * Отделение веток обязано совпадать с `isHeldForReplay` репозитория — иначе
  * экран солжёт о судьбе очереди. Проверяется jvmTest-классификацией.
  */
 public enum class DeleteFailureBranch {

@@ -82,7 +82,7 @@ class SettingsPaneLanguageIosTest {
 
     @Test
     fun aLanguageTheAppDoesNotHaveIsIgnored() {
-        assertNull(languageToAdopt(saved = "en", appLanguage = "de-DE", deviceLanguage = "en", lastWritten = "en"))
+        assertNull(languageToAdopt(saved = "en", appLanguage = "nl-NL", deviceLanguage = "en", lastWritten = "en"))
     }
 
     // --- the language iOS shows without the app's key ---
