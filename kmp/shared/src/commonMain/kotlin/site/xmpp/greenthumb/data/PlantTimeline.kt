@@ -1,9 +1,6 @@
 package site.xmpp.greenthumb.data
 
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -11,7 +8,6 @@ import site.xmpp.greenthumb.core.network.AccountSession
 import site.xmpp.greenthumb.core.network.ApiError
 import site.xmpp.greenthumb.core.network.GreenThumbApi
 import site.xmpp.greenthumb.core.network.PHOTO_CAPTION_MAX_LENGTH
-import site.xmpp.greenthumb.core.network.SessionSuperseded
 import site.xmpp.greenthumb.core.network.TimelinePhotoDto
 import site.xmpp.greenthumb.core.storage.GreenThumbDb
 import site.xmpp.greenthumb.core.storage.PlantPhotoEntity
@@ -34,15 +30,13 @@ public class PlantTimeline internal constructor(
     private val lock = Mutex()
 
     public fun observe(plantId: String): Flow<List<TimelinePhotoDto>> =
-        flow { emitAll(db.plantPhotos().observeForPlant(plantId)) }
-            .map { rows -> rows.map { it.toDto() } }
-            .catch { if (!isClosed()) throw it }
+        whileOpen(isClosed) { db.plantPhotos().observeForPlant(plantId).map { rows -> rows.map { it.toDto() } } }
 
     public suspend fun refresh(plantId: String) {
         lock.withLock {
             val stamp = session.current()
             val photos = api.listPhotos(plantId)
-            ensureCurrent(stamp)
+            session.ensureCurrent(stamp)
             db.plantPhotos().replaceForPlant(plantId, photos.map { it.toEntity(plantId) })
         }
     }
@@ -59,7 +53,7 @@ public class PlantTimeline internal constructor(
         return lock.withLock {
             val stamp = session.current()
             val created = api.addPhoto(plantId, photoDataUri, text)
-            ensureCurrent(stamp)
+            session.ensureCurrent(stamp)
             val photo = created.photo()
             db.plantPhotos().upsert(photo.toEntity(plantId))
             created.event?.let { db.careEvents().upsert(it.toEntity()) }
@@ -76,14 +70,10 @@ public class PlantTimeline internal constructor(
             } catch (error: ApiError.Client) {
                 if (error.status != 404) throw error
             }
-            ensureCurrent(stamp)
+            session.ensureCurrent(stamp)
             db.plantPhotos().deleteById(photoId)
             db.careEvents().deleteByPhotoId(photoId)
         }
-    }
-
-    private suspend fun ensureCurrent(stamp: Long) {
-        if (!session.isCurrent(stamp)) throw SessionSuperseded()
     }
 }
 

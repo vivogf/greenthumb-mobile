@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import site.xmpp.greenthumb.core.log.GtLog
 import site.xmpp.greenthumb.core.storage.AppLanguage
 import site.xmpp.greenthumb.core.storage.AppPreferencesStore
 
@@ -185,7 +186,8 @@ public class PushLanguageFollower(
                     }
                 } catch (cancellation: CancellationException) {
                     throw cancellation
-                } catch (_: Exception) {
+                } catch (failure: Exception) {
+                    GtLog.warn("push language resync failed: ${GtLog.describe(failure)}")
                     // Статус недоступен (сеть): настройки не тронуты, сверка повторится на следующем старте.
                 }
             }

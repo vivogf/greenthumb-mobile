@@ -18,6 +18,11 @@ public class AccountSession {
 
     public suspend fun isCurrent(stamp: Long): Boolean = mutex.withLock { id == stamp }
 
+    /** Ответ после смены сессии не применяем: [SessionSuperseded], если [stamp] устарел. */
+    public suspend fun ensureCurrent(stamp: Long) {
+        if (!isCurrent(stamp)) throw SessionSuperseded()
+    }
+
     /** Новая сессия. Вызывающий отменяет запросы и чистит cookies. */
     public suspend fun advance(): Long = mutex.withLock { ++id }
 }

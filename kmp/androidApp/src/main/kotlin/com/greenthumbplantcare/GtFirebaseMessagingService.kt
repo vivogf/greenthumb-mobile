@@ -1,12 +1,13 @@
 package com.greenthumbplantcare
 
-import android.util.Log
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import site.xmpp.greenthumb.core.log.GtLog
+import site.xmpp.greenthumb.core.platform.FcmTokenRotation
 import site.xmpp.greenthumb.core.platform.rotateFcmTokenAfterColdStart
 import site.xmpp.greenthumb.core.platform.showForegroundGtNotification
 
@@ -65,15 +66,19 @@ public class GtFirebaseMessagingService : FirebaseMessagingService() {
                 // Язык процесса: системный язык приложения (Android 13+) или устройства.
                 systemLanguage = java.util.Locale.getDefault().toLanguageTag(),
             )
-            Log.i(LOG_TAG, "FCM token rotation: ${outcome ?: "skipped (no SignedIn session)"}")
+            // Только класс исхода: Failed.message может нести тело ответа сервера.
+            val label = outcome?.let { it::class.simpleName } ?: "skipped (no SignedIn session)"
+            if (outcome is FcmTokenRotation.Outcome.Failed) {
+                GtLog.warn("FCM rotation: $label")
+            } else {
+                GtLog.info("FCM rotation: $label")
+            }
         }
     }
 
     private companion object {
         /** Значение провода platform (backend-contract.md №24). */
         const val PLATFORM_ANDROID = "android"
-
-        const val LOG_TAG = "GtFcmService"
     }
 }
 

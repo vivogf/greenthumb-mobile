@@ -23,6 +23,7 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import site.xmpp.greenthumb.core.log.GtLog
 
 /**
  * Android-actual SecureStore (architecture.md §6): ключ AES-256-GCM живёт в
@@ -73,11 +74,20 @@ public class AndroidSecureStoreStorage(
         val ciphertext = readCiphertext(key)
         if (ciphertext == null) return null
         // Подмена/порча ключа Keystore читается как «не записано», не крэш.
-        return runCatching { crypto.decrypt(ciphertext) }.getOrNull()
+        return runCatching { crypto.decrypt(ciphertext) }
+            .onFailure { failure ->
+                val storeKey = key
+                GtLog.warn("secure store decrypt failed: $storeKey ${GtLog.describe(failure)}")
+            }
+            .getOrNull()
     }
 
     override suspend fun set(key: String, value: String): Boolean {
-        val ciphertext = runCatching { crypto.encrypt(value) }.getOrElse { return false }
+        val storeKey = key
+        val ciphertext = runCatching { crypto.encrypt(value) }.getOrElse { failure ->
+            GtLog.warn("secure store encrypt failed: $storeKey ${GtLog.describe(failure)}")
+            return false
+        }
         val ok = writeMutex.withLock {
             try {
                 dataStore.updateData { prefs ->
@@ -86,10 +96,13 @@ public class AndroidSecureStoreStorage(
                     }
                 }
                 // verify: файл обязан содержать ровно записанный шифротекст
-                dataStore.data.first()[stringPreferencesKey(key)] == ciphertext
+                val verified = dataStore.data.first()[stringPreferencesKey(key)] == ciphertext
+                if (!verified) GtLog.warn("secure store write check failed: $storeKey")
+                verified
             } catch (ce: kotlinx.coroutines.CancellationException) {
                 throw ce
             } catch (t: Throwable) {
+                GtLog.warn("secure store write failed: $storeKey ${GtLog.describe(t)}")
                 false
             }
         }
@@ -102,7 +115,10 @@ public class AndroidSecureStoreStorage(
 
     private fun createDataStore(): DataStore<Preferences> =
         PreferenceDataStoreFactory.create(
-            corruptionHandler = ReplaceFileCorruptionHandler { androidx.datastore.preferences.core.emptyPreferences() },
+            corruptionHandler = ReplaceFileCorruptionHandler { corruption ->
+                GtLog.warn("secure store file corrupted, replaced: ${GtLog.describe(corruption)}")
+                androidx.datastore.preferences.core.emptyPreferences()
+            },
             scope = scope,
             produceFile = { dataStoreFile() },
         )

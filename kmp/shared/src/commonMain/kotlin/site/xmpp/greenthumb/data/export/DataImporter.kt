@@ -10,6 +10,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import site.xmpp.greenthumb.core.log.GtLog
 import site.xmpp.greenthumb.core.network.ApiError
 import site.xmpp.greenthumb.core.network.FollowCallerCancellation
 import site.xmpp.greenthumb.core.network.GreenThumbApi
@@ -117,6 +118,7 @@ public class DataImporter(private val sink: ImportSink) {
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (rejected: ApiError.Client) {
+                GtLog.warn("import chunk=$index rejected: status=${rejected.status} plants=${chunk.distinctBy { it.plant }.size}")
                 continue
             } catch (failure: Throwable) {
                 return stopped(failure)

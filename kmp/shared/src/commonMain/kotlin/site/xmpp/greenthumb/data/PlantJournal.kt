@@ -1,9 +1,6 @@
 package site.xmpp.greenthumb.data
 
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -13,7 +10,6 @@ import site.xmpp.greenthumb.core.network.CARE_NOTE_MAX_LENGTH
 import site.xmpp.greenthumb.core.network.CareEventDto
 import site.xmpp.greenthumb.core.network.CareEventType
 import site.xmpp.greenthumb.core.network.GreenThumbApi
-import site.xmpp.greenthumb.core.network.SessionSuperseded
 import site.xmpp.greenthumb.core.storage.CareEventEntity
 import site.xmpp.greenthumb.core.storage.GreenThumbDb
 
@@ -42,9 +38,7 @@ public class PlantJournal internal constructor(
     private val lock = Mutex()
 
     public fun observe(plantId: String): Flow<List<CareEventDto>> =
-        flow { emitAll(db.careEvents().observeForPlant(plantId)) }
-            .map { rows -> rows.map { it.toDto() } }
-            .catch { if (!isClosed()) throw it }
+        whileOpen(isClosed) { db.careEvents().observeForPlant(plantId).map { rows -> rows.map { it.toDto() } } }
 
     public suspend fun refresh(plantId: String) {
         lock.withLock {
@@ -58,7 +52,7 @@ public class PlantJournal internal constructor(
                 cursor = page.nextCursor
                 pages++
             } while (cursor != null && pages < MAX_PAGES)
-            ensureCurrent(stamp)
+            session.ensureCurrent(stamp)
             db.careEvents().replaceForPlant(
                 plantId,
                 events.filter { it.plantId == plantId }.map { it.toEntity() },
@@ -77,7 +71,7 @@ public class PlantJournal internal constructor(
         return lock.withLock {
             val stamp = session.current()
             val created = api.addNote(plantId, note)
-            ensureCurrent(stamp)
+            session.ensureCurrent(stamp)
             db.careEvents().upsert(created.toEntity())
             created
         }
@@ -97,13 +91,9 @@ public class PlantJournal internal constructor(
             } catch (error: ApiError.Client) {
                 if (error.status != 404) throw error
             }
-            ensureCurrent(stamp)
+            session.ensureCurrent(stamp)
             db.careEvents().deleteById(eventId)
         }
-    }
-
-    private suspend fun ensureCurrent(stamp: Long) {
-        if (!session.isCurrent(stamp)) throw SessionSuperseded()
     }
 
     private companion object {

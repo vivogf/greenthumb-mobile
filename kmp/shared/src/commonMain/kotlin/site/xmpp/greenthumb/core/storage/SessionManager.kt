@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import site.xmpp.greenthumb.core.log.GtLog
 import site.xmpp.greenthumb.core.network.ApiError
 import site.xmpp.greenthumb.core.network.GreenThumbApi
 import site.xmpp.greenthumb.core.network.UserDto
@@ -812,11 +813,13 @@ public class SessionManager(
                 startupScope.async {
                     withContext(NonCancellable) {
                         keyChangeMutex.withLock {
-                            try {
+                            val outcome = try {
                                 changeKey(regenerate, byUser)
                             } catch (abandoned: ChangeAbandoned) {
                                 KeyRotation.Abandoned
                             }
+                            GtLog.info("key change: ${outcome::class.simpleName} byUser=$byUser")
+                            outcome
                         }
                     }
                 }.also {
@@ -901,14 +904,18 @@ public class SessionManager(
         var notFound = false
         var foreign = false
         var provenUser: UserDto? = try {
-            api.confirmRecoveryKey(key).takeIf { it.status == "committed" || it.status == "already_current" }?.user
+            val confirmed = api.confirmRecoveryKey(key)
+            GtLog.info("key change confirm: status=${confirmed.status}")
+            confirmed.takeIf { it.status == "committed" || it.status == "already_current" }?.user
         } catch (e: ApiError) {
+            GtLog.warn("key change confirm failed: ${GtLog.describe(e)}")
             if (e is ApiError.Client && e.status == 409) dead = true
             if (e is ApiError.Client && e.status == 404) notFound = true
             null
         } catch (ce: kotlinx.coroutines.CancellationException) {
             throw ce
         } catch (t: Throwable) {
+            GtLog.warn("key change confirm unreadable: ${GtLog.describe(t)}")
             // A 200 the app cannot read may still have committed: unknown.
             null
         }
@@ -934,6 +941,7 @@ public class SessionManager(
         }
         if (sessionGeneration.value != generation) return KeyRotation.Abandoned
         if (foreign && account != null) {
+            GtLog.warn("key change: pending slot belongs to another account (foreign), dropped")
             dropForeignPendingAndSignBackIn(key, account, generation)
             return KeyRotation.Superseded
         }
@@ -1033,15 +1041,11 @@ public class SessionManager(
 
     /** Removes the pending slot; [ifValue] non-null removes it only while it holds that key. */
     private suspend fun removePendingQuietly(ifValue: String?) {
-        try {
+        // A leftover slot equal to the current key is dropped at the next startup.
+        bestEffort("pending key removal") {
             if (ifValue == null || secure.get(SecureStoreKeys.RECOVERY_KEY_PENDING) == ifValue) {
                 secure.remove(SecureStoreKeys.RECOVERY_KEY_PENDING)
             }
-        } catch (ce: kotlinx.coroutines.CancellationException) {
-            throw ce
-        } catch (t: Throwable) {
-            // A leftover slot equal to the current key is dropped at the next startup.
-            println("GreenThumb: pending key removal failed: ${t::class.simpleName}")
         }
     }
 
@@ -1086,7 +1090,10 @@ public class SessionManager(
     }
 
     private fun finishKeyChangeInBackground() {
-        startupScope.launch { runCatching { runKeyChange(regenerate = false, byUser = false) } }
+        startupScope.launch {
+            runCatching { runKeyChange(regenerate = false, byUser = false) }
+                .onFailure { GtLog.warn("background key change failed: ${GtLog.describe(it)}") }
+        }
     }
 
     /** Startup (item 8): a pending slot equal to the current key is a finished change. */
@@ -1164,6 +1171,7 @@ public class SessionManager(
         val saved = try {
             api.updateTimezone(zoneId)
         } catch (error: ApiError) {
+            GtLog.warn("timezone sync failed: ${GtLog.describe(error)}")
             return false
         }
         val current = sessionUser()
@@ -1388,11 +1396,8 @@ public class SessionManager(
         if (settings.isSessionEnded()) writeSessionEnded(false)
         // The intro is for the first launch: a user who got in without it (Key not found → login,
         // update install) must not meet it after a later sign-out. A failed write only shows it again.
-        try {
+        bestEffort("intro flag write") {
             if (!settings.isIntroSeen()) settings.setIntroSeen()
-        } catch (ce: kotlinx.coroutines.CancellationException) {
-            throw ce
-        } catch (_: Exception) {
         }
         val serverKey = if (acceptServerKey) user.recoveryKey?.takeIf { it.isNotBlank() } else null
         // The key first: a failing cached_user write must not skip it. The lock keeps a slow
@@ -1423,13 +1428,7 @@ public class SessionManager(
         sessionMutex.withLock {
             if (generation != null && sessionGeneration.value != generation) {
                 // The sign-out cleared cached_user while this write was running.
-                try {
-                    settings.clearCachedUser()
-                } catch (ce: kotlinx.coroutines.CancellationException) {
-                    throw ce
-                } catch (t: Throwable) {
-                    println("GreenThumb: cached_user cleanup failed: ${t::class.simpleName}")
-                }
+                bestEffort("cached_user cleanup") { settings.clearCachedUser() }
                 throw ChangeAbandoned()
             }
             mutableState.value = state
@@ -1461,24 +1460,14 @@ public class SessionManager(
      * is not fatal: cached_user only serves an offline start.
      */
     private suspend fun cacheUser(user: UserDto) {
-        try {
-            settings.setCachedUser(user.copy(recoveryKey = null))
-        } catch (ce: kotlinx.coroutines.CancellationException) {
-            throw ce
-        } catch (t: Throwable) {
-            println("GreenThumb: cached_user write failed: ${t::class.simpleName}")
-        }
+        bestEffort("cached_user write") { settings.setCachedUser(user.copy(recoveryKey = null)) }
     }
 
     /** Older builds kept the plaintext key in cached_user; remove it once. Best-effort. */
     private suspend fun stripKeyFromCachedUser() {
-        try {
+        bestEffort("cached_user cleanup") {
             val cached = settings.getCachedUser() ?: return
             if (cached.recoveryKey != null) settings.setCachedUser(cached.copy(recoveryKey = null))
-        } catch (ce: kotlinx.coroutines.CancellationException) {
-            throw ce
-        } catch (t: Throwable) {
-            println("GreenThumb: cached_user cleanup failed: ${t::class.simpleName}")
         }
     }
 
@@ -1503,12 +1492,21 @@ public class SessionManager(
 
     /** Провал записи не ломает выход: худший исход — экран «ключ не найден». */
     private suspend fun writeSessionEnded(ended: Boolean) {
+        // отметка — подсказка для экрана старта, не часть чистки ключа
+        bestEffort("session-ended flag write") { settings.setSessionEnded(ended) }
+    }
+
+    /**
+     * Запись, провал которой не ломает сценарий (отметки, cached_user, чистка слотов): ошибка
+     * глотается, в лог идёт [label] и класс ошибки ([GtLog.describe]). Отмена корутины пробрасывается.
+     */
+    private inline fun bestEffort(label: String, block: () -> Unit) {
         try {
-            settings.setSessionEnded(ended)
+            block()
         } catch (ce: kotlinx.coroutines.CancellationException) {
             throw ce
         } catch (t: Throwable) {
-            // отметка — подсказка для экрана старта, не часть чистки ключа
+            GtLog.warn("$label failed: ${GtLog.describe(t)}")
         }
     }
 

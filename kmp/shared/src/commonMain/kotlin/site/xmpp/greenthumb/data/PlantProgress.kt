@@ -1,9 +1,6 @@
 package site.xmpp.greenthumb.data
 
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -15,7 +12,6 @@ import site.xmpp.greenthumb.core.network.ApiClient
 import site.xmpp.greenthumb.core.network.AccountSession
 import site.xmpp.greenthumb.core.network.GreenThumbApi
 import site.xmpp.greenthumb.core.network.ProgressDto
-import site.xmpp.greenthumb.core.network.SessionSuperseded
 import site.xmpp.greenthumb.core.storage.GreenThumbDb
 import site.xmpp.greenthumb.core.storage.ProgressCacheEntity
 
@@ -92,14 +88,12 @@ public class PlantProgress internal constructor(
     private val lock = Mutex()
 
     public fun observe(): Flow<CachedProgress?> =
-        flow { emitAll(db.progressCache().observe(ProgressCacheEntity.PROGRESS_KEY)) }
-            .map { row -> row?.toCached() }
-            .catch { if (!isClosed()) throw it }
+        whileOpen(isClosed) { db.progressCache().observe(ProgressCacheEntity.PROGRESS_KEY).map { row -> row?.toCached() } }
 
     public suspend fun refresh(): ProgressView = lock.withLock {
         val stamp = session.current()
         val dto = api.getProgress()
-        if (!session.isCurrent(stamp)) throw SessionSuperseded()
+        session.ensureCurrent(stamp)
         db.progressCache().upsert(
             ProgressCacheEntity(
                 key = ProgressCacheEntity.PROGRESS_KEY,

@@ -1,6 +1,7 @@
 package site.xmpp.greenthumb.data
 
 import kotlinx.coroutines.CancellationException
+import site.xmpp.greenthumb.core.log.GtLog
 import site.xmpp.greenthumb.core.network.SessionSuperseded
 import site.xmpp.greenthumb.core.storage.SessionState
 import site.xmpp.greenthumb.season.SeasonContext
@@ -107,7 +108,9 @@ public class WidgetWatering(
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (error: Throwable) {
-            return if (isHeldForReplay(error)) WidgetWaterResult.Queued else WidgetWaterResult.Refused
+            if (isHeldForReplay(error)) return WidgetWaterResult.Queued
+            GtLog.warn("widget watering refused: plant=$plantId ${GtLog.describe(error)}")
+            return WidgetWaterResult.Refused
         }
         // Сервер записал событие полива: кладём его в кэш журнала, чтобы открытая карточка растения показала строку.
         try {
@@ -116,7 +119,8 @@ public class WidgetWatering(
             // Журнал чужой сессии не пишем; полив уже записан.
         } catch (cancellation: CancellationException) {
             throw cancellation
-        } catch (_: Throwable) {
+        } catch (journalError: Throwable) {
+            GtLog.warn("widget watering: journal refresh failed: plant=$plantId ${GtLog.describe(journalError)}")
             // Карточка растения сама обновляет журнал при открытии.
         }
         return WidgetWaterResult.Watered
