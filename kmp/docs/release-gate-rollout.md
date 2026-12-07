@@ -18,8 +18,10 @@ path).
 | KMP build (`kmp/androidApp`) | **9** | 0.8.2 | internal track, then staged rollout (server `e2972db` first) |
 | KMP build (`kmp/androidApp`) | **11** | 0.9.0 | internal track first (server 0.9 first, `docs/deploy-0.9.md`) |
 | KMP build (`kmp/androidApp`) | **12** | 0.9.1 | «First steps» card and «Send feedback»; no server change |
+| KMP build (`kmp/androidApp`) | **13** | 0.9.2 | three user-report fixes; no server change |
+| KMP build (`kmp/androidApp`) | **14** | 0.9.3 | water-all sends ids and date (server GreenThumbPWA `2d45947` first) |
 
-`versionCode = 12` (`versionName = "0.9.1"`) is set in `kmp/androidApp/build.gradle.kts` and sits above
+`versionCode = 14` (`versionName = "0.9.3"`) is set in `kmp/androidApp/build.gradle.kts` and sits above
 all active Expo tracks (Stage 1 item 8 of the plan). Any fixed build after the
 rollout starts must have a `versionCode` greater than the previous one (see
 `incident-runbook.md`).
