@@ -193,7 +193,8 @@ class PushLanguageWireTest {
     )
 
     private class FakeServer {
-        var requests = mutableListOf<CapturedRequest>()
+        // Пишет поток mock-движка, читает поток теста: обычный ArrayList давал ConcurrentModificationException в CI.
+        val requests: MutableList<CapturedRequest> = java.util.concurrent.CopyOnWriteArrayList()
 
         private val JSON_HEADERS = headersOf("Content-Type", "application/json")
 
