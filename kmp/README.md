@@ -6,7 +6,7 @@ species identification, photo-based diagnosis, progress and an Android home-scre
 Active development happens here; the Expo app in the repository root is legacy
 (see the [root README](../README.md)).
 
-**Current state (0.9.3 / `versionCode 14`):** the 0.9 milestones add
+**Current state (0.9.4 / `versionCode 15`):** the 0.9 milestones add
 local staging, real postpone/snooze and smart watering suggestions, the quiet-check «Water all»
 animation, a direct water button on the Android widget, data export/import, tablet and foldable
 layouts, and 15 UI languages. Arabic was planned as a sixteenth language and was removed from the
@@ -15,7 +15,7 @@ on the internal and closed testing tracks. **0.9.1 (`versionCode 12`)** adds the
 card for new users, «Show first steps» and «Send feedback» in Profile; Play holds it too (2026-12-06).
 **0.9.2 (`versionCode 13`)** fixes three user reports: «Water all» reads the plants back from the server,
 a fertilize/repot/prune card asks for the date (not before the last one) instead of marking today, and a long
-species name keeps its width in the care sheet. **0.9.3 (`versionCode 14`)**: «Water all» sends the phone's due plant ids and date (`{plant_ids, date}`), also on an offline replay, and sends nothing when no plant is due; the read-back runs outside the repository lock; the species links wrap at font 2.0. It needs the server from GreenThumbPWA `2d45947` (deployed 2026-12-07): an older server ignores the body and picks its own due set. Earlier releases: 0.8.2
+species name keeps its width in the care sheet. **0.9.3 (`versionCode 14`)**: «Water all» sends the phone's due plant ids and date (`{plant_ids, date}`), also on an offline replay, and sends nothing when no plant is due; the read-back runs outside the repository lock; the species links wrap at font 2.0. It needs the server from GreenThumbPWA `2d45947` (deployed 2026-12-07): an older server ignores the body and picks its own due set. **0.9.4 (`versionCode 15`)**: no user-visible change; simpler repository, session and network code, and logcat lines through one helper `core/log/GtLog` (Android `Log` tag `GreenThumb`, stdout on JVM/iOS: replay outcome, network failure cause, 401 relogin, storage failures, «Water all» read-back). Log lines never carry keys, tokens, cookies or plant names (`LogPrivacyTest` scans the sources); Crashlytics gets no new calls. Earlier releases: 0.8.2
 (`versionCode 9`), 0.8.1 (`versionCode 8`). The first signed AAB, 0.8.0 (`versionCode 7`), was built on 2026-11-08 from
 `97c4400`; Google Play upload is an owner action. Android is the release target; JVM desktop is the
 development and test harness.
@@ -194,7 +194,7 @@ Do not run `./gradlew --stop`; other work may share the Gradle daemon.
 | Module | What's inside |
 |---|---|
 | **`shared/`** | shared code (`commonMain` + `androidMain`/`jvmMain`, tests in `jvmTest`):<br>• `core.network` — `ApiClient` (Ktor, cookies in memory, 10 s default deadline; 30 s for creating a plant with a cover), `ApiError` and the shared Coil image loader; the only path to the network (grep rule K1)<br>• `core.storage` — SecureStore (AES-GCM + AndroidKeyStore; a file on JVM), `AppSettings` (DataStore: language, theme, grid, `cached_user`), Room `GreenThumbDb` (per-user database `plants_${userId}.db`)<br>• `core.platform` — expect/actual: Connectivity, RemoteKillSwitch, Haptics, pickImage/resizeJpeg and more (stubs on desktop where the platform has no equivalent)<br>• `data/` — `PlantRepository`, offline mutation journal, `WateringStatus`, `RefreshCoordinator`<br>• `ui.theme` / `ui.components` / `ui.screens.*` — auth, dashboard, add/edit plant, diagnosis, smart camera, journal/photos, progress and Profile; `ui.nav` owns navigation; strings for the 15 shipped languages and the offline species catalog live in `composeResources` |
-| **`androidApp/`** | Android shell: `MainActivity`, `GreenThumbApplication`, `GtFirebaseMessagingService`, Glance widget + WorkManager refresh, `google-services.json`, backup rules (`full_backup_content.xml`, `data_extraction_rules.xml` — recovery-key files are excluded). `applicationId com.greenthumbplantcare`, `versionCode 14` / `versionName 0.9.3`; debug is `com.greenthumbplantcare.debug` ("GreenThumb Debug", `0.9.3-debug`, signed with `~/.android/debug.keystore`) and installs beside release |
+| **`androidApp/`** | Android shell: `MainActivity`, `GreenThumbApplication`, `GtFirebaseMessagingService`, Glance widget + WorkManager refresh, `google-services.json`, backup rules (`full_backup_content.xml`, `data_extraction_rules.xml` — recovery-key files are excluded). `applicationId com.greenthumbplantcare`, `versionCode 15` / `versionName 0.9.4`; debug is `com.greenthumbplantcare.debug` ("GreenThumb Debug", `0.9.3-debug`, signed with `~/.android/debug.keystore`) and installs beside release |
 | **`desktopApp/`** | JVM harness: `main.kt` (GUI launch, hot reload `hotRun`/`hotMcpServer`), `RealApiProbe.kt` (manual probe of the live API) |
 | **`scripts/`** | `check.sh` (the gate), `grep-rules-selftest.sh`, `i18n_check.py`, `mcp-driver.mjs` |
 | **`maestro/`** | Staging smoke and feature flows (smart watering, widget, export/import, languages, tablet), M10/M11 staged flows and key-safe `render-*.sh` wrappers. Debug flows target `com.greenthumbplantcare.debug`; `GT_KEY_FILE` and `GT_DEVICE` select the key file and device. `render-smoke.sh` requires `GT_KEY_FILE` (no default) and redacts keys/UUIDs from output. `release-smoke.yaml` targets release; `vault-wording.yaml` checks neutral password-manager strings. With `render-smoke.sh`, `GT_FLOW` selects the flow and `GT_STEP` passes `STEP=<stage>`. The staging procedure is `maestro/STAGING.md` |
@@ -509,8 +509,8 @@ probes never reach the baseline.
 
 ## Release
 
-**Current state:** the build version is **0.9.3 / 14**; 0.9.2 / 13 has a signed AAB (2026-12-06) for Play, Play holds 0.9.1 / 12 and 0.9.0 / 11 on the testing tracks, earlier releases are 0.8.2 / 9, 0.8.1 / 8 and the first KMP AAB 0.8.0 / 7 (2026-11-08).
-0.9.1 and 0.9.2 need no server change; 0.9.3 needs GreenThumbPWA `2d45947` (`{plant_ids, date}` on water-all, deployed 2026-12-07). The 0.9 server side (deployed for 0.9.0) is additive:
+**Current state:** the build version is **0.9.4 / 15**; 0.9.3 / 14 (2026-12-07) and 0.9.2 / 13 (2026-12-06) have signed AABs for Play, Play holds 0.9.1 / 12 and 0.9.0 / 11 on the testing tracks, earlier releases are 0.8.2 / 9, 0.8.1 / 8 and the first KMP AAB 0.8.0 / 7 (2026-11-08).
+0.9.1 and 0.9.2 need no server change; 0.9.3 needs GreenThumbPWA `2d45947` (`{plant_ids, date}` on water-all, deployed 2026-12-07); 0.9.4 needs no server change. The 0.9 server side (deployed for 0.9.0) is additive:
 `POST /api/plants/:id/postpone`, `{"mode":"snooze"}` on `POST /api/plants/postpone-all` and
 `snoozed_until`, import idempotency (`POST /api/import`, `POST /api/import/photos`), and acceptance of the
 15 language codes in push, diagnosis and species identification. The 0.8.x prerequisites remain the care-entry delete/journal correction deploy and the newer
@@ -623,7 +623,7 @@ account](#after-the-apple-developer-account)).
 | Release | `com.greenthumbplantcare` | GreenThumb | `greenthumb://plant/<id>` | `group.com.greenthumbplantcare` |
 
 The version in `iosApp/project.yml` (`MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`) must equal
-Android `versionName` / `versionCode` (now 0.9.3 / 14); the kill-switch compares build numbers, and
+Android `versionName` / `versionCode` (now 0.9.4 / 15); the kill-switch compares build numbers, and
 `check-ios.sh` fails on a mismatch. Unlike Android, the recovery key survives an uninstall on iOS
 (Keychain, `ThisDeviceOnly`): a reinstalled app signs in by itself.
 
